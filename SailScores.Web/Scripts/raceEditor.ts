@@ -7,6 +7,8 @@ import "bootstrap";
 
 import { competitorDto, scoreCodeDto, seriesDto, speechInfo } from "./interfaces/server";
 import { initializeOcrRaceEntry, OcrRaceEntry } from "./ocrRaceEntry";
+import { findSailNumberMatches } from "./racePasteEntries";
+import { BoatPicker } from "./boatPicker";
 
 declare let scoreCodes: scoreCodeDto[];
 const noCodeString = "No Code";
@@ -104,9 +106,14 @@ function checkEnter(e: KeyboardEvent) {
 
 export function initialize() {
     includeInactiveCompetitors = detectIncludeInactiveCompetitors();
+    previousRaceCompetitorIds = getPreviousRaceCompetitorIds();
+    heatContext = readHeatContext();
+    teamRaceContext = readTeamRaceContext();
     document.querySelector('form')?.addEventListener('keypress', checkEnter);
     document.getElementById('startNowButton')?.addEventListener('click', startNow);
     document.getElementById('fleetId')?.addEventListener('change', loadFleet);
+    document.getElementById('fleetId')?.addEventListener('change', updateSeriesFleetNotice);
+    $('#SeriesIds').on('change', updateSeriesFleetNotice);
     // Only adjust a club default date; keep a date the server took from the series or regatta.
     if ($('#needsLocalDate').val() === "True" && $("#defaultRaceDateOffset").val() == "") {
         $('#date').val('');
@@ -133,6 +140,7 @@ export function initialize() {
     }
 
     document.getElementById('date')?.addEventListener('change', dateChanged);
+    updateRegattaDateNotice();
 
 
     document.querySelectorAll('#results input[name="FinishTime"]').forEach(el => el.addEventListener('change', onFinishTimeChanged));
@@ -142,11 +150,11 @@ export function initialize() {
     $('#raceState').data("previous", $('#raceState').val()?.toString() ?? "");
     document.getElementById('raceState')?.addEventListener('change', raceStateChanged);
     document.querySelectorAll('.weather-input').forEach(el => el.addEventListener('change', weatherChanged));
-    $('#results').on('click', '.select-code', calculatePlaces);
+    // On change too: a code chosen with the keyboard fires no click.
+    $('#results').on('click change', '.select-code', calculatePlaces);
     $('#results').on('click', '.move-up', moveUp);
     $('#results').on('click', '.move-down', moveDown);
     $('#results').on('click', '.delete-button', confirmDelete);
-    $('#scoreButtonDiv').on('click', '.add-comp-enabled', addNewCompetitorFromButton);
     $('#scoreButtonDiv').on('contextmenu', '.quick-comp', openAltSailNumberEditorFromButton);
     $('#results').on('contextmenu', '.sail-number-display', openAltSailNumberEditorFromResultRow);
     $('#scoreButtonDiv').on('touchstart', '.quick-comp', startAltEditLongPressFromButton);
@@ -158,18 +166,32 @@ export function initialize() {
     bindDeleteConfirmationKeyboardHandling();
     $('#closefooter').click(hideScoreButtonFooter);
     $('#compform').submit(compCreateSubmit as any);
+    racePicker = createRacePicker();
+    $('#portTeamId, #starboardTeamId, #stageSeriesId').on('change', teamSidesChanged);
+    $('#swapTeamSides').on('click', swapTeamSides);
+    $('#createCompetitor').on('hidden.bs.modal', onCreateCompetitorHidden);
+    // The buttons submit the same form, so record which one was pressed.
+    $('#submitButton, #submitAddAnotherButton, #submitNextButton').on('click', function () {
+        $('#addAnother').val(this.id === 'submitAddAnotherButton' ? 'true' : 'false');
+        $('#saveNext').val(this.id === 'submitNextButton' ? 'true' : 'false');
+    });
     $("#raceform").submit(function (e) {
-        let waiting = $('#ssWaitingModal');
-        if (waiting) {
-            waiting.show();
-        }
-        $('#submitButton').attr('value', 'Please wait...');
         let form = document.getElementById("raceform") as HTMLFormElement;
-        $('#submitButton').attr('disabled', 'disabled');
         addScoresFieldsToForm(form);
+        // Validation handlers run after this one and can still cancel the submit. Wait for
+        // them, or a cancelled submit leaves the page stuck behind the waiting message.
+        window.setTimeout(function () {
+            if (e.isDefaultPrevented() || e.originalEvent?.defaultPrevented) {
+                return;
+            }
+            $('#ssWaitingModal').show();
+            $('#submitButton').attr('value', 'Please wait...');
+            $('#submitAddAnotherButton, #submitNextButton').text('Please wait...');
+            $('#submitButton, #submitAddAnotherButton, #submitNextButton').attr('disabled', 'disabled');
+        }, 0);
     });
 
-    $("#submitButton").prop("disabled", false);
+    $("#submitButton, #submitAddAnotherButton, #submitNextButton").prop("disabled", false);
     $("#submitDisabledMessage").prop("hidden", true);
 
     RequestAuthorizationToken();
@@ -254,6 +276,7 @@ export function dateChanged() {
         }
     }
     loadSeriesOptions();
+    updateRegattaDateNotice();
     if ($("#defaultWeather").val() === "true") {
         console.log("defaultWeather was true");
 
@@ -261,6 +284,59 @@ export function dateChanged() {
     }
 
     displayRaceNumber();
+}
+
+interface regattaDateOption {
+    id: string;
+    name: string;
+    start: string;
+    end: string;
+    dates: string;
+}
+
+// Club race forms warn when the date falls during a regatta, since the race won't be part of it.
+export function updateRegattaDateNotice() {
+    const notice = document.getElementById("regattaDateNotice");
+    if (!notice) {
+        return;
+    }
+    let regattas: regattaDateOption[] = [];
+    try {
+        regattas = JSON.parse(notice.dataset.regattas ?? "[]");
+    } catch {
+        regattas = [];
+    }
+    // The date input's value is yyyy-MM-dd, so string comparison orders dates.
+    const raceDate = ($("#date").val() as string) ?? "";
+    const matches = raceDate
+        ? regattas.filter(r => r.start <= raceDate && raceDate <= r.end)
+        : [];
+
+    notice.replaceChildren();
+    notice.classList.toggle("d-none", matches.length === 0);
+    for (const regatta of matches) {
+        const line = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = regatta.name;
+        line.append(name, ` runs ${regatta.dates}. This race won't be part of the regatta. `);
+
+        const params = new URLSearchParams({ regattaId: regatta.id, date: raceDate });
+        if (notice.dataset.returnUrl) {
+            params.set("returnUrl", notice.dataset.returnUrl);
+        }
+        const link = document.createElement("a");
+        link.href = `${notice.dataset.createUrl}?${params.toString()}`;
+        link.className = "alert-link";
+        link.textContent = `Add a ${regatta.name} race instead`;
+        line.append(link);
+        notice.append(line);
+    }
+    if (matches.length > 0) {
+        const note = document.createElement("div");
+        note.className = "small mt-1";
+        note.textContent = "Results entered on this page won't carry over.";
+        notice.append(note);
+    }
 }
 
 export function weatherChanged() {
@@ -309,7 +385,19 @@ export function compCreateSubmit(this: HTMLFormElement, e: JQuery.Event) {
 export function completeCompCreate() {
     let clubId = ($("#clubId").val() as string);
     let fleetId = ($("#fleetId").val() as string);
-    getCompetitors(clubId, fleetId);
+    const pending = pendingPasteCreate;
+    if (pending) {
+        pending.created = true;
+    }
+    const reload = getCompetitors(clubId, fleetId);
+    if (pending) {
+        const finish = () => finishPasteCreate(pending);
+        if (reload) {
+            reload.always(finish);
+        } else {
+            finish();
+        }
+    }
 
     let modal = $("#createCompetitor");
     (<any>modal).modal("hide");
@@ -326,8 +414,13 @@ export function hideAlert() {
 export function moveUp(event: Event) {
     let btn = event.target as Node;
     let resultItem = $(btn).closest("li");
-    // move up:
-    resultItem.prev().insertAfter(resultItem);
+    let previous = resultItem.prev();
+    // The list's first item is the hidden template, which isn't saved: moving the top result
+    // above it would leave that boat out of the save.
+    if (previous.length === 0 || previous.attr("id") === "competitorTemplate") {
+        return;
+    }
+    previous.insertAfter(resultItem);
     calculatePlaces();
 }
 
@@ -350,8 +443,7 @@ export function deleteResult() {
     let resultItem = resultList.find(`[data-competitor-id='${compId}']`);
     resultItem.remove();
     calculatePlaces();
-    initializeAutoComplete();
-    updateButtonFooter();
+    racePicker?.refresh();
     updateStartNowVisibility();
     (<any>modal).modal("hide");
 }
@@ -426,32 +518,15 @@ function startAltEditLongPressFromResultRow(event: Event) {
     }, 1500);
 }
 
-export function addNewCompetitorFromButton(event: Event) {
-    const button = (event.target as HTMLElement)?.closest('button') as HTMLButtonElement | null;
-    if (!button) {
-        return;
-    }
-
-    if (button.dataset.altEditTriggered === 'true') {
-        button.dataset.altEditTriggered = 'false';
-        return;
-    }
-
-    const competitorId = button.dataset['competitorId'];
-    const comp = allCompetitors.find(c => c.id.toString() === competitorId);
-    if (!comp) {
-        return;
-    }
-    addNewCompetitor(comp);
-}
-
-function addNewCompetitor(competitor: competitorDto) {
+// Returns whether a result was added. With deferFinalize, the caller calls finalizeCompetitorAdd
+// once after adding several, rather than scrolling and redrawing after each one.
+function addNewCompetitor(competitor: competitorDto, deferFinalize: boolean = false): HTMLLIElement | null {
     isDirty = true; // Mark page as dirty when adding competitor
     const c: number = 0;
     const resultDiv = document.getElementById("results");
     const compTemplate = document.getElementById("competitorTemplate");
     if (!resultDiv || !compTemplate) {
-        return;
+        return null;
     }
     const compListItem = (compTemplate.cloneNode(true) as HTMLLIElement);
     compListItem.id = competitor.id.toString();
@@ -466,10 +541,13 @@ function addNewCompetitor(competitor: competitorDto) {
     if (!competitorIsInResults(competitor)) {
         resultDiv.appendChild(compListItem);
     } else {
-        return;
+        return null;
     }
 
-    finalizeCompetitorAdd(compListItem);
+    if (!deferFinalize) {
+        finalizeCompetitorAdd(compListItem);
+    }
+    return compListItem;
 }
 
 function populateCompetitorInfo(compListItem: HTMLLIElement, competitor: competitorDto, c: number) {
@@ -613,8 +691,7 @@ function saveAlternativeSailNumber() {
         const updatedComp = allCompetitors.find(c => c.id.toString() === competitorId);
         if (updatedComp) {
             updatedComp.alternativeSailNumber = data?.alternativeSailNumber ?? null;
-            updateButtonFooter();
-            initializeAutoComplete();
+            racePicker?.refresh();
             updateResultRowSailNumber(updatedComp);
         }
 
@@ -654,8 +731,7 @@ function finalizeCompetitorAdd(compListItem: HTMLLIElement) {
         scrollTop: (offset?.top ?? 0) - 150
     }, 300);
     $('#newCompetitor').val("");
-    initializeAutoComplete();
-    updateButtonFooter();
+    racePicker?.refresh();
     updateStartNowVisibility();
 }
 
@@ -751,6 +827,8 @@ export function calculatePlaces() {
             }
         }
     }
+    markHeatPromotions(resultItems.slice(1));
+    markTeamRace(resultItems.slice(1));
 }
 
 function competitorIsInResults(comp: competitorDto) {
@@ -764,34 +842,11 @@ function competitorIsInResults(comp: competitorDto) {
     return false;
 }
 
-function getSuggestions(): AutocompleteSuggestion[] {
-    const competitorSuggestions: AutocompleteSuggestion[] = [];
-    for (const c of allCompetitors) {
-        if (!competitorIsInResults(c)) {
-            let comp = {
-                value: c.name,
-                data: c
-            };
-            if (c.alternativeSailNumber) {
-                comp.value = c.sailNumber + " ( " +
-                    c.alternativeSailNumber + " ) - " + c.name;
-            } else if (c.sailNumber) {
-                comp.value = c.sailNumber + ' - ' + c.name;
-            }
-            if (c.isActive === false) {
-                comp.value += ' (inactive)';
-            }
-            competitorSuggestions.push(comp);
-        }
-    }
-    return competitorSuggestions;
-}
-
 let allCompetitors: competitorDto[];
-let competitorSuggestions: AutocompleteSuggestion[];
-function getCompetitors(clubId: string, fleetId: string) {
+let previousRaceCompetitorIds = new Set<string>();
+function getCompetitors(clubId: string, fleetId: string): JQuery.jqXHR | undefined {
     if ($ && clubId && fleetId && fleetId.length >31) {
-        $.getJSON("/api/Competitors",
+        return $.getJSON("/api/Competitors",
             {
                 clubId: clubId,
                 fleetId: fleetId,
@@ -799,7 +854,6 @@ function getCompetitors(clubId: string, fleetId: string) {
             },
             function (data: competitorDto[]) {
                 allCompetitors = data;
-                initializeAutoComplete();
                 initializeButtonFooter();
                 // Initialize or update OCR module when competitors are loaded
                 if (ocrModule) {
@@ -929,85 +983,598 @@ function setSeries(selectedSeriesValues: string[] = []) {
     seriesSelect.val(selectedSeriesValues).trigger('change');
 }
 
-let autoCompleteSetup: boolean = false;
-function initializeAutoComplete() {
-    competitorSuggestions = getSuggestions();
-    if (autoCompleteSetup) {
-        $('#newCompetitor').autocomplete().dispose();
-    }
-    $('#newCompetitor').autocomplete({
-
-        lookup: competitorSuggestions,
-        onSelect: function (suggestion: AutocompleteSuggestion) {
-            addNewCompetitor(suggestion.data as competitorDto);
-
-        },
-        autoSelectFirst: true,
-        triggerSelectOnValidInput: false,
-        noCache: true
-    });
-    autoCompleteSetup = true;
+function initializeButtonFooter() {
+    $('#scoreButtonFooter').show();
+    racePicker?.refresh();
 }
 
-
-function initializeButtonFooter() {
-    $('#scoreButtonDiv').empty();
-    // used to test length of competitor list and
-    // hide if too long.
-    $('#scoreButtonFooter').show();
-
-    for (const c of allCompetitors) {
-        let style = 'btn quick-comp ';
-        if (!competitorIsInResults(c)) {
-            style += 'btn-outline-primary add-comp-enabled';
-        } else {
-            style += 'btn-primary add-comp-disabled';
+// The Add result box, its paste and the quick-add buttons (Scripts/boatPicker.ts).
+let racePicker: BoatPicker<competitorDto> | null = null;
+function createRacePicker(): BoatPicker<competitorDto> | null {
+    const input = document.getElementById('newCompetitor') as HTMLInputElement | null;
+    const container = document.getElementById('scoreButtonDiv');
+    if (!input || !container) {
+        return null;
+    }
+    let lastAdded: HTMLLIElement | null = null;
+    return new BoatPicker<competitorDto>({
+        input,
+        summary: document.getElementById('pasteResultsSummary'),
+        boats: () => allCompetitors,
+        isUsed: competitorIsInResults,
+        pick: (competitor, fromPaste) => {
+            const item = addNewCompetitor(competitor, fromPaste);
+            if (item && fromPaste) {
+                lastAdded = item;
+                // Keeps places right behind any prompt still to come.
+                calculatePlaces();
+            }
+            return item !== null;
+        },
+        afterPaste: () => {
+            if (lastAdded) {
+                finalizeCompetitorAdd(lastAdded);
+            }
+            lastAdded = null;
+        },
+        createBoat: createCompetitorForPaste,
+        buttons: {
+            container,
+            order: boats => teamRaceButtons(heatButtonOrder(boats)),
+            decorate: decorateCompetitorButton,
+            // A long press that opened the alternative sail number editor isn't a tap.
+            allowClick: button => {
+                if (button.dataset.altEditTriggered === 'true') {
+                    button.dataset.altEditTriggered = 'false';
+                    return false;
+                }
+                return true;
+            }
         }
-        if (c.isActive === false) {
-            style += ' quick-comp-inactive';
+    });
+}
+
+// The race form's marks on a quick-add button: moving up into this heat, scheduled for it, or in
+// the previous race. Boats moving up are shaded like the boats scheduled for the heat, with an
+// up arrow (and a question mark when tied). The arrow stays once the boat is added, so pressing
+// a button doesn't change its width and move the buttons after it.
+function decorateCompetitorButton(element: HTMLButtonElement, c: competitorDto, inResults: boolean) {
+    const id = c.id.toString();
+    const movingUp = heatContext?.movingUpIds.has(id) ?? false;
+    const tiedForUp = heatContext?.movingUpTiedIds.has(id) ?? false;
+    const expectedInHeat = !inResults && (heatContext?.expectedIds.has(id) ?? false);
+    const inPreviousRace = !inResults
+        && (movingUp || tiedForUp || expectedInHeat || previousRaceCompetitorIds.has(id));
+    const button = $(element).toggleClass('quick-comp-previous', inPreviousRace);
+    if (movingUp && heatContext) {
+        const from = `${heatContext.heatLabel} ${heatContext.heatBelowName}`;
+        button.attr('title', `Moving up from ${from}`);
+        button.append($('<span class="badge text-bg-warning quick-comp-up" aria-hidden="true">'
+            + '<i class="fas fa-arrow-up"></i></span>'));
+        button.append($('<span class="visually-hidden"></span>').text(`, moving up from ${from}`));
+    } else if (tiedForUp && heatContext) {
+        const from = `${heatContext.heatLabel} ${heatContext.heatBelowName}`;
+        button.attr('title', `Tied for a place moving up from ${from}: the race officer decides`);
+        button.append($('<span class="badge text-bg-secondary quick-comp-up" aria-hidden="true">'
+            + '<i class="fas fa-arrow-up"></i>?</span>'));
+        button.append($('<span class="visually-hidden"></span>')
+            .text(`, tied for a place moving up from ${from}`));
+    } else if (expectedInHeat && heatContext) {
+        button.attr('title', `In ${heatContext.expectedFrom}`);
+        button.append($('<span class="visually-hidden"></span>').text(`, in ${heatContext.expectedFrom}`));
+    } else if (inPreviousRace) {
+        button.attr('title', 'In the previous race');
+        button.append($('<span class="visually-hidden"></span>').text(', in the previous race'));
+    }
+    const team = teamRaceContext ? teamOf(teamRaceContext, id) : null;
+    if (team) {
+        button.append($('<span class="badge text-bg-light border ms-1"></span>').text(team.shortName ?? team.name));
+    }
+}
+
+// A team race (a race in a team racing regatta). Read from the #teamRaceContext element on the
+// race form; null on other races.
+interface TeamOption {
+    id: string;
+    name: string;
+    shortName: string | null;
+    memberIds: string[];
+}
+
+// A race scheduled and not yet sailed, with its form's address. Listed for a new race only.
+interface TeamRaceToSail {
+    label: string;
+    portTeamId: string;
+    starboardTeamId: string;
+    stageId: string;
+    url: string;
+}
+
+interface TeamRaceContext {
+    teams: TeamOption[];
+    racesToSail: TeamRaceToSail[];
+}
+
+let teamRaceContext: TeamRaceContext | null = null;
+
+function readTeamRaceContext(): TeamRaceContext | null {
+    const element = document.getElementById('teamRaceContext');
+    if (!element) {
+        return null;
+    }
+    try {
+        const teams = JSON.parse(element.dataset.teams ?? '[]') as TeamOption[];
+        const racesToSail = JSON.parse(element.dataset.racesToSail ?? '[]') as TeamRaceToSail[];
+        return {
+            teams: teams.map(t => ({ ...t, memberIds: (t.memberIds ?? []).map(id => id.toString()) })),
+            racesToSail
+        };
+    } catch {
+        return { teams: [], racesToSail: [] };
+    }
+}
+
+function teamOf(context: TeamRaceContext, competitorId: string): TeamOption | null {
+    return context.teams.find(t => t.memberIds.includes(competitorId)) ?? null;
+}
+
+// The two teams chosen for the race, port first; empty until both sides are chosen.
+function teamRaceSides(): TeamOption[] {
+    if (!teamRaceContext) {
+        return [];
+    }
+    const portId = ($('#portTeamId').val() as string | undefined) ?? '';
+    const starboardId = ($('#starboardTeamId').val() as string | undefined) ?? '';
+    const port = teamRaceContext.teams.find(t => t.id === portId);
+    const starboard = teamRaceContext.teams.find(t => t.id === starboardId);
+    return port && starboard && port !== starboard ? [port, starboard] : [];
+}
+
+// With both sides chosen, the quick-add buttons are the two teams' boats, by sail number (each
+// button's badge shows its team). A boat from another team can still be typed; markTeamRace
+// flags it.
+function teamRaceButtons(competitors: competitorDto[]): competitorDto[] {
+    const sides = teamRaceSides();
+    if (sides.length === 0) {
+        return competitors;
+    }
+    const onASide = (c: competitorDto) => sides.some(t => t.memberIds.includes(c.id.toString()));
+    return competitors
+        .filter(onASide)
+        .sort((a, b) => (a.sailNumber ?? '').localeCompare(b.sailNumber ?? '', undefined, { numeric: true }));
+}
+
+function teamSidesChanged() {
+    // The server's message was about the sides as saved; the live notes take over now.
+    const serverMessage = teamSidesServerMessage();
+    if (serverMessage) {
+        serverMessage.textContent = '';
+    }
+    racePicker?.refresh();
+    calculatePlaces();
+}
+
+// The race card's swap button: port's team goes to starboard and starboard's to port, on the
+// form only. The change event updates the quick-add buttons and the notes as a choice would.
+function swapTeamSides() {
+    const port = $('#portTeamId');
+    const starboard = $('#starboardTeamId');
+    const portId = (port.val() as string | undefined) ?? '';
+    port.val((starboard.val() as string | undefined) ?? '');
+    starboard.val(portId);
+    // One change event: the handler reads both sides.
+    port.trigger('change');
+}
+
+// The server's validation message for the sides, shown when it refused them.
+function teamSidesServerMessage(): HTMLElement | null {
+    return document.querySelector<HTMLElement>('#teamRaceContext [data-valmsg-for="PortTeamId"]');
+}
+
+// Notes on the team section: the same team on both sides, and boats in the results that aren't
+// on either team.
+function markTeamRace(resultItems: HTMLLIElement[]) {
+    const warning = document.getElementById('teamRaceWarning');
+    if (!teamRaceContext || !warning) {
+        return;
+    }
+    markTeamColumns(resultItems, teamRaceSides());
+    const portId = ($('#portTeamId').val() as string | undefined) ?? '';
+    const starboardId = ($('#starboardTeamId').val() as string | undefined) ?? '';
+    const notes: string[] = [];
+    // After the server refuses the same team twice, its message already says so.
+    const serverSaysSo = !!teamSidesServerMessage()?.textContent?.trim();
+    if (portId && portId === starboardId && !serverSaysSo) {
+        notes.push('The port and starboard teams must be different.');
+    }
+    const sides = teamRaceSides();
+    if (sides.length === 2) {
+        // The row's own sail number or name: the boat list may not have loaded yet.
+        const outsiders = resultItems
+            .filter(item => item.dataset.competitorId && !sides.some(t => t.memberIds.includes(item.dataset.competitorId!)))
+            .map(item => {
+                const text = (selector: string) => item.querySelector(selector)?.textContent?.trim();
+                const label = text('.sail-number') || text('.competitor-name') || 'A boat';
+                const team = teamOf(teamRaceContext!, item.dataset.competitorId!);
+                return team ? `${label} (${team.name})` : label;
+            });
+        if (outsiders.length > 0) {
+            notes.push(`Not on ${sides[0].name} or ${sides[1].name}: ${outsiders.join(', ')}. `
+                + "Their finishes won't count for either team.");
         }
-        $('#scoreButtonDiv').append('<button class="' + style +
-            '" data-competitor-id="' + c.id + '" > ' +
-            getCompetitorButtonDisplay(c) + ' </button>');
+    }
+    warning.textContent = notes.join(' ');
+
+    // A new race between two teams with a race scheduled: that race is the one to score.
+    const scheduled = scheduledRaceFor(portId, starboardId);
+    if (scheduled) {
+        const port = teamRaceContext.teams.find(t => t.id === scheduled.portTeamId)?.name ?? '';
+        const starboard = teamRaceContext.teams.find(t => t.id === scheduled.starboardTeamId)?.name ?? '';
+        const link = document.createElement('a');
+        link.href = scheduled.url;
+        link.textContent = 'Enter it there';
+        // Choosing the teams isn't worth a leave-the-page warning; entered boats are.
+        const hasBoats = resultItems.some(item => item.dataset.competitorId);
+        link.addEventListener('click', () => {
+            if (!hasBoats) {
+                isDirty = false;
+            }
+        });
+        warning.append(`${notes.length > 0 ? ' ' : ''}Race ${scheduled.label}, ${port} v ${starboard}, is scheduled. `, link, '.');
+    }
+}
+
+// With both teams chosen, each boat's place (or code) moves from the row's start into its team's
+// column, port then starboard, under the teams' short names, as on the race card; a boat on
+// neither team spans both, muted. Without them, the list is as for any race.
+function markTeamColumns(resultItems: HTMLLIElement[], sides: TeamOption[]) {
+    const list = document.getElementById('results');
+    if (!list) {
+        return;
+    }
+    const on = sides.length === 2;
+    list.classList.toggle('team-race-results', on);
+
+    let header = document.getElementById('teamResultsHeader');
+    if (on && !header) {
+        header = document.createElement('div');
+        header.id = 'teamResultsHeader';
+        header.className = 'team-results-header small';
+        header.setAttribute('aria-hidden', 'true');
+        list.before(header);
+    }
+    if (header) {
+        header.hidden = !on;
+        if (on) {
+            header.replaceChildren(teamColumns(
+                badgeLabel('port', sides[0].shortName || sides[0].name),
+                badgeLabel('starboard', sides[1].shortName || sides[1].name)));
+        }
+    }
+
+    for (const item of resultItems) {
+        const row = item.firstElementChild as HTMLElement | null;
+        item.querySelector('.team-cols')?.remove();
+        if (!on || !row) {
+            continue;
+        }
+        const place = item.querySelector('.race-place')?.textContent ?? '';
+        const id = item.dataset.competitorId ?? '';
+        const side = sides.findIndex(t => t.memberIds.includes(id));
+        const badge = () => {
+            const span = document.createElement('span');
+            span.className = 'badge rounded-pill ' + (side < 0 ? 'text-bg-light' : 'text-bg-secondary');
+            span.textContent = place;
+            return span;
+        };
+        const cols = side < 0
+            ? teamColumns(null, null, badge())
+            : teamColumns(side === 0 ? badge() : null, side === 1 ? badge() : null);
+        if (side < 0) {
+            cols.title = 'On neither team';
+        }
+        row.insertBefore(cols, row.children[1] ?? null);
+    }
+}
+
+// The two team columns; with "both", one cell spans them.
+function teamColumns(port: Node | null, starboard: Node | null, both: Node | null = null): HTMLElement {
+    const cols = document.createElement('div');
+    cols.className = 'team-cols';
+    const cell = (className: string, content: Node | null) => {
+        const span = document.createElement('span');
+        span.className = className;
+        if (content) {
+            span.append(content);
+        }
+        return span;
+    };
+    if (both) {
+        cols.append(cell('team-col team-col-both', both));
+    } else {
+        cols.append(cell('team-col team-col-port', port), cell('team-col team-col-starboard', starboard));
+    }
+    return cols;
+}
+
+// A team's short name with its side's dot outside it, as on the race card.
+function badgeLabel(side: 'port' | 'starboard', name: string): HTMLElement {
+    const label = document.createElement('span');
+    label.className = 'text-truncate';
+    label.title = name;
+    const dot = document.createElement('span');
+    dot.className = `team-side-badge team-side-${side}`;
+    dot.textContent = side === 'port' ? 'P' : 'S';
+    // The name hides on a phone, leaving the dot over its side of the one narrow column.
+    const text = document.createElement('span');
+    text.className = 'team-header-name';
+    text.textContent = name;
+    if (side === 'port') {
+        label.append(dot, text);
+    } else {
+        label.append(text, dot);
+    }
+    return label;
+}
+
+// The first race still to sail with these sides, in the chosen stage; failing that, the first
+// with them swapped. Null when there's none. A double round robin has both, so the sides choose
+// between them. Without a Stage list there's one stage, so every race is in it.
+function scheduledRaceFor(portId: string, starboardId: string): TeamRaceToSail | null {
+    if (!teamRaceContext || !portId || !starboardId || portId === starboardId) {
+        return null;
+    }
+    const port = portId.toLowerCase();
+    const starboard = starboardId.toLowerCase();
+    const stage = (($('#stageSeriesId').val() as string | undefined) ?? '').toLowerCase();
+    const sides = (r: TeamRaceToSail, p: string, s: string) =>
+        r.portTeamId.toLowerCase() === p && r.starboardTeamId.toLowerCase() === s;
+    const races = teamRaceContext.racesToSail
+        .filter(r => !stage || (r.stageId ?? '').toLowerCase() === stage);
+    return races.find(r => sides(r, port, starboard)) ?? races.find(r => sides(r, starboard, port)) ?? null;
+}
+
+// Heat entry (a race that is a start of a RaceSet, such as an HMS heat). Read from the
+// #heatContext element on the race form; null on other races.
+interface HeatContext {
+    heatLabel: string;
+    promotes: boolean;
+    promoteCount: number;
+    heatAboveName: string;
+    heatAboveHasResults: boolean;
+    heatAboveIds: Set<string>;
+    savedMovingUpIds: string[];
+    heatBelowName: string;
+    movingUpIds: Set<string>;
+    // The heat below's boats tied for its last places moving up: the race officer decides.
+    movingUpTiedIds: Set<string>;
+    // HMS 1.5(a) rank of each boat, 0 the best; equal ranks are still tied. Empty: no race
+    // before counts, so every tie is the race officer's.
+    tieBreakRanks: Map<string, number>;
+    // Codes that tie a boat with the boat ahead (TIE), upper case.
+    tieCodes: Set<string>;
+    expectedIds: Set<string>;
+    expectedFrom: string;
+}
+
+let heatContext: HeatContext | null = null;
+
+function readHeatContext(): HeatContext | null {
+    const element = document.getElementById('heatContext');
+    if (!element) {
+        return null;
+    }
+    const data = element.dataset;
+    const ids = (value: string | undefined) => (value ?? '').split(',').filter(id => id.length > 0);
+    return {
+        heatLabel: data.heatLabel ?? 'Heat',
+        promotes: data.promotes === 'true',
+        promoteCount: Number.parseInt(data.promoteCount ?? '0', 10) || 0,
+        heatAboveName: data.heatAboveName ?? '',
+        heatAboveHasResults: data.heatAboveHasResults === 'true',
+        heatAboveIds: new Set(ids(data.heatAboveIds)),
+        savedMovingUpIds: ids(data.savedMovingUpIds),
+        heatBelowName: data.heatBelowName ?? '',
+        movingUpIds: new Set(ids(data.movingUpIds)),
+        movingUpTiedIds: new Set(ids(data.movingUpTiedIds)),
+        tieBreakRanks: new Map(ids(data.tieBreakRanks).map(pair => {
+            const [id, rank] = pair.split(':');
+            return [id, Number.parseInt(rank, 10)] as [string, number];
+        })),
+        tieCodes: new Set(ids(data.tieCodes).map(c => c.toUpperCase())),
+        expectedIds: new Set(ids(data.expectedIds)),
+        expectedFrom: data.expectedFrom ?? ''
     };
 }
 
-function updateButtonFooter() {
-    $('#scoreButtonDiv').empty();
-    for (const c of allCompetitors) {
-        let style = 'btn quick-comp ';
-        if (!competitorIsInResults(c)) {
-            style += 'btn-outline-primary add-comp-enabled';
-        } else {
-            style += 'btn-primary add-comp-disabled';
-        }
-        if (c.isActive === false) {
-            style += ' quick-comp-inactive';
-        }
-        $('#scoreButtonDiv').append('<button class="' + style +
-            '" data-competitor-id="' + c.id + '" > ' +
-            getCompetitorButtonDisplay(c) + ' </button>');
-
+// The boats scheduled for the heat first, those moving up into it among them, then the rest, each
+// in the fleet's order (sail numbers in number order, as the competitors API sorts them).
+function heatButtonOrder(competitors: competitorDto[]): competitorDto[] {
+    if (!heatContext) {
+        return competitors;
     }
+    const context = heatContext;
+    const rank = (c: competitorDto) => context.movingUpIds.has(c.id.toString())
+        || context.movingUpTiedIds.has(c.id.toString())
+        || context.expectedIds.has(c.id.toString()) ? 0 : 1;
+    return competitors
+        .map((c, i) => ({ c, i }))
+        .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+        .map(x => x.c);
 }
 
-function getCompetitorButtonDisplay(c: competitorDto): string {
-    const sail = c.sailNumber?.trim();
-    const alt = c.alternativeSailNumber?.trim();
+// The boats moving up from this heat as the form stands, worked out as HmsPromotion does on the
+// server: the first finishers (a place and no code, or TIE), as many as the promote count. When
+// the count splits boats tied at the finish (TIE), the tie-break ranks decide; boats they can't
+// separate are left to the race officer (a coin toss, HMS 1.5(a)).
+interface HeatPromotion {
+    up: string[];
+    tied: string[];
+    tiedPlaces: number;
+    // Moving up ahead of boats in their dead heat on the tie-break, and the boats they beat.
+    upOnTieBreak: string[];
+    beatenOnTieBreak: string[];
+}
 
-    if (sail && alt) {
-        return `${sail} - ${alt}`;
+function heatPromotion(context: HeatContext, resultItems: HTMLLIElement[]): HeatPromotion {
+    const result: HeatPromotion = { up: [], tied: [], tiedPlaces: 0, upOnTieBreak: [], beatenOnTieBreak: [] };
+    const groups: string[][] = [];
+    for (const item of resultItems) {
+        const id = item.dataset.competitorId;
+        const place = Number.parseInt(item.dataset.place ?? '', 10);
+        const code = getCompetitorCode(item);
+        const isTie = code !== null && context.tieCodes.has(code.toUpperCase());
+        if (!id || !(place > 0) || (code !== null && !isTie)) {
+            continue;
+        }
+        if (isTie && groups.length > 0) {
+            groups[groups.length - 1].push(id);
+        } else {
+            groups.push([id]);
+        }
     }
-
-    if (sail) {
-        return sail;
+    const rank = (id: string) => context.tieBreakRanks.get(id) ?? Number.MAX_SAFE_INTEGER;
+    for (const group of groups) {
+        const left = context.promoteCount - result.up.length;
+        if (left <= 0) {
+            break;
+        }
+        if (group.length <= left) {
+            result.up.push(...group);
+            continue;
+        }
+        // Array.prototype.sort is stable: boats with equal ranks stay in finishing order.
+        const ordered = [...group].sort((a, b) => rank(a) - rank(b));
+        const lastRank = rank(ordered[left - 1]);
+        if (lastRank !== rank(ordered[left])) {
+            result.upOnTieBreak = ordered.slice(0, left);
+            result.beatenOnTieBreak = ordered.slice(left);
+            result.up.push(...result.upOnTieBreak);
+            break;
+        }
+        const start = ordered.findIndex(id => rank(id) === lastRank);
+        result.tied = ordered.filter(id => rank(id) === lastRank);
+        result.tiedPlaces = left - start;
+        result.upOnTieBreak = ordered.slice(0, start);
+        result.beatenOnTieBreak = start > 0 ? ordered.slice(start).filter(id => !result.tied.includes(id)) : [];
+        result.up.push(...result.upOnTieBreak);
+        break;
     }
+    return result;
+}
 
-    if (alt) {
-        return alt;
+// Marks the first finishers that move up to the heat above (heatPromotion), and says what that
+// means. Before the heat above has results, a boat that gets a code simply stops moving up and
+// the next finisher takes its place. Once the heat above has results, a change here doesn't
+// change that heat, so the note warns instead (HMS: a boat in the wrong heat is for the protest
+// committee).
+function markHeatPromotions(resultItems: HTMLLIElement[]) {
+    if (!heatContext?.promotes) {
+        return;
     }
+    const context = heatContext;
+    const above = `${context.heatLabel} ${context.heatAboveName}`;
+    const promotion = heatPromotion(context, resultItems);
+    const names = new Map<string, string>();
+    for (const item of resultItems) {
+        const id = item.dataset.competitorId;
+        if (!id) {
+            continue;
+        }
+        names.set(id, item.querySelector('.sail-number')?.textContent?.trim()
+            || item.querySelector('.competitor-name')?.textContent?.trim() || '');
+        const movesUp = promotion.up.includes(id);
+        const tied = promotion.tied.includes(id);
+        let badge = item.querySelector('.moves-up') as HTMLElement | null;
+        if (movesUp || tied) {
+            if (!badge) {
+                badge = document.createElement('span');
+                item.querySelector('.race-place')?.after(badge);
+            }
+            badge.className = `badge ${movesUp ? 'text-bg-warning' : 'text-bg-secondary'} ms-1 moves-up`;
+            badge.textContent = movesUp ? 'UP' : 'UP?';
+            badge.title = movesUp
+                ? `Moves up to ${above}`
+                : `Tied for a place moving up to ${above}: the race officer decides`;
+        } else {
+            badge?.remove();
+        }
+    }
+    const note = document.getElementById('heatPromotionNote');
+    if (!note) {
+        return;
+    }
+    note.textContent = heatPromotionText(context, above, promotion, names);
+    const mayBeUp = (id: string) => promotion.up.includes(id) || promotion.tied.includes(id);
+    note.classList.toggle('text-warning-emphasis', promotion.tied.length > 0 || (context.heatAboveHasResults
+        && (promotion.up.some(id => !context.heatAboveIds.has(id))
+            || Array.from(names.keys()).some(id => context.heatAboveIds.has(id) && !mayBeUp(id)))));
+}
 
-    return c.name ?? '';
+function heatPromotionText(context: HeatContext, above: string, promotion: HeatPromotion,
+    names: Map<string, string>): string {
+    const list = (ids: string[]) => ids.map(id => names.get(id) || '?').join(', ');
+    const upIds = promotion.up;
+    let ties = '';
+    if (promotion.upOnTieBreak.length > 0 && promotion.beatenOnTieBreak.length > 0) {
+        ties += ` ${list(promotion.upOnTieBreak)} ${promotion.upOnTieBreak.length === 1 ? 'moves' : 'move'} up `
+            + `ahead of ${list(promotion.beatenOnTieBreak)} on the tie-break (HMS 1.5(a)).`;
+    }
+    if (promotion.tied.length > 0) {
+        const places = promotion.tiedPlaces === 1 ? 'place' : `${promotion.tiedPlaces} places`;
+        ties += ` ${list(promotion.tied)} are tied for the last ${places} moving up, and the tie-break `
+            + `doesn't separate them: the race officer decides (a coin toss). Enter the boat that moves up in ${above}.`;
+    }
+    if (context.heatAboveHasResults) {
+        const notInAbove = upIds.filter(id => !context.heatAboveIds.has(id));
+        const inAboveNotUp = Array.from(names.keys())
+            .filter(id => context.heatAboveIds.has(id) && !upIds.includes(id) && !promotion.tied.includes(id));
+        if (notInAbove.length === 0 && inAboveNotUp.length === 0) {
+            const movedUp = [...upIds, ...promotion.tied.filter(id => context.heatAboveIds.has(id))];
+            return movedUp.length > 0 ? `Moved up to ${above}: ${list(movedUp)}.` : '';
+        }
+        const parts: string[] = [];
+        if (notInAbove.length > 0) {
+            parts.push(`${list(notInAbove)} would move up but ${notInAbove.length === 1 ? 'is' : 'are'} not in ${above}`);
+        }
+        if (inAboveNotUp.length > 0) {
+            parts.push(`${list(inAboveNotUp)} sailed in ${above}`);
+        }
+        return `${above} has results: ${parts.join('; ')}. Saving this doesn't change ${above}. `
+            + 'A boat that sailed in the wrong heat is for the protest committee.' + ties;
+    }
+    if (upIds.length === 0 && promotion.tied.length === 0) {
+        return `The first ${context.promoteCount} finishers move up to ${above}.`;
+    }
+    let text = upIds.length > 0 ? `Moving up to ${above}: ${list(upIds)}.` : '';
+    const nowUp = upIds.filter(id => !context.savedMovingUpIds.includes(id));
+    const noLongerUp = context.savedMovingUpIds.filter(id => !upIds.includes(id) && names.has(id));
+    if (context.savedMovingUpIds.length > 0 && nowUp.length > 0 && noLongerUp.length > 0) {
+        text += ` ${list(nowUp)} now ${nowUp.length === 1 ? 'moves' : 'move'} up instead of ${list(noLongerUp)}.`;
+    }
+    return (text + ties).trim();
+}
+
+// Empty on Edit and on a plain Create form, which leaves every button unhighlighted.
+function getPreviousRaceCompetitorIds() {
+    const ids = document.getElementById('scoreButtonDiv')?.dataset.previousCompetitorIds;
+    return new Set(ids ? ids.split(',') : []);
+}
+
+// A series can hold races from several fleets, so a new fleet doesn't clear the series.
+// The notice only exists on forms opened by "Create & Add Another".
+function updateSeriesFleetNotice() {
+    const notice = $('#seriesFleetNotice');
+    const previousFleetId = notice.attr('data-previous-fleet-id');
+    if (!previousFleetId) {
+        return;
+    }
+    const fleetId = $('#fleetId').val() as string;
+    const selectedSeries = $('#SeriesIds').val() as string[] || [];
+    const fleetChanged = fleetId.length >= 32 && fleetId !== previousFleetId;
+    notice.text(fleetChanged && selectedSeries.length > 0
+        ? "The fleet changed. Check that the selected series still apply."
+        : "");
 }
 
 function getCompetitorCode(compListItem: HTMLLIElement) {
@@ -1627,7 +2194,7 @@ function applyCommonConfigurationTo(recognizer: any) {
 
     // PhraseListGrammar allows for the customization of recognizer vocabulary.
     // See https://docs.microsoft.com/azure/cognitive-services/speech-service/get-started-speech-to-text#improve-recognition-accuracy
-    if (competitorSuggestions) {
+    if (allCompetitors) {
         let phraseListGrammar = SpeechSDK.PhraseListGrammar.fromRecognizer(reco);
         for (const competitor of allCompetitors) {
             if (competitor.sailNumber) phraseListGrammar.addPhrase(competitor.sailNumber);
@@ -1786,6 +2353,71 @@ export function setupDirtyFormDetection(formId: string = 'raceform') {
         (e || window.event).returnValue = confirmationMessage;
         return confirmationMessage;
     });
+}
+
+// ---- Creating a competitor for a pasted sail number ----
+// The boat picker's prompt offers Add competitor for a sail number no boat has; this opens the
+// Create New Competitor form for it.
+
+interface PendingPasteCreate {
+    sailNumber: string;
+    knownIds: Set<string>;
+    created: boolean;
+    reloaded: boolean;
+    hidden: boolean;
+    resolve: (competitor: competitorDto | null) => void;
+}
+
+let pendingPasteCreate: PendingPasteCreate | null = null;
+
+// Opens the existing Create New Competitor form with the sail number filled in. Resolves with
+// the new competitor once the list has reloaded, or null if the form was closed without one.
+function createCompetitorForPaste(sailNumber: string): Promise<competitorDto | null> {
+    return new Promise(resolve => {
+        pendingPasteCreate = {
+            sailNumber,
+            knownIds: new Set(allCompetitors.map(c => c.id.toString())),
+            created: false,
+            reloaded: false,
+            hidden: false,
+            resolve
+        };
+        const form = $('#compform');
+        form.find('input[name="name"]').val("");
+        form.find('input[name="SailNumber"]').val(sailNumber);
+        $('#compCreateAlert').hide();
+        (<any>$('#createCompetitor')).modal('show');
+    });
+}
+
+function onCreateCompetitorHidden() {
+    const pending = pendingPasteCreate;
+    if (!pending) {
+        return;
+    }
+    pending.hidden = true;
+    if (!pending.created) {
+        pendingPasteCreate = null;
+        pending.resolve(null);
+        return;
+    }
+    settlePasteCreate(pending);
+}
+
+function finishPasteCreate(pending: PendingPasteCreate) {
+    pending.reloaded = true;
+    settlePasteCreate(pending);
+}
+
+// Waits for both the reloaded list and the closed form before carrying on.
+function settlePasteCreate(pending: PendingPasteCreate) {
+    if (!pending.reloaded || !pending.hidden || pendingPasteCreate !== pending) {
+        return;
+    }
+    pendingPasteCreate = null;
+    const added = (allCompetitors ?? []).filter(c => !pending.knownIds.has(c.id.toString()));
+    const matching = findSailNumberMatches(pending.sailNumber, added);
+    pending.resolve(matching[0] ?? added[0] ?? null);
 }
 
 // Call setupDirtyFormDetection on DOMContentLoaded for Race Create/Edit pages

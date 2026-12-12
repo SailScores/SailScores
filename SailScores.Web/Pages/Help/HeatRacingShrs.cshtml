@@ -1,0 +1,122 @@
+@page
+@model SailScores.Web.Pages.Help.HeatRacingShrsModel
+@{
+    Layout = "/Pages/Help/_HelpLayout.cshtml";
+    ViewData["Title"] = "Scoring an SHRS event";
+}
+
+<h1 class="mb-3">@ViewData["Title"]</h1>
+
+<partial name="_AvailableOnRequest" model="@("SHRS heat racing")" />
+
+<p class="lead">
+    The Simple Heat Racing System (SHRS) splits a large fleet into heats for a qualifying
+    series, then into finals fleets. SailScores divides the fleet, moves boats between heats
+    and scores the event. These notes are for the scorer.
+</p>
+<p>
+    The rules are at <a href="https://anzamsystems.com/" rel="noopener">anzamsystems.com</a>.
+    SailScores follows SHRS 2026 with the scoring system "SHRS 2026-1".
+</p>
+
+<h2 class="h4 mt-4">Before the event</h2>
+<ul>
+    <li>Create a series (or a regatta fleet) for the class, with the scoring system <strong>SHRS 2026-1</strong>.</li>
+    <li>
+        If you plan a number of qualifying races, make a club copy of the system and set
+        <strong>Qualifying races</strong>. SailScores then moves to the finals after that race.
+        Set <strong>Heats lettered</strong> on the copy if you want heats A, B rather than 1, 2.
+    </li>
+    <li>Add the boats to the class. Every active boat in it is offered for Race 1.</li>
+</ul>
+
+<h2 class="h4 mt-4">Results from another system</h2>
+<p>
+    If the heats were run in another system or on paper, you don't need to divide the fleet. On
+    <strong>Races and heats</strong>, add each race with the <strong>Add</strong> box, choosing
+    <strong>Qualifying</strong> or <strong>Final</strong>, then enter each heat with the boats that
+    sailed in it. SailScores scores the event the same way.
+</p>
+
+<h2 class="h4 mt-4">Qualifying series</h2>
+<ol>
+    <li>
+        <strong>Race 1.</strong> On the series' <em>Races and heats</em> page, use
+        <em>Divide the fleet for Race 1</em>. SailScores makes as few heats as keep each to 20
+        boats or fewer, and deals the boats across them: a seeding list first, if you give one,
+        then by sail number. Move boats between heats if you need to, then confirm.
+    </li>
+    <li>
+        <strong>Planning ahead (optional).</strong> To publish heats before racing (SHRS 3.2),
+        use the second button, <em>Divide the fleet for Race 2</em>, before Race 1 is sailed,
+        then Race 3, and so on. Each heat gets one boat from each band of Race 1's seeding, and
+        boats are mixed so they meet as evenly as they can. Move boats before confirming if you
+        like. A planned race keeps its heats unless you divide it again.
+    </li>
+    <li>
+        <strong>Enter each heat's results</strong> on its race form. Once a heat is saved, the
+        form lists each boat's heat for the next race, and the fleet board fills in the next
+        race as each heat is scored. Read the list out or post it: boats needn't wait for the
+        other heats.
+    </li>
+    <li>
+        <strong>Race 2 onward.</strong> Use <em>Divide the fleet</em> again once every heat of the
+        race has results. Boats move by the Heat Movement Table: each heat's winner stays, the
+        others move. With two heats you can choose odd places to heat 1 and even places to
+        heat 2 instead. A boat that didn't sail the race before joins the smallest heat.
+    </li>
+</ol>
+<p>
+    Each heat is <strong>Preliminary</strong> once entered. When every heat of a race has
+    results, the race's page lists Verify's checks with a <strong>Mark as not preliminary</strong>
+    button, which makes its heats Raced. On Races and heats, <strong>Mark Races 1&ndash;6 not
+    preliminary</strong> does it for every race whose heats all have results.
+</p>
+<p>
+    Codes score the number of boats in the largest heat of the race, plus 1. A withdrawn boat
+    stays in its heat lists: enter it DNC in races it doesn't start, or RET in a heat it
+    started. Protest decisions don't move boats between heats; if you want a boat moved,
+    move it by hand on the Divide page before you confirm the next race.
+</p>
+
+<h2 class="h4 mt-4">Finals</h2>
+<ol>
+    <li>
+        After the last qualifying race, <em>Divide the fleet</em> offers the finals fleets: Gold,
+        Silver, Bronze, Copper and Alloy, as many as there were heats (SHRS 4.1). You can choose
+        fewer, or more if your sailing instructions say so. The
+        fleets are cut from the qualifying ranking, larger fleets first. The page shows the
+        ranking, the scores it excludes, and any tie at a fleet boundary for you to decide.
+        To divide into finals before the planned number of qualifying races, use
+        <em>Divide into finals instead</em>.
+    </li>
+    <li>
+        Boats DNC in the last qualifying race can be marked withdrawn: they go to the bottom of
+        the lowest fleet (SHRS 4.2).
+    </li>
+    <li>
+        Confirming creates <em>Final 1</em>, with a heat for each fleet. For each later finals
+        race, choose <em>Final</em> in the Add box on the Races and heats page and tick the fleets
+        that sail it. Fleets can sail different numbers of races. Each fleet keeps its boats.
+    </li>
+</ol>
+<p>
+    A qualifying race that wasn't completed stops counting once a finals race has results.
+    <em>Verify</em> on the Races and heats page checks for a boat in two fleets, a boat that
+    changed fleet, and fleets out of order.
+</p>
+
+<h2 class="h4 mt-4">Results</h2>
+<p>
+    Before the finals, boats are ranked on the qualifying series. After, they're listed by
+    fleet, Gold first: within a fleet by the qualifying score plus the finals score. A Gold
+    boat ranks above every Silver boat, whatever its points. The results show each qualifying
+    score with the heat it was sailed in, and the Qualifying and Final columns.
+</p>
+
+<h2 class="h4 mt-4">Keep a paper backup</h2>
+<p>
+    Keep the race committee's paper records of each heat, as the SHRS notes advise. If
+    anything goes wrong on the day, the event can carry on from paper and be scored
+    afterward.
+</p>

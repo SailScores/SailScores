@@ -29,13 +29,21 @@
   },
   "files": [
     "./Scripts/guid.ts",
+    "./Scripts/boatPicker.ts",
     "./Scripts/raceEditor.ts",
     "./Scripts/fleetEditor.ts",
+    "./Scripts/fleetCompetitorFilterPage.ts",
     "./Scripts/fleetManagement.ts",
     "./Scripts/interfaces/CompetitorDto.cs.d.ts",
     "./Scripts/ocrRaceEntry.ts",
     "./Scripts/scoringSystemSettings.ts",
-    "./Scripts/seriesResultsTemplatePreview.ts"
+    "./Scripts/seriesResultsTemplatePreview.ts",
+    "./Scripts/fleetBoard.ts",
+    "./Scripts/heatDivision.ts",
+    "./Scripts/raceSetAdd.ts",
+    "./Scripts/seriesShare.ts",
+    "./Scripts/teamRaceFilterPage.ts",
+    "./Scripts/styleGuide.ts"
   ],
   "compileOnSave": true
   }

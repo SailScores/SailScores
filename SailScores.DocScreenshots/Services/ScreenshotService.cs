@@ -109,41 +109,30 @@ internal class ScreenshotService : IAsyncDisposable
     {
         try
         {
-            // Derive base URI from the page URL to ensure we target the same origin for login
-            var uri = new Uri(pageInfo.Url);
-            var baseUri = uri.GetLeftPart(UriPartial.Authority);
-            var homeUrl = baseUri + "/";
+            // Log in on the same origin as the page, going straight to the login form.
+            // (The site has more than one "Log in" link, so clicking one by text is ambiguous.)
+            var baseUri = new Uri(pageInfo.Url).GetLeftPart(UriPartial.Authority);
+            await page.GotoAsync(baseUri + "/Account/Login",
+                new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60000 });
 
-            await page.GotoAsync(homeUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle, Timeout = 60000 });
-
-            // If a "Log in" link is present, perform login
-            var loginLink = page.Locator("text=Log in");
-            if (await loginLink.CountAsync() > 0 && await loginLink.IsVisibleAsync())
+            var password = page.Locator("#Password");
+            if (await password.CountAsync() == 0)
             {
-                await loginLink.ClickAsync();
-                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+                // No login form: already signed in.
+                return;
+            }
 
-                // Fill credentials. Login form uses inputs with ids Email and Password
-                await page.FillAsync("#Email", _loginEmail!);
-                await page.FillAsync("#Password", _loginPassword!);
+            await page.FillAsync("#Email", _loginEmail!);
+            await password.FillAsync(_loginPassword!);
 
-                // Submit the form
-                var submit = page.Locator("form input[type=submit], form button[type=submit]");
-                if (await submit.CountAsync() > 0)
-                {
-                    await submit.First.ClickAsync();
-                }
-                else
-                {
-                    // fallback: press Enter in password field
-                    await page.Keyboard.PressAsync("Enter");
-                }
+            // Submit the form that holds the password box, not the external login buttons.
+            var loginForm = page.Locator("form").Filter(new LocatorFilterOptions { Has = password });
+            await loginForm.Locator("button[type=submit]").ClickAsync();
+            await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-                // Wait for navigation to complete after login
-                await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-
-                // small delay to allow UI to update
-                await page.WaitForTimeoutAsync(500);
+            if (await page.Locator("#Password").CountAsync() > 0)
+            {
+                Console.WriteLine("Login failed: still on the login page. Check DOCSCREENSHOT_EMAIL and DOCSCREENSHOT_PASSWORD.");
             }
         }
         catch (Exception ex)

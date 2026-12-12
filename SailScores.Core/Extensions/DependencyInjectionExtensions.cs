@@ -19,6 +19,10 @@ namespace SailScores.Core.Extensions
             services.AddScoped<IScoringService, ScoringService>();
             services.AddScoped<ISeriesService, SeriesService>();
             services.AddScoped<IRaceService, RaceService>();
+            services.AddScoped<IRaceSetService, RaceSetService>();
+            services.AddScoped<ITeamService, TeamService>();
+            services.AddScoped<IHeatDivisionService, HeatDivisionService>();
+            services.AddScoped<IShrsDivisionService, ShrsDivisionService>();
             services.AddScoped<ISeriesService, SeriesService>();
             services.AddScoped<IAnnouncementService, AnnouncementService>();
             services.AddScoped<IRegattaService, RegattaService>();

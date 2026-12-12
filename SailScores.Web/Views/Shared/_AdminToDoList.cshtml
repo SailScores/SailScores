@@ -8,19 +8,26 @@
 
 @if (Model != null && Model.Count != 0)
 {
-    <div class="row bg-almost alert alert-primary">
-        <div class="col-12">
+    @* Not a .row: its negative margins made the box wider than the cards below it. *@
+    <div class="bg-almost alert alert-primary">
+        <div>
             <h4>Finish setting up this club</h4>
-            <dl class="row">
+            <dl class="row mb-0">
                 @foreach (var tip in Model)
                 {
                     <dt class="col-sm-3">
                         <span>
-                            @if (tip.Completed)
+                            @if (tip.IsBlocked)
+                            {
+                                <span class="text-body-secondary opacity-75" aria-disabled="true">
+                                    <span class="far fa-square"></span>&nbsp;@tip.Title
+                                </span>
+                            }
+                            else if (tip.Completed)
                             {
                                 if (@tip.Link != null)
                                 {
-                                    <a asp-action="@tip.Link.Action" asp-controller="@tip.Link.Controller">
+                                    <a asp-action="@tip.Link.Action" asp-controller="@tip.Link.Controller" asp-fragment="@tip.Link.Fragment">
                                         <span class="far fa-check-square"></span>&nbsp;
                                         <s>@tip.Title</s>
                                     </a>
@@ -32,7 +39,7 @@
                             }
                             else if (@tip.Link != null)
                             {
-                                <a asp-action="@tip.Link.Action" asp-controller="@tip.Link.Controller">
+                                <a asp-action="@tip.Link.Action" asp-controller="@tip.Link.Controller" asp-fragment="@tip.Link.Fragment">
                                     <span class="far fa-square"></span>&nbsp;@tip.Title
                                 </a>
                             }
@@ -42,7 +49,14 @@
                             }
                         </span>
                     </dt>
-                    <dd class="col-sm-9">@tip.Details</dd>
+                    @if (tip.IsBlocked)
+                    {
+                        <dd class="col-sm-9 text-body-secondary opacity-75">@tip.BlockedReason @tip.Details</dd>
+                    }
+                    else
+                    {
+                        <dd class="col-sm-9">@tip.Details</dd>
+                    }
                 }
             </dl>
         </div>

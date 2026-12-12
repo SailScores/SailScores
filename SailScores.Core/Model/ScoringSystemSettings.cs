@@ -42,6 +42,22 @@ namespace SailScores.Core.Model
         // When true, a tie remaining after RRS A8.1 stands (A8.2 isn't applied).
         public bool? TiesStandAfterA81 { get; set; }
 
+        // HMS: boats promoted from each heat to the one above (HMS 1.1(c): 4 or 6). The
+        // default for each RaceSet's RaceSetSettings.PromoteCount; scoring doesn't use it.
+        public int? PromoteCount { get; set; }
+
+        // Team racing: boats on each team in a race (2, 3 or 4: a 3v3 is 3). Twice this is
+        // the number of boats entitled to race, which boats that don't finish score (RRS D3.1).
+        public int? BoatsPerTeam { get; set; }
+
+        // SHRS: qualifying heats are lettered A, B, C... instead of numbered 1, 2, 3 (Anzam
+        // advises numbers, so HMS heats aren't confused with SHRS heats). Null or false: numbers.
+        public bool? LetteredHeats { get; set; }
+
+        // SHRS 1.4: the number of qualifying races planned, from the Notice of Race. Shown to the
+        // scorer ("Qualifying race 6 of 8"); scoring doesn't use it.
+        public int? QualifyingRaces { get; set; }
+
         // Results column visibility by ScoringColumnDescriptor.Key; a missing or null
         // entry inherits from the parent, then the column's default.
         public Dictionary<string, ColumnVisibility?> ColumnVisibilities { get; set; } = new();

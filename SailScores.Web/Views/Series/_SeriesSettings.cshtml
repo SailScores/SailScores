@@ -1,0 +1,221 @@
+@using SailScores.Web.Services
+@using SailScores.Api.Enumerations
+@using SailScores.Core.Model
+@model SailScores.Web.Models.SailScores.SeriesWithOptionsViewModel
+
+@* The "More settings" section of the series create, edit and summary series edit forms.
+   ViewData["SeriesForm"] is "Create", "Edit" or "Summary". The settings above it are in
+   _SeriesMainSettings. *@
+@{
+    var form = ViewData["SeriesForm"] as string ?? "Edit";
+    var isCreate = form == "Create";
+    var isSummary = form == "Summary";
+    var clubInitials = ViewContext.RouteData.Values["clubInitials"]?.ToString()
+        ?? ViewContext.RouteData.Values["ClubInitials"]?.ToString();
+    const string panel = "border rounded p-2 p-md-3 mb-4 bg-almost";
+
+    // Create switches the dates with the series type; edit shows them for the series' type.
+    var isStandardType = Model.Type == SeriesType.Standard;
+    var showDates = isCreate
+        || (!isSummary && (Model.Type == SeriesType.Unknown || isStandardType || Model.Type == SeriesType.Regatta));
+    var datesVisible = !isCreate || isStandardType || Model.Type == SeriesType.Regatta;
+    var hasFleet = Model.FleetId.HasValue && Model.FleetId != Guid.Empty;
+
+    // Closed when the page opens, so the form stays short; open when it comes back with
+    // errors, so none are hidden.
+    var heatsWarning = ViewData["HeatsAsRacesWarning"] as string;
+    var showMore = !ViewData.ModelState.IsValid || heatsWarning != null;
+
+    // Names the scoring system next to the toggle, so it shows while the section is closed.
+    string summary;
+    if (isCreate)
+    {
+        summary = "Scoring, fleet, display and dates. You can change these later.";
+    }
+    else
+    {
+        var scoringName = Model.ScoringSystemId.HasValue && Model.ScoringSystemId != Guid.Empty
+            ? Model.ScoringSystemOptions?.FirstOrDefault(s => s.Id == Model.ScoringSystemId)?.Name
+            : null;
+        summary = $"Scoring: {scoringName ?? "default"}. "
+            + (showDates ? "Also fleet, display and race dates." : "Also fleet and display.");
+    }
+}
+
+<div class="d-flex flex-wrap align-items-baseline column-gap-2 mb-3">
+    <button class="btn btn-link px-0 collapse-chevron @(showMore ? "" : "collapsed")" type="button"
+            data-bs-toggle="collapse" data-bs-target="#moreSettings"
+            aria-expanded="@(showMore ? "true" : "false")" aria-controls="moreSettings">
+        More settings <span class="fas fa-chevron-down" aria-hidden="true"></span>
+    </button>
+    <span class="small text-body-secondary">@summary</span>
+</div>
+<div id="moreSettings" class="collapse @(showMore ? "show" : "")">
+
+<div class="@panel">
+    <h2 class="h5 mb-3">Scoring</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <label asp-for="ScoringSystemId" class="form-label">Scoring system</label>
+            <select id="ScoringSystemId" asp-for="ScoringSystemId" class="form-select">
+                @foreach (var scoringSystem in Model.ScoringSystemOptions)
+                {
+                    @* A regatta's series without a system of its own uses the regatta's. *@
+                    var optionName = Model.Type == SeriesType.Regatta
+                        && scoringSystem.Id == Guid.Empty
+                        ? "<Use the regatta's>"
+                        : scoringSystem.Name;
+                    <option value="@scoringSystem.Id">@optionName</option>
+                }
+            </select>
+            <span asp-validation-for="ScoringSystemId" class="text-danger"></span>
+            <partial name="_HeatsAsRacesWarning" model="heatsWarning" />
+            @* Heat and team racing series can't be rescored as single-start races. *@
+            @if (!isCreate && ViewData["CantTryScoring"] as bool? != true)
+            {
+                <a class="small"
+                   asp-route="WhatIf"
+                   asp-route-action="options"
+                   asp-route-seriesId="@Model.Id"
+                   asp-route-clubInitials="@clubInitials"
+                   asp-route-returnUrl="@ViewData["ReturnUrl"]"
+                   title="See how results would change with other scoring, without saving anything">Try different scoring</a>
+            }
+        </div>
+        @if (Model.HandicapSystemOptions != null && Model.HandicapSystemOptions.Any())
+        {
+            <div class="col-12 col-md-6">
+                <label asp-for="HandicapSystemId" class="form-label">Handicap system</label>
+                @if (isSummary)
+                {
+                    <partial name="_HelpIcon" model="@("Only used with \"Use child series races\". Otherwise each child series uses its own handicap system.")" />
+                }
+                else
+                {
+                    <partial name="_HelpIcon" model="@("For corrected-time scoring.")" />
+                }
+                <select asp-for="HandicapSystemId" class="form-select">
+                    @if (isSummary)
+                    {
+                        <option value="">Default</option>
+                        @foreach (var hs in Model.HandicapSystemOptions.Where(h => h.Id != Guid.Empty))
+                        {
+                            <option value="@hs.Id">@hs.Name</option>
+                        }
+                    }
+                    else
+                    {
+                        @foreach (var hs in Model.HandicapSystemOptions)
+                        {
+                            <option value="@hs.Id">@hs.Name</option>
+                        }
+                    }
+                </select>
+                <span asp-validation-for="HandicapSystemId" class="text-danger"></span>
+            </div>
+        }
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" asp-for="ExcludeFromCompetitorStats" />
+                <label class="form-check-label" asp-for="ExcludeFromCompetitorStats">Exclude from competitor statistics</label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="@panel">
+    <h2 class="h5 mb-3">Fleet</h2>
+    <div class="row g-3 align-items-end">
+        <div class="col-12 col-md-6">
+            <label asp-for="FleetId" class="form-label">Only include competitors in</label>
+            <partial name="_HelpIcon" model="@("Standings show only this fleet's competitors. For example, a women's series made from races that include all sailors.")" />
+            <select id="FleetId" asp-for="FleetId" class="form-select">
+                <option value="">Any fleet</option>
+                @if (Model.FleetOptions != null)
+                {
+                    @foreach (var fleet in Model.FleetOptions)
+                    {
+                        <option value="@fleet.Id">@fleet.Name@(fleet.IsActive ? "" : " (Inactive)")</option>
+                    }
+                }
+            </select>
+            <span asp-validation-for="FleetId" class="text-danger"></span>
+        </div>
+        <div id="useFullRaceScoresField" class="col-12 col-md-6"
+             style="display: @(hasFleet ? "block" : "none");">
+            <div class="form-check mb-md-2">
+                <input type="checkbox" class="form-check-input" id="UseFullRaceScores" name="UseFullRaceScores" value="true" @(Model.UseFullRaceScores == true ? "checked" : "") />
+                <input type="hidden" name="UseFullRaceScores" value="false" />
+                <label class="form-check-label" for="UseFullRaceScores">Use original race positions</label>
+                <partial name="_HelpIcon" model="@("Unchecked: competitors are ranked only against others in the fleet. Checked: they keep their places in the whole race.")" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="@panel">
+    <h2 class="h5 mb-3">Display</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <label asp-for="TrendOption" class="form-label">Show rank trend</label>
+            <select asp-for="TrendOption" class="form-select">
+                @foreach (var trendOption in EnumHelper<TrendOption>.GetValues(TrendOption.None))
+                {
+                    <option value="@trendOption">@(EnumHelper<TrendOption>.GetDisplayValue(trendOption))</option>
+                }
+            </select>
+            <span asp-validation-for="TrendOption" class="text-danger"></span>
+        </div>
+        @if (Model.TemplateOptions != null && Model.TemplateOptions.Any())
+        {
+            <div class="col-12 col-md-6">
+                <label asp-for="SeriesResultsTemplateId" class="form-label">Results view</label>
+                <partial name="_HelpIcon" model="@("Which columns the results table shows.")" />
+                <select asp-for="SeriesResultsTemplateId" class="form-select">
+                    <option value="">Club default</option>
+                    @foreach (var template in Model.TemplateOptions)
+                    {
+                        <option value="@template.Id">@template.Name</option>
+                    }
+                </select>
+                <span asp-validation-for="SeriesResultsTemplateId" class="text-danger"></span>
+                <a asp-controller="SeriesResultsTemplate" asp-action="Index" asp-route-clubInitials="@clubInitials"
+                   class="small">Manage results views</a>
+            </div>
+        }
+        <div class="col-12">
+            <div class="form-check">
+                <input class="form-check-input" asp-for="IsImportantSeries" />
+                <label class="form-check-label" asp-for="IsImportantSeries">List as a top series</label>
+                <partial name="_HelpIcon" model="@("Listed under Top Series on the club home page.")" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (showDates)
+{
+    <div class="@panel" id="standardRegattaOnly" style="display: @(datesVisible ? "block" : "none");">
+        <h2 class="h5 mb-3">Race dates</h2>
+        <div class="form-check">
+            <input type="checkbox" class="form-check-input" id="DateRestricted" name="DateRestricted" value="true" @(Model.DateRestricted == true ? "checked" : "") />
+            <label class="form-check-label" for="DateRestricted">Only offer this series for races between two dates</label>
+        </div>
+        <div id="dateRestrictionFields" style="display: @(Model.DateRestricted == true ? "block" : "none");">
+            <div class="row g-3 mt-0">
+                <div class="col-6 col-md-3">
+                    <label asp-for="EnforcedStartDate" class="form-label">From</label>
+                    <input asp-for="EnforcedStartDate" type="date" class="form-control" />
+                    <span asp-validation-for="EnforcedStartDate" class="text-danger"></span>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label asp-for="EnforcedEndDate" class="form-label">To</label>
+                    <input asp-for="EnforcedEndDate" type="date" class="form-control" />
+                    <span asp-validation-for="EnforcedEndDate" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+</div>

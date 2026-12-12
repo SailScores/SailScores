@@ -3,6 +3,16 @@
  * Light mode only; dark-mode overrides in _dark-mode.scss
  */
 
+/* Placeholders: a hint, not a value. Bootstrap's and select2's use $input-placeholder-color. */
+:root {
+    --ss-placeholder-color: #{$placeholder-light};
+}
+
+::placeholder,
+.select2-selection__placeholder {
+    font-style: italic;
+}
+
 /* Links and buttons */
 a,
 button.btn-link {
@@ -61,6 +71,22 @@ nav a {
     transform: rotate(-90deg);
 }
 
+/* The same turn for a collapse toggle outside a card header, such as "More settings" on the
+   series forms: the chevron points right while the section is closed and down while it's open. */
+.collapse-chevron .fas {
+    transition: .3s transform ease-in-out;
+}
+
+.collapse-chevron.collapsed .fas {
+    transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .collapse-chevron .fas {
+        transition: none;
+    }
+}
+
 /* Horizontal rules */
 hr {
     opacity: .1;
@@ -69,6 +95,16 @@ hr {
 /* Select2 theme overrides */
 .select2-search {
     display: none !important;
+}
+
+/* The fleet Competitors list keeps its search, for finding a boat among hundreds by sail number
+   or name, and so its placeholder shows. Set by Scripts/fleetCompetitorFilterPage.ts. */
+.select2-selection.competitor-picker .select2-search {
+    display: block !important;
+}
+
+.select2-selection.competitor-picker .select2-search__field {
+    padding-left: .5rem;
 }
 
 li.select2-selection__choice {
@@ -369,6 +405,13 @@ span.discardmuted {
     }
 }
 
+/* Abandoned and scheduled cells span every row but belong to the first row's <tr>,
+   so hovering them would highlight the first competitor. Cancel the hover there. */
+.table-hover > tbody > tr:has(> td.abandoned:hover, > td.scheduled:hover) > * {
+    --bs-table-color-state: initial;
+    --bs-table-bg-state: initial;
+}
+
 /* Required field indicator */
 form label.required:not(.custom-control-label)::after {
     content: "*";
@@ -464,6 +507,42 @@ button.quick-comp {
 button.quick-comp.quick-comp-inactive {
     opacity: 0.6;
     border-style: dashed;
+}
+
+/* Not added yet, but in the race just saved. Shape as well as color, so it doesn't rely on hue.
+ * Outline and an absolute marker leave the button's size and position alone. */
+button.quick-comp.quick-comp-previous {
+    --bs-btn-bg: rgba(var(--bs-primary-rgb), 0.12);
+    position: relative;
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+button.quick-comp.quick-comp-previous.quick-comp-inactive {
+    outline-style: dashed;
+}
+
+/* A heat's boats moving up: a small up arrow badge. */
+button.quick-comp .quick-comp-up {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    margin-left: 0.125rem;
+    font-size: 0.6em;
+    padding: 0.25em 0.2em;
+    vertical-align: middle;
+}
+
+button.quick-comp.quick-comp-previous::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    background-color: currentColor;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    pointer-events: none;
 }
 
 /* SVG text rendering */

@@ -16,11 +16,11 @@
 
 @{
     var results = Model.Item.FlatResults;
+    var fleetBoardLink = ViewData["FleetBoard"] as FleetBoardLinkViewModel;
+    var teamStage = ViewData["TeamStage"] as TeamStageLinksViewModel;
 
-    ViewBag.Title = $"{Model.Item.Season?.Name} {Model.Item.Name} Scores - {Model.ClubInitials}";
+    ViewBag.Title = $"{Model.Item.Season.PrefixName(Model.Item.Name)} Scores - {Model.ClubInitials}";
     Layout = "_ClubLayout";
-    ViewData["MetaDescription"] =
-        $"Results for {Model.Item.Season?.Name} {Model.Item.Name} series racing at {Model.ClubName}";
 
     var resolvedTemplate = SeriesResultsTemplateHelper.GetResolvedTemplate(
         Model.Item.SeriesResultsTemplate, Model.Item.Type == SeriesType.Regatta);
@@ -30,6 +30,12 @@
 <div class="d-flex justify-content-between align-items-start">
 <div class="row flex-grow-1">
     <div class="@(Model.CanEdit ? "col-md-8" : "col-12")">
+        @if (teamStage != null)
+        {
+            <div class="small">
+                <a href="@teamStage.RegattaPath"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@teamStage.RegattaName</a>
+            </div>
+        }
         @Model.Item.Season.Name
         <h1 class="h2">
             @Model.Item.Name
@@ -43,24 +49,39 @@
                     title="Edit">
                     <span class="fas fa-pen"></span>
                 </a>
-                <a class="btn btn-sm btn-outline-danger"
-                    asp-action="Delete"
-                    asp-controller="Series"
-                    asp-route-id="@Model.Item.Id"
-                    title="Delete">
-                    <span class="fas fa-trash"></span>
-                </a>
+                @if (teamStage?.RaceCount > 0)
+                {
+                    @* A disabled button gets no hover events, so the tooltip goes on a wrapper. *@
+                    <span class="d-inline-block" tabindex="0" title="@TeamPageService.StageWithRaces">
+                        <button type="button" class="btn btn-sm btn-outline-danger" disabled
+                                aria-label="Can't delete this stage: it has races">
+                            <span class="fas fa-trash" aria-hidden="true"></span>
+                        </button>
+                    </span>
+                }
+                else
+                {
+                    <a class="btn btn-sm btn-outline-danger"
+                        asp-action="Delete"
+                        asp-controller="Series"
+                        asp-route-id="@Model.Item.Id"
+                        asp-route-returnUrl="@(teamStage != null ? Url.Action("Index", "TeamRacing", new { regattaId = teamStage.RegattaId }) : null)"
+                        title="Delete">
+                        <span class="fas fa-trash"></span>
+                    </a>
+                }
             }
         </h1>
         @if (!String.IsNullOrWhiteSpace(Model.Item.Description))
         {
             <h5>@Model.Item.Description</h5>
         }
+        <partial name="_FleetBoardLink" model="fleetBoardLink" />
         @if (Model.Item.ParentSeries?.Any() == true)
         {
             <div class="mb-1">
                 <small>
-                    @localizer["Part of"]:
+                    @localizer["Part of"]
                     @for (int i = 0; i < Model.Item.ParentSeries.Count; i++)
                     {
                         var parent = Model.Item.ParentSeries[i];
@@ -74,8 +95,16 @@
             var raceLabel = results.NumberOfSailedRaces == 1 ? localizer["race sailed"] : localizer["races sailed"];
                         var competitorLabel = results.Competitors.Count() == 1 ? localizer["competitor"] : localizer["competitors"];
         }
-        @results.NumberOfSailedRaces @raceLabel with <partial name="_DiscardSummary" model="results" />,
-        @results.Competitors.Count() @competitorLabel
+        @if (results.Teams != null)
+        {
+            var teamCount = results.Teams.Teams.Count;
+            <text>@results.NumberOfSailedRaces @raceLabel, @teamCount @(teamCount == 1 ? "team" : "teams")</text>
+        }
+        else
+        {
+            <text>@results.NumberOfSailedRaces @raceLabel with <partial name="_DiscardSummary" model="results" />,
+            @results.Competitors.Count() @competitorLabel</text>
+        }
         @if (!String.IsNullOrWhiteSpace(@results.ScoringSystemName))
         {
             @:&ndash; @results.ScoringSystemName
@@ -92,6 +121,10 @@
         {
             <br />@:<small>This series is excluded from competitor stats.</small>
         }
+        @if (Model.CanEditSeries)
+        {
+            <partial name="_ScoreCodeWarning" model="results" />
+        }
     </div>
 
     @if (Model.CanEdit)
@@ -104,6 +137,27 @@
             {
                 <div class="d-none col-md-12 d-md-block my-2">
                     <em>Summary Series cannot have races added directly.</em>
+                </div>
+            }
+            else if (ViewData["UsesHeats"] as bool? == true)
+            {
+                <div class="col-12 my-2">
+                    <a asp-controller="RaceSet"
+                       asp-action="Index"
+                       asp-route-seriesId="@Model.Item.Id"
+                       class="btn btn-outline-primary">@localizer["Races and heats"]</a>
+                </div>
+            }
+            else if (teamStage?.NextRace != null)
+            {
+                @* As the regatta page: the stage's next scheduled race, or a new one. *@
+                <div class="col-auto my-2">
+                    <partial name="_TeamNextRace" model="@(new TeamNextRaceViewModel
+                    {
+                        SeriesId = Model.Item.Id,
+                        NextRace = teamStage.NextRace,
+                        ReturnUrl = settingsService.GetPreferredUri(Context.Request)
+                    })" />
                 </div>
             }
             else
@@ -166,13 +220,36 @@
         PreferAlternativeSailNumbers = Model.Item.PreferAlternativeSailNumbers ?? false,
         TrendLegend = trendLegend,
         UpdatedDate = Model.Item.UpdatedDate,
-        DefaultDateFormat = ViewData["DefaultDateFormat"]?.ToString()
+        DefaultDateFormat = ViewData["DefaultDateFormat"]?.ToString(),
+        Share = new SeriesShareViewModel
+        {
+            PageUrl = settingsService.GetPreferredBaseUri(Context.Request) + Context.Request.Path.ToUriComponent(),
+            Title = ViewData["ogTitle"]?.ToString(),
+            Caption = ViewData["ShareCaption"]?.ToString(),
+            ImageUrl = ViewData["ShareImagePath"]?.ToString(),
+            ImageFileName = ViewData["ShareImageFileName"]?.ToString()
+        }
     }.WithTemplate(resolvedTemplate);
 }
 
+@if (results.Teams != null)
+{
+    @* Team racing: the teams' results replace the boats' table; the boats' totals aren't a
+       team racing result. *@
+    @await Html.PartialAsync("_TeamResults", new TeamResultsViewModel
+    {
+        Results = results,
+        CanEdit = Model.CanEditSeries,
+        PreferAlternativeSailNumbers = Model.Item.PreferAlternativeSailNumbers ?? false,
+        ShowTeamFilter = true
+    })
+}
+else
+{
 @await Html.PartialAsync("_ResultsTable", tableModel)
+}
 
-@if (results.NumberOfSailedRaces > 2)
+@if (results.Teams == null && tableModel.ShowRaceColumns && results.NumberOfSailedRaces > 2)
 {
     <br />
     <div class="container d-none d-lg-block">
@@ -184,9 +261,17 @@
     </div>
 }
 
-@await Html.PartialAsync("_CodeGlossary", Model.Item)
+@if (tableModel.ShowRaceColumns || results.Teams != null)
+{
+    @await Html.PartialAsync("_CodeGlossary", Model.Item)
+}
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/5.12.0/d3.min.js" integrity="sha256-+9Mf3cAVmxxudDsr1XwXUeRZFtvdWVYdq5/vcgiYyNU=" crossorigin="anonymous"></script>
     <script src="~/js/seriesChart.min.js" asp-append-version="true"></script>
+    <script src="~/js/seriesShare.js" asp-append-version="true"></script>
+    @if (results.Teams != null)
+    {
+        <script src="~/js/teamRaceFilterPage.min.js" asp-append-version="true"></script>
+    }
 }

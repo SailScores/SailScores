@@ -35,6 +35,10 @@ public class Regatta
     public bool? PreferAlternateSailNumbers { get; set; }
 
     public IList<Announcement> Announcements { get; set; }
+
+    // Team racing: the event's teams (docs/Features-EventFormats-Teams.md).
+    public IList<Team> Teams { get; set; }
+
     public bool? HideFromFrontPage { get; set; }
     public bool? HideFromClubHomePage { get; set; }
 }

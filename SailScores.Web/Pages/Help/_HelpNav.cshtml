@@ -6,6 +6,14 @@
 <nav class="nav flex-column help-side-nav bg-almost">
     <a asp-page="/Help/Index" class="nav-link @Active("/Help/Index")">Help Overview</a>
     <a asp-page="/Help/GettingStarted" class="nav-link @Active("/Help/GettingStarted")">Getting Started</a>
+    <a asp-page="/Help/EnteringRaceResults" class="nav-link @Active("/Help/EnteringRaceResults")">Entering Race Results</a>
+    <a asp-page="/Help/CustomViews" class="nav-link @Active("/Help/CustomViews")">Custom Views</a>
+    @* Events are the special case: club series scoring comes first. *@
+    <span class="help-nav-heading">Events</span>
+    <a asp-page="/Help/CreatingARegatta" class="nav-link help-nav-sub @Active("/Help/CreatingARegatta")">Creating A Regatta</a>
+    <a asp-page="/Help/HeatRacingHms" class="nav-link help-nav-sub @Active("/Help/HeatRacingHms")">HMS Heat Racing</a>
+    <a asp-page="/Help/HeatRacingShrs" class="nav-link help-nav-sub @Active("/Help/HeatRacingShrs")">SHRS Heat Racing</a>
+    <a asp-page="/Help/TeamRacing" class="nav-link help-nav-sub @Active("/Help/TeamRacing")">Team Racing</a>
     <a asp-page="/Help/FAQ" class="nav-link @Active("/Help/FAQ")">FAQ</a>
     <a asp-page="/Help/Reference" class="nav-link @Active("/Help/Reference")">Reference</a>
 </nav>

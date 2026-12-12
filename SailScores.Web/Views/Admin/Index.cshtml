@@ -6,48 +6,38 @@
 @model SailScores.Web.Models.SailScores.AdminViewModel
 
 @{
-    ViewData["Title"] = "Admin for " + Model.Name;
+    ViewData["Title"] = "Scorekeeping for " + Model.Name;
     Layout = "_ClubLayout";
+
+    // Tab name (also the URL fragment), label, marker (short note after the label, or null), help text, partial view, partial model.
+    var tabs = new List<(string Name, string Label, string Marker, string Help, string Partial, object PartialModel)>();
+    if (Model.CanEditSeries)
+    {
+        tabs.Add(("series", "Series", null,
+            "A series is a set of races scored together. A race can be in more than one series.",
+            "_SeriesList", Model.Series));
+    }
+    if (Model.IsClubAdmin)
+    {
+        tabs.Add(("fleets", "Fleets", null,
+            "A fleet is a group of boats that race each other. A boat can be in more than one fleet.",
+            "_FleetList", Model.Fleets));
+    }
+    // Series scorekeepers can create and edit regattas too; _RegattaList hides delete from them.
+    // They get the tab only once the club has a regatta, so it isn't one more empty tab.
+    if (Model.IsClubAdmin || (Model.CanEditSeries && (Model.Regattas?.Any() ?? false)))
+    {
+        ViewData["CanDeleteRegattas"] = Model.IsClubAdmin;
+        tabs.Add(("regattas", "Regattas", SailScores.Web.Services.RegattaTabMarker.For(Model.Regattas, DateTime.Today),
+            "A regatta is an event lasting a day or a few days. It can have more than one fleet.",
+            "_RegattaList", Model.Regattas));
+    }
 }
 
-<!-- Admin page styles moved to SailScores.Web/scss/_admin.scss -->
-
-<div class="row">
-    <aside class="col-2 d-none d-xxl-block">
-        <nav class="admin-side-nav">
-            <div class="sticky-offset">
-                <ul class="nav flex-column">
-                    @if (Model.IsClubAdmin)
-                    {
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseClasses">Classes</a></li>
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseFleets">Fleets</a></li>
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseSeasons">Seasons</a></li>
-                    }
-
-                    @if (Model.CanEditSeries)
-                    {
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseSeries">Series</a></li>
-                    }
-
-                    <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseCompetitors">Competitors</a></li>
-                    <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseRaces">Races</a></li>
-
-                    @if (Model.IsClubAdmin)
-                    {
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseScoring">Scoring Systems</a></li>
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseRegattas">Regattas</a></li>
-                        <li class="nav-item"><a class="nav-link accordion-nav" href="#collapseScorekeepers">Scorekeepers</a></li>
-                    }
-                </ul>
-            </div>
-        </nav>
-    </aside>
-
-    <main class="col-12 col-xxl-10">
-
-<h2>@Model.Name Admin</h2>
+<h2>@Model.Name Scorekeeping</h2>
 <hr />
-@if (Model.Tips != null)
+@* The setup tips are things only club admins can do. *@
+@if (Model.Tips != null && Model.IsClubAdmin)
 {
     @await Html.PartialAsync("_AdminToDoList", Model.Tips)
 }
@@ -59,375 +49,144 @@
         @Model.SeasonTip.Details
     </div>
 }
-<div class="row">
-    <div class="col-4">
-        <a asp-controller="Race"
-           asp-action="Create"
-           class="btn btn-outline-primary btn-sm">@localizer["New Race"]</a>
-    </div>
-    @if (Model.IsClubAdmin)
-    {
-        <div class="col-4">
+
+@if (Model.IsClubAdmin)
+{
+    <div class="card mb-3">
+        <div class="card-body d-flex flex-column flex-md-row align-items-md-center gap-3">
             <a asp-controller="Admin"
                asp-action="Edit"
-               class="btn btn-outline-primary btn-sm">@localizer["Club Settings"]</a>
-        </div>
-    }
-    <div class="col-4">
-        <a asp-controller="Reports"
-            asp-action="Index"
-            class="btn btn-outline-primary btn-sm">@localizer["Reports"]</a>
-    </div>
-</div>
-<div class="row d-none d-md-inline">
-    <div class="row">
-        <div class="col-4 col-md-auto">
-            <span class="fst-italic">Default Scoring</span>
-        </div>
-        <div class="col-8 col-md-9">
-            @Model.DefaultScoringSystemName
-        </div>
-    </div>
-    <div class="row">
-        <div class="col-4 col-md-3"></div>
-        <div class="col-8 col-md-9">
-            @if (Model.IsHidden)
-            {
-                <span class="text-warning">Not listed on SailScores front page.</span>
-            }
+               class="btn btn-primary text-nowrap align-self-start align-self-md-center">
+                <span class="fas fa-cog"></span> @localizer["Club Settings"]
+            </a>
+            <div class="small text-body-secondary">
+                Your club's name, logo, how results look, and other options.
+                <div class="text-body mt-1">
+                    Also:
+                    <a asp-action="Edit" asp-fragment="classes" class="text-nowrap">Classes</a> &middot;
+                    <a asp-action="Edit" asp-fragment="seasons" class="text-nowrap">Seasons</a> &middot;
+                    <a asp-action="Edit" asp-fragment="scoringsystems" class="text-nowrap">Scoring systems</a> &middot;
+                    @if (Model.EnableHandicapScoring)
+                    {
+                        <a asp-action="Edit" asp-fragment="handicapsystems" class="text-nowrap">Handicap systems</a> @Html.Raw("&middot;")
+                    }
+                    <a asp-action="Edit" asp-fragment="scorekeepers" class="text-nowrap">Scorekeepers</a>
+                </div>
+                @if (Model.IsHidden)
+                {
+                    <div class="text-warning mt-1">Your club isn't listed on the SailScores home page.</div>
+                }
+            </div>
         </div>
     </div>
-</div>
-
-
-@{
-    bool isSetupComplete = Model.Tips == null || (Model.Tips != null && Model.Tips.Count == 0);
 }
 
+@* Links to other pages. The trailing arrow and the extra space below set them apart from the tabs. *@
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a asp-controller="Race"
+       asp-action="Create"
+       class="btn btn-primary btn-sm"><span class="fas fa-plus"></span> @localizer["New Race"]</a>
+    <a asp-controller="Race"
+       asp-action="Index"
+       class="btn btn-outline-primary btn-sm">Races<span class="fas fa-angle-right ms-1" aria-hidden="true"></span></a>
+    <a asp-controller="Competitor"
+       asp-action="Index"
+       class="btn btn-outline-primary btn-sm">Competitors<span class="fas fa-angle-right ms-1" aria-hidden="true"></span></a>
+    <a asp-controller="Reports"
+       asp-action="Index"
+       class="btn btn-outline-primary btn-sm">@localizer["Reports"]<span class="fas fa-angle-right ms-1" aria-hidden="true"></span></a>
+</div>
 
-
-        <div class="accordion mt-2" id="adminAccordion">
-    @if (Model.IsClubAdmin)
-    {
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseClasses" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseClasses">
-                    <h4 class="mb-0">
-                        <span class="accordion-title">Classes</span>
-                        <a class="accordion-help-icon"
-                            data-bs-container="body"
-                            data-bs-toggle="popover"
-                            data-bs-placement="top"
-                            data-bs-trigger="focus hover"
-                            data-bs-content="Class refers to the type of boat. A competitor can only belong to one class."><span class="far fa-question-circle"></span></a>
-                    </h4>
-                </button>
-            </h2>
-            <div id="collapseClasses" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_BoatClassList", Model.BoatClasses)
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFleets" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseFleets">
-                    <h4 class="mb-0">
-                        <span class="accordion-title">Fleets</span><a class="accordion-help-icon"
-                            data-bs-container="body"
-                            data-bs-toggle="popover"
-                            data-bs-placement="top"
-                            data-bs-trigger="focus hover"
-                            data-bs-content="Fleets group boats that race against each other. Competitors can belong to multiple fleets."><span class="far fa-question-circle"></span></a>
-                    </h4>
-                </button>
-            </h2>
-            <div id="collapseFleets" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_FleetList", Model.Fleets)
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSeasons" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseSeasons">
-                    <h4 class="mb-0">
-                        <span class="accordion-title">Seasons</span><a class="accordion-help-icon"
-                            data-bs-container="body"
-                            data-bs-toggle="popover"
-                            data-bs-placement="top"
-                            data-bs-trigger="focus hover"
-                            data-bs-content="Seasons typically repeat each year. Every series must belong to a season. They help with links and statistics."><span class="far fa-question-circle"></span></a>
-                    </h4>
-                </button>
-            </h2>
-            <div id="collapseSeasons" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_SeasonList", Model.Seasons)
-                </div>
-            </div>
-        </div>
-    }
-
-    @if (Model.CanEditSeries)
-    {
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSeries" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseSeries">
-                    <h4 class="mb-0">
-                        <span class="accordion-title">Series</span><a class="accordion-help-icon"
-                            data-bs-container="body"
-                            data-bs-toggle="popover"
-                            data-bs-placement="top"
-                            data-bs-trigger="focus hover"
-                            data-bs-content="Series are groups of races to be scored together. A race can belong to multiple series."><span class="far fa-question-circle"></span></a>
-                    </h4>
-                </button>
-            </h2>
-            <div id="collapseSeries" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_SeriesList", Model.Series)
-                </div>
-            </div>
-        </div>
-    }
-
-    <div class="accordion-item">
-        <h2 class="accordion-header">
-            <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCompetitors" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseCompetitors">
-                <h4 class="mb-0"><span class="accordion-title">Competitors</span></h4>
-            </button>
-        </h2>
-        <div id="collapseCompetitors" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-            <div class="accordion-body">
-                @await Html.PartialAsync("_CompetitorList")
-            </div>
-        </div>
-    </div>
-
-    <div class="accordion-item">
-        <h2 class="accordion-header">
-            <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseRaces" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseRaces">
-                <h4 class="mb-0"><span class="accordion-title">Races</span></h4>
-            </button>
-        </h2>
-        <div id="collapseRaces" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-            <div class="accordion-body">
-                @await Html.PartialAsync("_RaceList", Model)
-            </div>
-        </div>
-    </div>
-
-    @if (Model.IsClubAdmin)
-    {
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseScoring" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseScoring">
-                    <h4 class="mb-0"><span class="accordion-title">Scoring Systems</span></h4>
-                </button>
-            </h2>
-            <div id="collapseScoring" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_ScoringSystems", Model.ScoringSystems)
-                </div>
-            </div>
-        </div>
-
-        @if (Model.EnableHandicapScoring)
+@if (tabs.Count > 0)
+{
+    @* No overflow clipping here: the active tab overlaps the panel border by 1px to join it. *@
+    <ul class="nav nav-tabs" id="scorekeepingTabs" role="tablist">
+        @for (var i = 0; i < tabs.Count; i++)
         {
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseHandicapSystems" aria-expanded="false" aria-controls="collapseHandicapSystems">
-                    <h4 class="mb-0"><span class="accordion-title">Handicap Systems</span></h4>
+            var tab = tabs[i];
+            <li class="nav-item" role="presentation">
+                <button class="nav-link text-nowrap fw-semibold @(i == 0 ? "active" : "")"
+                        id="tab-@tab.Name"
+                        type="button"
+                        role="tab"
+                        data-bs-toggle="tab"
+                        data-bs-target="#pane-@tab.Name"
+                        data-tab-name="@tab.Name"
+                        aria-controls="pane-@tab.Name"
+                        aria-selected="@(i == 0 ? "true" : "false")">
+                    @tab.Label
+                    @if (tab.Marker != null)
+                    {
+                        <span class="small fw-normal text-body-secondary ms-1">@tab.Marker</span>
+                    }
                 </button>
-            </h2>
-            <div id="collapseHandicapSystems" class="accordion-collapse collapse">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_HandicapSystemList", Model.HandicapSystems)
-                </div>
-            </div>
-        </div>
+            </li>
         }
-
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseRegattas" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseRegattas">
-                    <h4 class="mb-0">
-                        <span class="accordion-title">Regattas</span><a class="accordion-help-icon"
-                            data-bs-container="body"
-                            data-bs-toggle="popover"
-                            data-bs-placement="top"
-                            data-bs-trigger="focus hover"
-                            data-bs-content="Regattas are an event over one or a few days. A regatta can involve multiple fleets."><span class="far fa-question-circle"></span></a>
-                    </h4>
-                </button>
-            </h2>
-            <div id="collapseRegattas" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_RegattaList", Model.Regattas)
-                </div>
+    </ul>
+    @* Bordered on three sides so the open tab and its panel read as one piece. *@
+    <div class="tab-content border border-top-0 rounded-bottom p-3">
+        @for (var i = 0; i < tabs.Count; i++)
+        {
+            var tab = tabs[i];
+            <div class="tab-pane fade @(i == 0 ? "show active" : "")"
+                 id="pane-@tab.Name"
+                 role="tabpanel"
+                 aria-labelledby="tab-@tab.Name"
+                 tabindex="0">
+                <p class="small text-body-secondary">@tab.Help</p>
+                @* The panel's padding gives the lists' Bootstrap rows room for their negative margins. *@
+                @await Html.PartialAsync(tab.Partial, tab.PartialModel)
             </div>
-        </div>
-
-        <div class="accordion-item">
-            <h2 class="accordion-header">
-                <button class="accordion-button @(isSetupComplete ? "collapsed" : "")" type="button" data-bs-toggle="collapse" data-bs-target="#collapseScorekeepers" aria-expanded="@(isSetupComplete ? "false" : "true")" aria-controls="collapseScorekeepers">
-                    <h4 class="mb-0">
-                        <span class="accordion-title">Scorekeepers</span><a class="accordion-help-icon"
-                            data-bs-container="body"
-                            data-bs-toggle="popover"
-                            data-bs-placement="top"
-                            data-bs-trigger="focus hover"
-                            data-bs-content="Allow other users to edit results. Scorekeepers may be added, removed, and edited."><span class="far fa-question-circle"></span></a>
-                    </h4>
-                </button>
-            </h2>
-            <div id="collapseScorekeepers" class="accordion-collapse collapse @(isSetupComplete ? "" : "show")">
-                <div class="accordion-body">
-                    @await Html.PartialAsync("_UserList", Model.Users)
-                </div>
-            </div>
-        </div>
-    }
-</div>
-
-    </main>
-</div>
+        }
+    </div>
+}
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
     <script>
-        // $(function () {
-        //     $('[data-bs-toggle="popover"]').popover()
-        // })
+        (function () {
+            document.querySelectorAll('[data-bs-toggle="tooltip"]')
+                .forEach(function (el) { new bootstrap.Tooltip(el); });
 
-        const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
-        const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
-
-        var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'))
-        var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
-          return new bootstrap.Popover(popoverTriggerEl)
-        })
-
-        // Prevent accordion help icons from triggering collapse
-        document.querySelectorAll('.accordion-help-icon').forEach(icon => {
-            icon.addEventListener('click', function(e) {
-                e.stopPropagation();
-            });
-        });
-
-        // Accordion navigation: expand clicked section and collapse others
-        document.querySelectorAll('.accordion-nav').forEach(link => {
-            link.addEventListener('click', function(e) {
-                e.preventDefault();
-                const targetId = this.getAttribute('href').substring(1);
-                const targetCollapse = document.getElementById(targetId);
-
-                if (targetCollapse) {
-                    // Use Bootstrap's collapse API to show this section
-                    const bsCollapse = new bootstrap.Collapse(targetCollapse, { toggle: false });
-                    bsCollapse.show();
-
-                    // Scroll to the accordion header (the h2 that precedes the collapse div)
-                    setTimeout(() => {
-                        const accordionHeader = targetCollapse.previousElementSibling;
-                        if (accordionHeader && accordionHeader.classList.contains('accordion-header')) {
-                            accordionHeader.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        } else {
-                            // Fallback: scroll to the collapse div if header not found
-                            targetCollapse.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }
-                    }, 300);
-                }
-            });
-        });
-
-        // Handle hash navigation (e.g., page loaded with #series or #collapseSeries)
-        window.addEventListener('hashchange', expandSectionFromHash);
-        document.addEventListener('DOMContentLoaded', expandSectionFromHash);
-
-        function resolveAccordionCollapseFromHash(hash) {
-            if (!hash) {
-                return null;
-            }
-
-            const normalized = hash.toLowerCase();
-            const fragmentMap = {
-                collapseclasses: 'collapseClasses',
-                classes: 'collapseClasses',
-                collapsefleets: 'collapseFleets',
-                fleets: 'collapseFleets',
-                collapseseasons: 'collapseSeasons',
-                seasons: 'collapseSeasons',
-                collapseseries: 'collapseSeries',
-                series: 'collapseSeries',
-                collapsecompetitors: 'collapseCompetitors',
-                competitors: 'collapseCompetitors',
-                collapseraces: 'collapseRaces',
-                races: 'collapseRaces',
-                collapsescoring: 'collapseScoring',
-                scoring: 'collapseScoring',
-                scoringsystems: 'collapseScoring',
-                collapseregattas: 'collapseRegattas',
-                regattas: 'collapseRegattas',
-                regatta: 'collapseRegattas',
-                collapsescorekeepers: 'collapseScorekeepers',
-                scorekeepers: 'collapseScorekeepers',
-                collapsehandicapsystems: 'collapseHandicapSystems',
-                handicapsystems: 'collapseHandicapSystems',
-                handicaps: 'collapseHandicapSystems',
-                handicap: 'collapseHandicapSystems'
+            // Old links to sections that moved to Club Settings.
+            var movedToSettings = {
+                classes: 'classes', collapseclasses: 'classes',
+                seasons: 'seasons', collapseseasons: 'seasons',
+                scoring: 'scoringsystems', scoringsystems: 'scoringsystems', collapsescoring: 'scoringsystems',
+                scorekeepers: 'scorekeepers', collapsescorekeepers: 'scorekeepers',
+                handicapsystems: 'handicapsystems', handicaps: 'handicapsystems', handicap: 'handicapsystems',
+                collapsehandicapsystems: 'handicapsystems'
             };
+            // Fragments that name a tab, including the old section names.
+            var tabAliases = {
+                series: 'series', collapseseries: 'series',
+                regattas: 'regattas', regatta: 'regattas', collapseregattas: 'regattas',
+                fleets: 'fleets', fleet: 'fleets', collapsefleets: 'fleets'
+            };
+            var settingsUrl = '@Url.Action("Edit", "Admin")';
 
-            const mappedId = fragmentMap[normalized] || hash;
-            const mappedElement = document.getElementById(mappedId);
-            if (mappedElement && mappedElement.classList.contains('accordion-collapse')) {
-                return mappedElement;
-            }
-
-            if (normalized.includes('series')) {
-                return document.getElementById('collapseSeries');
-            }
-
-            if (normalized.includes('regatta')) {
-                return document.getElementById('collapseRegattas');
-            }
-
-            if (normalized.includes('fleet')) {
-                return document.getElementById('collapseFleets');
-            }
-
-            if (normalized.includes('season')) {
-                return document.getElementById('collapseSeasons');
-            }
-
-            if (normalized.includes('class')) {
-                return document.getElementById('collapseClasses');
-            }
-
-            return null;
-        }
-
-        function expandSectionFromHash() {
-            const hash = window.location.hash.substring(1);
-            const targetCollapse = resolveAccordionCollapseFromHash(hash);
-            if (!targetCollapse) {
-                return;
-            }
-
-            const bsCollapse = new bootstrap.Collapse(targetCollapse, { toggle: false });
-            bsCollapse.show();
-
-            setTimeout(() => {
-                const accordionHeader = targetCollapse.previousElementSibling;
-                if (accordionHeader && accordionHeader.classList.contains('accordion-header')) {
-                    accordionHeader.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                } else {
-                    targetCollapse.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            function showTabFromHash() {
+                var hash = window.location.hash.substring(1).toLowerCase();
+                if (!hash) { return; }
+                if (movedToSettings[hash]) {
+                    window.location.replace(settingsUrl + '#' + movedToSettings[hash]);
+                    return;
                 }
-            }, 300);
-        }
+                var button = document.getElementById('tab-' + (tabAliases[hash] || hash));
+                if (button) {
+                    bootstrap.Tab.getOrCreateInstance(button).show();
+                }
+            }
+
+            // Keep the open tab in the address so reloading or coming back opens it again.
+            document.querySelectorAll('#scorekeepingTabs [data-bs-toggle="tab"]').forEach(function (button) {
+                button.addEventListener('shown.bs.tab', function () {
+                    history.replaceState(null, '', '#' + button.dataset.tabName);
+                });
+            });
+
+            window.addEventListener('hashchange', showTabFromHash);
+            showTabFromHash();
+        })();
     </script>
 }

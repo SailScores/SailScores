@@ -1,0 +1,68 @@
+@model SailScores.Web.Models.AccountViewModels.ExternalLoginLinkViewModel
+@{
+    ViewData["Title"] = $"Signed in with {Model.ProviderDisplayName}";
+    var canLinkHere = !Model.AccountExists || Model.ExistingAccountProviders.Count == 0;
+}
+@section AdditionalMeta
+{
+    <meta name="robots" content="noindex,nofollow" />
+}
+<h2>@ViewData["Title"]</h2>
+<div class="row">
+    <div class="col-md-6 col-xl-4">
+        @if (!canLinkHere)
+        {
+            <p>
+                Your SailScores account signs in with @string.Join(" or ", Model.ExistingAccountProviders).
+                Sign in with that, then link @Model.ProviderDisplayName on your account page.
+            </p>
+            <a asp-action="Login" asp-route-returnurl="@ViewData["ReturnUrl"]" class="btn btn-primary">Log in</a>
+        }
+        else
+        {
+            <p>
+                @(Model.AccountExists
+                    ? $"You already have a SailScores account. Log in once to link {Model.ProviderDisplayName}."
+                    : $"Have a SailScores login? Use it once to link {Model.ProviderDisplayName}.")
+            </p>
+            <form asp-action="ExternalLoginLink" asp-route-returnurl="@ViewData["ReturnUrl"]" method="post">
+                <div asp-validation-summary="All" class="text-danger"></div>
+                <div class="mb-3">
+                    <label asp-for="Email"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Password"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <button type="submit" class="btn btn-primary">Log in and link @Model.ProviderDisplayName</button>
+                </div>
+                <p>
+                    <a asp-action="ForgotPassword">Forgot your password?</a>
+                </p>
+            </form>
+            @if (!Model.AccountExists)
+            {
+                <hr />
+                <p>
+                    New to SailScores?
+                    @if (Model.CanRegisterWithProvider)
+                    {
+                        <a asp-action="ExternalLoginRegister" asp-route-returnurl="@ViewData["ReturnUrl"]">Create an account</a>
+                    }
+                    else
+                    {
+                        <a asp-action="Register" asp-route-returnurl="@ViewData["ReturnUrl"]">Register</a>
+                    }
+                </p>
+            }
+        }
+    </div>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

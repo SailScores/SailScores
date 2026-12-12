@@ -4,6 +4,7 @@ using SailScores.Core.Model;
 using SailScores.Core.Services;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
+using IRedirectHelper = SailScores.Web.Services.Interfaces.IRedirectHelper;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Controllers;
@@ -16,13 +17,16 @@ public class ScoreCodeController : Controller
     private readonly IScoringService _scoringService;
     private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
+    private readonly IRedirectHelper _redirectHelper;
 
     public ScoreCodeController(
         IClubService clubService,
         IScoringService scoringService,
         IAuthorizationService authService,
-        IMapper mapper)
+        IMapper mapper,
+        IRedirectHelper redirectHelper)
     {
+        _redirectHelper = redirectHelper;
         _clubService = clubService;
         _scoringService = scoringService;
         _authService = authService;
@@ -194,6 +198,7 @@ public class ScoreCodeController : Controller
             
         await _scoringService.DeleteScoreCodeAsync(id);
 
-        return Redirect(returnUrl);
+        return _redirectHelper.SafeRedirect(Url, Request, returnUrl,
+            "Edit", "ScoringSystem", new { clubInitials, id = scoringSystemId });
     }
 }

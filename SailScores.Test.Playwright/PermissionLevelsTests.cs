@@ -11,7 +11,7 @@ namespace SailScores.Test.Playwright;
  * SETUP INSTRUCTIONS:
  * 1. Ensure 'race-scorekeeper@widernets.com' exists in the database with 'Race Scorekeeper' role for the test club.
  * 2. Ensure 'series-scorekeeper@widernets.com' exists in the database with 'Series Scorekeeper' role for the test club.
- * 3. Both users should have the password defined in SailScores:TestPassword in appsettings.json.
+ * 3. Both users should have the password defined in SailScores:PermissionTestPassword (see TESTING.md).
  */
 
 [Trait("Category", "Permissions")]
@@ -51,7 +51,7 @@ public class PermissionLevelsTests
         await Assertions.Expect(page.Locator("main a:has-text('New Race')")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("main a[title='Edit']").First).ToBeVisibleAsync();
 
-        // ACT & ASSERT - Check Series on Admin page
+        // ACT & ASSERT - Check Series on the Scorekeeping page
         await page.GotoAsync(UrlCombine(configuration.BaseUrl, configuration.TestClubInitials + "/Admin"));
         
         // Check if Series section exists at all
@@ -97,7 +97,7 @@ public class PermissionLevelsTests
         await Assertions.Expect(page.Locator("main a:has-text('New Race')")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("a[title='Edit']").First).ToBeVisibleAsync();
 
-        // ACT & ASSERT - Check Series on Admin page
+        // ACT & ASSERT - Check Series on the Scorekeeping page
         await page.GotoAsync(UrlCombine(configuration.BaseUrl, configuration.TestClubInitials + "/Admin"));
         
         // Expand the Series section

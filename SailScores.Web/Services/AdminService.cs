@@ -83,7 +83,61 @@ public class AdminService : IAdminService
         vm.LocaleOptions = GetLocaleLongNames();
         vm.Locale = _localizerService.GetLocaleLongName(club.Locale);
         vm.HandicapSystemOptions = await _coreHandicapService.GetHandicapSystemsAsync(club.Id);
+        await PopulateSettingsLists(vm);
+        // Loaded even while handicap scoring is off: the page shows the list as soon as
+        // the Enable Handicap Scoring box is ticked.
+        vm.HandicapSystems = await GetHandicapSystemSummaries(club.Id);
         return vm;
+    }
+
+    private async Task<IList<HandicapSystemSummary>> GetHandicapSystemSummaries(Guid clubId)
+    {
+        var handicapSystems = await _coreHandicapService.GetHandicapSystemsAsync(clubId);
+        var baseSystems = await _coreHandicapService.GetBaseHandicapSystemsAsync();
+        var baseById = baseSystems.ToDictionary(s => s.Id, s => s.Name);
+        return handicapSystems
+            .Select(hs => new HandicapSystemSummary
+            {
+                Id = hs.Id,
+                Name = hs.Name,
+                SystemType = hs.SystemType,
+                Description = hs.Description,
+                ParentSystemId = hs.ParentSystemId,
+                ParentSystemName = hs.ParentSystemId.HasValue
+                    && baseById.TryGetValue(hs.ParentSystemId.Value, out var parentName)
+                    ? parentName
+                    : null
+            })
+            .ToList();
+    }
+
+    // Classes, seasons, scoring systems and scorekeepers are managed on Club Settings.
+    private async Task PopulateSettingsLists(AdminViewModel vm)
+    {
+        foreach (var boatClass in vm.BoatClasses ?? new List<BoatClassDeleteViewModel>())
+        {
+            var deletableInfo = await _coreBoatClassService.GetDeletableInfo(boatClass.Id);
+            boatClass.IsDeletable = deletableInfo.IsDeletable;
+            boatClass.PreventDeleteReason = deletableInfo.IsDeletable ? string.Empty : "Fleet has races assigned.";
+        }
+
+        var seasonDeleteInfo = await _coreSeasonService.GetDeletableInfo(vm.Id);
+        foreach (var season in vm.Seasons)
+        {
+            var delInfo = seasonDeleteInfo.FirstOrDefault(fdi => fdi.Id == season.Id);
+            season.IsDeletable = delInfo.IsDeletable;
+            season.PreventDeleteReason = delInfo.IsDeletable ? string.Empty : "Season has series assigned.";
+        }
+
+        var scoringSysDeleteInfo = await _coreScoringService.GetDeletableInfo(vm.Id);
+        foreach (var scoringSystem in vm.ScoringSystems)
+        {
+            var delInfo = scoringSysDeleteInfo.FirstOrDefault(fdi => fdi.Id == scoringSystem.Id);
+            scoringSystem.IsDeletable = delInfo.IsDeletable;
+            scoringSystem.PreventDeleteReason = delInfo.IsDeletable ? string.Empty : "Scoring System is in use.";
+        }
+
+        vm.Users = await _permissionService.GetUsersAsync(vm.Id);
     }
 
     private IList<string> GetLocaleLongNames()
@@ -105,13 +159,6 @@ public class AdminService : IAdminService
 
         var vm = _mapper.Map<AdminViewModel>(club);
 
-        foreach (var boatClass in vm.BoatClasses ?? new List<BoatClassDeleteViewModel>())
-        {
-            var deletableInfo = await _coreBoatClassService.GetDeletableInfo(boatClass.Id);
-            boatClass.IsDeletable = deletableInfo.IsDeletable;
-            boatClass.PreventDeleteReason = deletableInfo.IsDeletable ? string.Empty : "Fleet has races assigned.";
-        }
-
         var fleetDeleteInfo = await _coreFleetService.GetDeletableInfo(club.Id);
         var fleetRegattaInfo = await _coreFleetService.GetClubRegattaFleets(club.Id);
         foreach (var fleet in vm.Fleets)
@@ -122,50 +169,12 @@ public class AdminService : IAdminService
             fleet.IsRegattaFleet = fleetRegattaInfo.Any(f => f.Key == fleet.Id);
         }
 
-        var seasonDeleteInfo = await _coreSeasonService.GetDeletableInfo(club.Id);
-        foreach (var season in vm.Seasons)
-        {
-            var delInfo = seasonDeleteInfo.FirstOrDefault(fdi => fdi.Id == season.Id);
-            season.IsDeletable = delInfo.IsDeletable;
-            season.PreventDeleteReason = delInfo.IsDeletable ? string.Empty : "Season has series assigned.";
-        }
-
-        var scoringSysDeleteInfo = await _coreScoringService.GetDeletableInfo(club.Id);
-        foreach (var scoringSystem in vm.ScoringSystems)
-        {
-            var delInfo = scoringSysDeleteInfo.FirstOrDefault(fdi => fdi.Id == scoringSystem.Id);
-            scoringSystem.IsDeletable = delInfo.IsDeletable;
-            scoringSystem.PreventDeleteReason = delInfo.IsDeletable ? string.Empty : "Scoring System is in use.";
-        }
-
         vm.ScoringSystemOptions = await _coreScoringService.GetScoringSystemsAsync(club.Id, false);
 
         vm.HasCompetitors = vm.BoatClasses.Count != 0 &&
                             (await _coreClubService.HasCompetitorsAsync(club.Id));
         vm.HasRaces = vm.BoatClasses.Count != 0 &&
                       (await _coreRaceService.HasRacesAsync(club.Id));
-        vm.Users = await _permissionService.GetUsersAsync(club.Id);
-
-        if (club.EnableHandicapScoring)
-        {
-            var handicapSystems = await _coreHandicapService.GetHandicapSystemsAsync(club.Id);
-            var baseSystems = await _coreHandicapService.GetBaseHandicapSystemsAsync();
-            var baseById = baseSystems.ToDictionary(s => s.Id, s => s.Name);
-            vm.HandicapSystems = handicapSystems
-                .Select(hs => new HandicapSystemSummary
-                {
-                    Id = hs.Id,
-                    Name = hs.Name,
-                    SystemType = hs.SystemType,
-                    Description = hs.Description,
-                    ParentSystemId = hs.ParentSystemId,
-                    ParentSystemName = hs.ParentSystemId.HasValue
-                        && baseById.TryGetValue(hs.ParentSystemId.Value, out var parentName)
-                        ? parentName
-                        : null
-                })
-                .ToList();
-        }
 
         return vm;
     }

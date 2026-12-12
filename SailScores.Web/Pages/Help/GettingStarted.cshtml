@@ -131,7 +131,7 @@
           scorekeepers and result viewers. Feel free to share links to other pages, the links
           should be stable and work for a long time. But if you need one link to share, it will be
           to the SailScores Club Home Page. This link address ends with your club's initials, and
-          will be the start of other links for your club's results.
+          will be the first part of other links for your club's results.
         </p>
 
         <figure class="figure">
@@ -145,9 +145,23 @@
         </figure>
 
         <p>
-          The club home page has a link to the Club Admin Page where the initial club setup will
-          happen.
+          When you're logged in, the club home page has buttons for the two pages where you'll
+          manage the club:
         </p>
+        <dl>
+          <dt>Club Settings</dt>
+          <dd>
+            The things you set up once and revisit now and then: the club's name, logo and location,
+            how results look, and the lists of classes, seasons, scoring systems, handicap systems and
+            scorekeepers. Only club admins see this page.
+          </dd>
+          <dt>Scorekeeping</dt>
+          <dd>
+            The everyday admin page: buttons for New Race, Races, Competitors and Reports, and tabs for your
+            Series, Fleets and Regattas. Until the club is ready for its first race, it also lists the
+            remaining setup steps.
+          </dd>
+        </dl>
       </section>
 
       <section class="mt-4">
@@ -159,7 +173,7 @@
 
         <h4 class="mt-3">Confirm General Club settings</h4>
         <p>
-          Open the Club Admin page and then click on <strong>Club Settings</strong>. Verify the club name,
+          Open <strong>Club Settings</strong> from the club home page or the Scorekeeping page. Verify the club name,
           club URL, and location details. Enter latitude and longitude so that SailScores
           can get the current conditions for your races.
         </p>
@@ -175,7 +189,8 @@
         <p>
           Create the boat classes (e.g., Laser, Optimist, 470) used by your club. Classes
           filter entries and help gather statistics. Every competitor will be assigned to
-          one class.
+          one class. Classes are listed on Club Settings, below the settings form. Changes to
+          these lists are saved as you make them, so they don't need the form's Save button.
         </p>
         <figure class="figure">
           <theme-image src="/images/help/add-class.png"
@@ -189,9 +204,15 @@
         <p>
           If you are testing out SailScores, you can skip this and customize the scoring
           later. Scoring Systems are
-          defined towards the bottom of the Club Admin page. The most common change
-          is to the discard pattern. You can edit it to match your club's published rules.
+          listed on Club Settings, after classes and seasons. The most common change
+          is to the discard pattern. You can edit it to match your club's published rules,
+          or use the calculator button next to it to suggest a pattern.
           Add any custom scoring codes that your club uses.
+        </p>
+        <p>
+          If your club's sailing instructions have unusual rules that the scoring system settings
+          can't match, <a href="mailto:info@sailscores.com">get in touch</a>. SailScores can add
+          scoring systems built for a single club.
         </p>
         <figure class="figure">
           <theme-image src="/images/help/scoring-system.png"
@@ -202,6 +223,14 @@
             Figure: Select or configure the club Scoring System.
           </figcaption>
         </figure>
+
+        <h4 class="mt-3">Check how results look</h4>
+        <p>
+          On Club Settings, <strong>Manage results display</strong> opens the results views. These
+          choose the columns and headers on results pages, such as whether to show boat names or
+          what to call the sailor column. The defaults work for most clubs, so this can wait.
+          See <a asp-page="/Help/CustomViews">Custom Views</a>.
+        </p>
       </section>
 
       <section class="mt-4">
@@ -230,7 +259,7 @@
 
         <h4 class="mt-3">Season setup</h4>
         <p>
-          Create a Season (typically a year) and set the date range. Seasons provide the
+          On Club Settings, create a Season (typically a year) and set the date range. Seasons provide the
           container for Series and Events and limit how races can be grouped together. Don't
           worry about making the series longer than your sailing season. The season start and
           end dates don't get displayed on the site. For a club that sails during the Northern
@@ -249,7 +278,8 @@
 
         <h4 class="mt-3">Series setup</h4>
         <p>
-          Create Series (weekly league, summer series, regatta series). For now, leave the
+          On the Scorekeeping page, open the <strong>Series</strong> tab and click
+          <strong>New Series</strong> (weekly league, summer series, regatta series). For now, leave the
           Series Type set to <strong>Standard</strong>. <strong>Summary Series</strong>
           can automatically roll-up other
           series results into a aggregated score. But you'll need to have Standard Series
@@ -265,63 +295,28 @@
           </figcaption>
         </figure>
         <p>
-          Under <strong>Additional Settings</strong> there are a few
-          options for series, but
-          you can keep the defaults if you want to get up and going quickly. 
-          <dl>
-            <dt>
-                List as Top Series
-            </dt>
-            <dd>
-                Always show the series on the club's SailScores home page.
-                Normally, series only show on the club page when they've had
-                recent races. 
-            </dd>
-            <dt>
-                Calculate Rank Trend
-            </dt>
-            <dd>
-                Will show an arrow and rank change on the left of series
-                results as competitor places change.
-            </dd>
-            <dt>
-                Restrict Series Dates
-            </dt>
-            <dd>
-                The series will only be an option when the race date falls
-                within the limited series dates.
-            </dd>
-            <dt>
-                Scoring System
-            </dt>
-            <dd>
-                If a series needs to use different scoring than the club's usual
-                settings, change that here.
-            </dd>
-            <dt>
-                Exclude from competitor summary statistics
-            </dt>
-            <dd>
-                Any races assigned to a series with this setting enabled will not count
-                in most competitor reports. Event if a race is in multiple series, if
-                one has this setting enabled, the race will not show in club statistics. 
-            </dd>
-            <dt>
-                Hide discarded DNC scores
-            </dt>
-            <dd>
-                Popular for Cox-Sprague or percentage-based systems, discarded DNC results
-                will show as a blank cell on the results table.
-            </dd>
-          </dl>
-
+          A name and season are all a series needs. If you've already set up summary series,
+          <strong>Include in summary series</strong> will include this series as a child series.
         </p>
+        <p>
+          You can keep the defaults under <strong>More settings</strong> to get up and going
+          quickly. The ones clubs change most are:
+        </p>
+        <dl>
+          <dt>Scoring system</dt>
+          <dd>For a series that needs different scoring than the club's usual settings.</dd>
+          <dt>List as a top series</dt>
+          <dd>
+            Always show the series on the club's home page, not only when it's had recent races.
+          </dd>
+        </dl>
         <p><strong>Note:</strong> When a series is deleted the races in it won't be
           removed. You can add them to another series.</p>
 
         <h4 class="mt-3">Competitor setup</h4>
         <p>
-          There are a few ways to get to competitor page. Once there, use the
+          Click <strong>Competitors</strong> on the Scorekeeping page, or <strong>Manage
+          Competitors</strong> on the club home page. Once there, use the
           <strong>Create</strong>
           button to open a page that allows the creation of many competitors at once.
           You can paste columns from a spreadsheet into this page if you maintain these
@@ -343,8 +338,14 @@
         <p>
           The setup means races can now be created and scored quickly.
           Open your club page and click "New Race". The race editing
-          pages have four different methods to add finishers. All of them are fast. The
+          pages have several methods to add finishers. All of them are fast. The
           fastest depends on the fleet size and the scorekeeper's preferences.
+        </p>
+        <p>
+          If finishers are already in a spreadsheet or a list, paste the sail numbers into the
+          <strong>Add result</strong> box to add them all in order. When entering several races from the same day, use
+          <strong>Create &amp; Add Another</strong> to start the next race with the same date,
+          fleet and series. See <a asp-page="/Help/EnteringRaceResults">Entering Race Results</a>.
         </p>
 
         <figure class="figure">
@@ -375,7 +376,7 @@
           <ul class="list-unstyled">
             <li><a href="/Account/Register">Register</a></li>
             <li><a href="/ClubRequest">Create Club</a></li>
-            <li><a href="/Help/Scoring">Scoring Reference</a></li>
+            <li><a href="/Help/CustomViews">Custom Views</a></li>
             <li><a href="/Help/EnteringRaceResults">Entering Race Results</a></li>
             <li><a href="/Help/CreatingARegatta">Creating A Regatta</a></li>
           </ul>

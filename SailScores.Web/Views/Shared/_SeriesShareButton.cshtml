@@ -1,0 +1,53 @@
+@using Microsoft.Extensions.Localization
+@using SailScores.Web.Resources
+@using SailScores.Web.Models.SailScores
+@inject IStringLocalizer<SharedResource> localizer
+@model SeriesShareViewModel
+@* Behavior comes from Scripts/seriesShare.ts. The Share… item stays hidden unless the
+   browser has a share sheet. *@
+<div class="dropdown d-inline-block d-print-none series-share"
+     data-share-url="@Model.PageUrl"
+     data-share-title="@Model.Title"
+     data-share-caption="@Model.Caption"
+     data-share-image="@Model.ImageUrl"
+     data-share-file-name="@Model.ImageFileName">
+    <button type="button"
+            class="btn btn-outline-secondary btn-sm"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+            title="@localizer["Share"]">
+        <span class="fas fa-2x fa-share-alt" data-share-icon aria-hidden="true"></span>
+        <span class="visually-hidden">@localizer["Share"]</span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+            <button type="button" class="dropdown-item d-none" data-share-action="native">
+                <span class="fas fa-share-square fa-fw me-2" aria-hidden="true"></span>@localizer["Share…"]
+            </button>
+        </li>
+        @if (!String.IsNullOrEmpty(Model.ImageUrl))
+        {
+            <li>
+                <a class="dropdown-item" href="@Model.ImageUrl" download="@Model.ImageFileName">
+                    <span class="fas fa-download fa-fw me-2" aria-hidden="true"></span>@localizer["Download summary image"]
+                </a>
+            </li>
+        }
+        <li>
+            <button type="button" class="dropdown-item" data-share-action="link"
+                    data-share-done="@localizer["Link copied"]">
+                <span class="fas fa-link fa-fw me-2" aria-hidden="true"></span>@localizer["Copy link"]
+            </button>
+        </li>
+        @if (!String.IsNullOrEmpty(Model.ImageUrl))
+        {
+            <li>
+                <button type="button" class="dropdown-item" data-share-action="caption"
+                        data-share-done="@localizer["Caption copied"]">
+                    <span class="fas fa-copy fa-fw me-2" aria-hidden="true"></span>@localizer["Copy caption"]
+                </button>
+            </li>
+        }
+    </ul>
+    <span class="visually-hidden" role="status" aria-live="polite" data-share-status></span>
+</div>

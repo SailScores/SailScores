@@ -29,9 +29,11 @@ public interface ICompetitorService
     Task<IList<Competitor>> GetCompetitorsAsync(Guid clubId, bool includeInactive);
     Task<IList<Competitor>> GetCompetitorsAsync(string clubInitials, bool includeInactive);
     Task<IEnumerable<KeyValuePair<string, string>>> GetSaveErrors(Competitor competitor);
+    // fleetId: only that fleet's boats; null for all the club's.
     Task<IList<CompetitorIndexViewModel>> GetCompetitorsWithDeletableInfoAsync(
         String clubInitials,
-        bool includeInactive);
+        bool includeInactive,
+        Guid? fleetId = null);
     Task ClearAltNumbers(Guid clubId);
     Task InactivateSince(Guid clubId, DateTime sinceDate);
     Task<IDictionary<String, IEnumerable<Competitor>>> GetCompetitorsForFleetAsync(

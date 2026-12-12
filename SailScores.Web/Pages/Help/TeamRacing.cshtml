@@ -1,0 +1,198 @@
+@page
+@model SailScores.Web.Pages.Help.TeamRacingModel
+@{
+    Layout = "/Pages/Help/_HelpLayout.cshtml";
+    ViewData["Title"] = "Scoring a team racing event";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<partial name="_AvailableOnRequest" model="@("Team racing")" />
+
+<p class="lead">
+    SailScores scores team racing under the Racing Rules of Sailing, Appendix D. Two teams sail
+    each race, usually three boats a side. Each boat scores her finishing place, and the team with
+    the lower total wins the race. Teams are ranked by races won.
+</p>
+<p>
+    A team racing event is a regatta. Set up its teams once; then for each race, choose the two
+    teams and enter the finishing order. SailScores works out each race's winner, the standings,
+    tie-breaks and a team-against-team grid.
+</p>
+
+<section class="mt-4">
+    <h2 class="h4">Before you start</h2>
+    <ul>
+        <li>
+            <strong>The scoring system.</strong> In Club Settings &gt; Scoring Systems, create a
+            system based on <strong>Team Racing (Appendix D)</strong>. It scores 3v3; set the
+            team size on it for 2v2 or 4v4.
+        </li>
+        <li><strong>A season</strong> must cover the regatta's dates, as for any regatta.</li>
+    </ul>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">1. Create the regatta</h2>
+    <ol>
+        <li>Create a regatta as usual (see <a asp-page="/Help/CreatingARegatta">Creating A Regatta</a>) with the club's team racing system.</li>
+        <li>
+            SailScores adds the regatta's <strong>one fleet</strong>, shown as Teams. Use its
+            Edit Fleet button to add all the boats in the event.
+        </li>
+        <li>
+            Add a competitor for each boat and crew, with the sail number the race committee will
+            call. A team can have more boats than sail in a race. A boat belongs to one team, so a
+            substitute who sails for two teams is entered twice. Where boats swap between teams,
+            add a competitor for each crew rather than each hull.
+        </li>
+    </ol>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">2. Set up the teams</h2>
+    <p>On the regatta's page, click <strong>Team Racing</strong>.</p>
+    <ol>
+        <li><strong>Add team</strong> for each team, in seed or draw order: a team's place in the list is its seed.</li>
+        <li>Give it a <strong>name</strong> and, if you like, a <strong>short name</strong> for race cards and grids.</li>
+        <li>Tick its <strong>boats</strong>. A boat already on another team is greyed out, with that team's name.</li>
+    </ol>
+    <p>
+        The page warns when a team has fewer boats than a race needs, and lists boats on no team.
+        The event's first <strong>stage</strong>, usually its round robin, is named here under
+        Stages, such as "Round Robin 1".
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">3. Plan the races (optional)</h2>
+    <p>
+        You can enter races one at a time as they're sailed. To draw up a round robin first, click
+        <strong>Suggest a round robin</strong> on the Team Racing page and choose:
+    </p>
+    <ul>
+        <li><strong>Stage</strong>, <strong>Fleet</strong> and <strong>Date</strong>: where the races go.</li>
+        <li><strong>Round robins</strong>: how many times each team sails each other. A second round robin swaps port and starboard, and a stage that already has round robins carries on from them.</li>
+        <li><strong>Races at once</strong>: the races in a flight, sailed at the same time. It defaults to half the teams.</li>
+        <li><strong>Seed the teams from</strong> an earlier stage: its standings show on the page, and the teams follow them, so you can pick the top four for a final.</li>
+        <li><strong>First flight</strong>, and the <strong>Teams</strong> in seed order.</li>
+    </ul>
+    <p>
+        <strong>Suggest</strong> shows each flight's races, port team first, and how often each
+        team sails on each side and back to back. <strong>Create these races</strong> adds them as
+        scheduled races, shown on the results as "To sail". It's only a suggestion: change, add or
+        delete races afterwards as usual.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">4. Enter a race's results</h2>
+    <p>
+        Click the pencil on a scheduled race's card, or <strong>Next Race</strong> under the fleet on
+        the regatta's page, or on the Team Racing page (its menu has <strong>New Race</strong>). <strong>Save &amp; Next</strong> saves a race and opens the next one to sail, and New
+        Race points to a scheduled race when you choose its two teams. The form's
+        <strong>Teams</strong> section has:
+    </p>
+    <ul>
+        <li><strong>Stage</strong>: for a new race, when the regatta has more than one.</li>
+        <li>
+            <strong>Port</strong> and <strong>Starboard</strong>: the two teams. The quick-add
+            buttons then show only their boats, and the finishing order shows each boat's place in
+            its team's column. The &#8644; button swaps the sides.
+        </li>
+        <li><strong>Flight</strong>: race 3.2 is the second race of flight 3.</li>
+    </ul>
+    <p>Enter the boats in finishing order, with codes for those that didn't finish.</p>
+
+    <h3 class="h6 mt-3">How boats score (D3.1)</h3>
+    <div class="table-responsive">
+        <table class="table table-sm w-auto">
+            <thead><tr><th scope="col">Result</th><th scope="col">Points</th></tr></thead>
+            <tbody>
+                <tr><td>Finished</td><td>Her finishing place</td></tr>
+                <tr><td>DNC, DNS, DNF, RET, DSQ</td><td>The number of boats in the race (6 in a 3v3)</td></tr>
+                <tr><td>OCS</td><td>Her place + 10</td></tr>
+                <tr><td>NSC, PEN</td><td>Her place + 6</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        Each team's points are added, and the lower total wins. On equal totals, the team without
+        first place wins (D3.4). A boat on neither team doesn't count, and the boats behind her
+        move up. A race nobody finished, or without teams, doesn't count.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">5. Read the results</h2>
+    <p>
+        Results show on the regatta's page and on each stage's page: the standings with a line on
+        how they're ranked, then a team-against-team grid and a card for each race.
+    </p>
+    <ul>
+        <li>
+            <strong>Standings</strong> rank teams by races won, or by the percentage won when
+            they've sailed different numbers of races (D4.3(a)). Deducted wins show beside a
+            team's wins. "=" marks a tie the results can't break.
+        </li>
+        <li>
+            <strong>What counts.</strong> While a stage is in progress, complete round robins
+            count; until one is complete, every race counts. A completed stage counts round robins
+            at least 80% sailed (D4.3(b)).
+        </li>
+        <li><strong>Tie-breaks</strong> (D4.4) are noted with the step used and each team's value. Hover over a note for its rule.</li>
+        <li><strong>The grid</strong> shows each row team's wins out of its races against the column team.</li>
+        <li>
+            <strong>Race cards</strong> show the two teams, the winner in bold, each team's total
+            and the boats in finishing order. <strong>Races for</strong> buttons show one team's
+            races; on a stage's page the address then names the team, so it can be shared.
+        </li>
+    </ul>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">6. Later rounds and common formats</h2>
+    <p>
+        Each round is a <strong>stage</strong>: a series of the regatta with its own standings. On
+        the Team Racing page, click <strong>Add a stage</strong> and give it a name, such as "Final
+        four". Suggest a round robin works for any stage.
+    </p>
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr><th scope="col">Format</th><th scope="col">How</th></tr></thead>
+            <tbody>
+                <tr><td>Single or double round robin</td><td>One stage. Suggest 1 or 2 round robins.</td></tr>
+                <tr><td>Round robin, then a final four</td><td>A "Final four" stage with the top four, carrying forward from the round robin if the rules say so.</td></tr>
+                <tr><td>Best-of-three final</td><td>A "Final" stage with the top two and 3 round robins. Delete the races not needed once a team has won two.</td></tr>
+                <tr><td>Gold and silver groups</td><td>A stage for each group, each carrying forward from the first round robin.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">7. Stage settings</h2>
+    <p>Each stage on the Team Racing page has a <strong>Settings</strong> link:</p>
+    <ul>
+        <li><strong>Stage name</strong>, shown on the results. Its web address doesn't change.</li>
+        <li><strong>The stage is completed</strong>: tick it when the stage ends, to apply the 80% rule.</li>
+        <li>
+            <strong>Carry forward results from</strong> an earlier stage, when the notice of race
+            says so: races between this stage's teams count here too, and corrections there update
+            this stage.
+        </li>
+        <li><strong>Order on the results page</strong>: 1 is listed first. Unnumbered stages follow, the most recent first.</li>
+        <li><strong>Race wins deducted</strong> by a protest committee (D3.3(a)), with the race and reason.</li>
+    </ul>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Good to know</h2>
+    <ul>
+        <li>Saving a race updates its stage's results straight away, and any stage carrying results forward from it.</li>
+        <li>A team can't be deleted while it sails in a race.</li>
+        <li>A stage can be deleted from the Team Racing page until it has races, scheduled ones included.</li>
+        <li>Deleting the regatta deletes its teams; its races stay as ordinary races.</li>
+        <li>Club backups include teams, race teams, stage settings and penalties.</li>
+    </ul>
+</section>

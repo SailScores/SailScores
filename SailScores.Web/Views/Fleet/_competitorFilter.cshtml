@@ -1,0 +1,57 @@
+@model SailScores.Web.Models.SailScores.FleetWithOptionsViewModel
+@* Under the Competitors list (#competitorIds) on Fleet Create and Edit: how many boats are chosen,
+   then filters that narrow the list's choices, with a button to add every boat they show. Only
+   chosen boats are saved. Scripts/fleetCompetitorFilterPage.ts does the work; without it the list
+   still works alone. _competitorPaste goes under this. *@
+@{
+    var fleets = Model.FleetFilterOptions.Where(f => f.Id != Model.Id).ToList();
+    var activeFleets = fleets.Where(f => f.IsActive).ToList();
+    var inactiveFleets = fleets.Where(f => !f.IsActive).ToList();
+}
+<div class="small text-body-secondary mt-1" role="status" data-chosen-count></div>
+<div class="border rounded p-2 mt-2" data-competitor-filter hidden>
+    <div class="small fw-semibold mb-1">Find boats to add</div>
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-sm-4">
+            <label class="form-label small mb-0" for="competitorFilterClass">Class filter</label>
+            <select class="form-select form-select-sm" id="competitorFilterClass" data-filter-class>
+                <option value="">Any class</option>
+                @foreach (var boatClass in Model.CompetitorBoatClassOptions ?? Enumerable.Empty<SailScores.Core.Model.BoatClass>())
+                {
+                    <option value="@boatClass.Id">@boatClass.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-sm-5">
+            <label class="form-label small mb-0" for="competitorFilterFleet">Fleet filter</label>
+            <select class="form-select form-select-sm" id="competitorFilterFleet" data-filter-fleet>
+                <option value="">Any fleet</option>
+                @foreach (var fleet in activeFleets)
+                {
+                    <option value="@fleet.Id">@fleet.Name</option>
+                }
+                @if (inactiveFleets.Count > 0)
+                {
+                    <optgroup label="Inactive fleets">
+                        @foreach (var fleet in inactiveFleets)
+                        {
+                            <option value="@fleet.Id">@fleet.Name</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-sm-3">
+            <label class="form-label small mb-0" for="competitorFilterStatus">Is Active</label>
+            <select class="form-select form-select-sm" id="competitorFilterStatus" data-filter-status>
+                <option value="active" selected>Yes</option>
+                <option value="inactive">No</option>
+                <option value="">Either</option>
+            </select>
+        </div>
+        <div class="col-12" data-add-shown-group hidden>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-add-shown></button>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="fleetFilterData">@Json.Serialize(fleets.Select(f => new { id = f.Id, competitorIds = f.CompetitorIds }))</script>

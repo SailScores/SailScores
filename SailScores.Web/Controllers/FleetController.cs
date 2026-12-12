@@ -15,13 +15,16 @@ public class FleetController : Controller
     private readonly IFleetService _fleetService;
     private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
+    private readonly IRedirectHelper _redirectHelper;
 
     public FleetController(
         CoreServices.IClubService clubService,
         IFleetService fleetService,
         IAuthorizationService authService,
-        IMapper mapper)
+        IMapper mapper,
+        IRedirectHelper redirectHelper)
     {
+        _redirectHelper = redirectHelper;
         _clubService = clubService;
         _fleetService = fleetService;
         _authService = authService;
@@ -56,13 +59,17 @@ public class FleetController : Controller
         });
     }
 
-    [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
+    // A club admin creates any fleet; a series scorekeeper, a fleet for one of the club's regattas.
+    [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]
     public async Task<ActionResult> Create(
         string clubInitials,
         Guid? regattaId,
         string returnUrl = null)
     {
-
+        if (!await CanCreateAsync(clubInitials, regattaId))
+        {
+            return Unauthorized();
+        }
         ViewData["ReturnUrl"] = returnUrl;
         var vm = await _fleetService.GetBlankFleetWithOptionsAsync(
             clubInitials,
@@ -73,12 +80,17 @@ public class FleetController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
+    [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]
     public async Task<ActionResult> Create(
         string clubInitials,
         FleetWithOptionsViewModel model,
         string returnUrl = null)
     {
+        ArgumentNullException.ThrowIfNull(model);
+        if (!await CanCreateAsync(clubInitials, model.RegattaId))
+        {
+            return Unauthorized();
+        }
         ViewData["ReturnUrl"] = returnUrl;
         try
         {
@@ -90,18 +102,12 @@ public class FleetController : Controller
                 var vmOptions = await _fleetService.GetBlankFleetWithOptionsAsync(
                     clubInitials,
                     model.RegattaId);
-                model.BoatClassOptions = vmOptions.BoatClassOptions;
-                model.CompetitorOptions = vmOptions.CompetitorOptions;
-                model.CompetitorBoatClassOptions = vmOptions.CompetitorBoatClassOptions;
+                model.CopyOptionsFrom(vmOptions);
 
                 return View(model);
             }
             await _fleetService.SaveNew(model);
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
@@ -110,9 +116,7 @@ public class FleetController : Controller
             var vm = await _fleetService.GetBlankFleetWithOptionsAsync(
                 clubInitials,
                 model.RegattaId);
-            model.BoatClassOptions = vm.BoatClassOptions;
-            model.CompetitorOptions = vm.CompetitorOptions;
-            model.CompetitorBoatClassOptions = vm.CompetitorBoatClassOptions;
+            model.CopyOptionsFrom(vm);
             return View(model);
         }
     }
@@ -133,9 +137,7 @@ public class FleetController : Controller
                 clubInitials,
                 null);
             var vm = _mapper.Map<FleetWithOptionsViewModel>(fleet);
-            vm.BoatClassOptions = vmOptions.BoatClassOptions;
-            vm.CompetitorOptions = vmOptions.CompetitorOptions;
-            vm.CompetitorBoatClassOptions = vmOptions.CompetitorBoatClassOptions;
+            vm.CopyOptionsFrom(vmOptions);
 
             return View(vm);
         }
@@ -162,28 +164,20 @@ public class FleetController : Controller
                 var vmOptions = await _fleetService.GetBlankFleetWithOptionsAsync(
                     clubInitials,
                     model.RegattaId);
-                model.BoatClassOptions = vmOptions.BoatClassOptions;
-                model.CompetitorOptions = vmOptions.CompetitorOptions;
-                model.CompetitorBoatClassOptions = vmOptions.CompetitorBoatClassOptions;
+                model.CopyOptionsFrom(vmOptions);
 
                 return View(model);
             }
             await _fleetService.Update(model);
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
             var vmOptions = await _fleetService.GetBlankFleetWithOptionsAsync(
                 clubInitials,
                 model.RegattaId);
-            model.BoatClassOptions = vmOptions.BoatClassOptions;
-            model.CompetitorOptions = vmOptions.CompetitorOptions;
-            model.CompetitorBoatClassOptions = vmOptions.CompetitorBoatClassOptions;
+            model.CopyOptionsFrom(vmOptions);
             return View(model);
         }
     }
@@ -203,6 +197,10 @@ public class FleetController : Controller
     public async Task<ActionResult> Delete(string clubInitials, Guid id)
     {
         var fleet = await _fleetService.GetFleet(id);
+        if (fleet == null || fleet.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
         return View(fleet);
     }
 
@@ -215,21 +213,32 @@ public class FleetController : Controller
         Guid id,
         string returnUrl = null)
     {
-        var clubId = await _clubService.GetClubId(clubInitials);
+        var fleet = await _fleetService.GetFleet(id);
+        if (fleet == null || fleet.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
         try
         {
             await _fleetService.Delete(id);
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
-            var fleet = await _fleetService.GetFleet(id);
             return View(fleet);
         }
+    }
+
+    private async Task<bool> CanCreateAsync(string clubInitials, Guid? regattaId)
+    {
+        var clubId = await _clubService.GetClubId(clubInitials);
+        if (await _authService.IsUserClubAdministrator(User, clubId))
+        {
+            return true;
+        }
+        return regattaId.HasValue
+            && await _fleetService.IsClubRegattaAsync(clubId, regattaId.Value)
+            && await _authService.CanUserEditSeries(User, clubId);
     }
 }

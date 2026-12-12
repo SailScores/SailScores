@@ -19,6 +19,8 @@ namespace SailScores.Core.Model
         // SER+ - competitors in this series + FormulaValue
         // CTS+ - competitors who came to start + FormulaValue
         // STR+ - competitors who started (no code, or a code marked Started) + FormulaValue
+        // HEAT+, HEAT+ LOW, EVT+ - boat counts from the score's heat in a RaceSet + FormulaValue
+        //   (Scoring/Formulas/HeatPlusFormulas.cs)
         // AVE - average of all non-average races
         // AVE ND - average of all non-discarded races
         // AVE P - average of prior races
@@ -34,7 +36,9 @@ namespace SailScores.Core.Model
         public bool? Started { get; set; }
         public bool? Finished { get; set; }
         public bool? PreserveResult { get; set; }
-        // Should scoring of other following competitors use this as a finisher ahead? 
+        // True (or not set): a boat with this code doesn't count as a finisher ahead, so where
+        // places are worked out from the boats ahead, the boats behind it move up a place (DSQ).
+        // False: it counts as a finisher ahead and the boats behind keep their places (RDG, TIE).
         public bool? AdjustOtherScores { get; set; }
         public bool? CountAsParticipation { get; set; }
         // Averaging calculators: include this score in the average? Null uses the calculator's rule.

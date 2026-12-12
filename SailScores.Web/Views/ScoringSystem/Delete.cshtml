@@ -12,7 +12,8 @@
     <hr />
 
     <a asp-controller="Admin"
-       asp-action="Index"
+       asp-action="Edit"
+       asp-fragment="scoringsystems"
        class="btn btn-outline-primary">Cancel</a>
 }
 else
@@ -26,7 +27,7 @@ else
             <input type="hidden" asp-for="ClubId" />
             <input type="submit" value="Delete" class="btn btn-danger" />
             <a asp-controller="Admin"
-               asp-action="Index"
+               asp-action="Edit"
                asp-fragment="scoringsystems"
                class="btn btn-outline-primary">Cancel</a>
         </form>

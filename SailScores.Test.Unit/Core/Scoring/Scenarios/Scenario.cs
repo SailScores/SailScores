@@ -5,6 +5,7 @@ using System.Linq;
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring;
+using SailScores.Core.Scoring.RaceSets;
 
 namespace SailScores.Test.Unit.Core.Scoring.Scenarios;
 
@@ -29,6 +30,10 @@ namespace SailScores.Test.Unit.Core.Scoring.Scenarios;
 //   A:ZFP@3      score code with place 3 (penalties that keep the finish)
 //   A:MAN=4.5    score code with code points entered (MAN)
 //   A:=6         preset score value (as a summary series gets from a child series)
+//
+// RaceSet("A:1 B:2", "C:1 A:2") adds a RaceSet (HMS race) with one race per heat, heat A
+// first; a boat in two heats was promoted. Its heat scoring is stored as given, or by default
+// the first RaceSet's heats are scored separately and the later ones run on.
 public sealed class Scenario
 {
     public static readonly DateTime FirstDay = new(2026, 6, 6);
@@ -37,6 +42,7 @@ public sealed class Scenario
     private readonly ScoringSystem _system;
     private readonly List<Competitor> _competitors = [];
     private readonly List<Race> _races = [];
+    private readonly List<RaceSet> _raceSets = [];
     private TrendOption _trend = TrendOption.None;
     private string[] _fleet;
     private bool _useFullRaceScores;
@@ -156,6 +162,69 @@ public sealed class Scenario
         return this;
     }
 
+    public Scenario RaceSet(params string[] heats) => RaceSet(null, heats);
+
+    // heats: each heat's results, heat A first.
+    public Scenario RaceSet(HeatScoring? heatScoring, params string[] heats) =>
+        RaceSet(heatScoring, RaceState.Raced, heats);
+
+    public Scenario RaceSet(HeatScoring? heatScoring, RaceState state, params string[] heats)
+    {
+        var raceSet = new RaceSet
+        {
+            Id = Guid.NewGuid(),
+            Number = _raceSets.Count + 1,
+            Name = null,
+            Settings = new RaceSetSettings
+            {
+                HeatScoring = heatScoring ?? RaceSetSettings.DefaultHeatScoring(_raceSets.Count + 1)
+            }
+        };
+        _raceSets.Add(raceSet);
+        for (int i = 0; i < heats.Length; i++)
+        {
+            Race(heats[i], state);
+            var heat = _races[^1];
+            heat.RaceSetId = raceSet.Id;
+            heat.StartName = ((char)('A' + i)).ToString();
+            heat.StartRank = i + 1;
+            heat.Name = $"Race {raceSet.Number} Heat {heat.StartName}";
+        }
+        return this;
+    }
+
+    // SHRS: a finals RaceSet with one heat for each fleet that sails it, e.g.
+    // FinalRace(("Gold", "A:1 B:2"), ("Silver", "C:1 D:2")). A fleet's StartRank is its place in
+    // ShrsFinals.FleetNames (Gold 1). Heats are scored separately.
+    public Scenario FinalRace(params (string Fleet, string Results)[] heats)
+    {
+        var raceSet = new RaceSet
+        {
+            Id = Guid.NewGuid(),
+            Number = _raceSets.Count + 1,
+            Settings = new RaceSetSettings { HeatScoring = HeatScoring.Separately, Stage = RaceSetStage.Final }
+        };
+        _raceSets.Add(raceSet);
+        foreach (var (fleet, results) in heats)
+        {
+            Race(results);
+            var heat = _races[^1];
+            heat.RaceSetId = raceSet.Id;
+            heat.StartName = fleet;
+            heat.StartRank = ShrsFinals.FleetNames.ToList().IndexOf(fleet) + 1;
+            heat.Name = $"Final {raceSet.Number} {fleet}";
+        }
+        return this;
+    }
+
+    // Sets the state of the last RaceSet's heat (A, B...).
+    public Scenario HeatState(string startName, RaceState state)
+    {
+        var raceSetId = _raceSets[^1].Id;
+        _races.Single(r => r.RaceSetId == raceSetId && r.StartName == startName).State = state;
+        return this;
+    }
+
     // Marks boats as discarded in the last race's child series, as a summary series sees
     // child series races (DiscardMethod.ChildSeriesDiscardsOrPattern and similar). Each day's
     // races are then one child series.
@@ -201,6 +270,7 @@ public sealed class Scenario
             Id = Guid.NewGuid(),
             Name = "Scenario",
             Races = _races,
+            RaceSets = _raceSets,
             Competitors = _fleet == null ? _competitors : _competitors.Where(c => _fleet.Contains(c.Name)).ToList(),
             ScoringSystem = _system,
             TrendOption = _trend,

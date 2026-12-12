@@ -12,6 +12,7 @@ public class RegattaService : IRegattaService
     private readonly Core.Services.IScoringService _coreScoringService;
     private readonly Core.Services.ISeasonService _coreSeasonService;
     private readonly Core.Services.IFleetService _coreFleetService;
+    private readonly ITeamPageService _teamPageService;
     private readonly IMemoryCache _cache;
     private readonly IMapper _mapper;
 
@@ -21,6 +22,7 @@ public class RegattaService : IRegattaService
         Core.Services.IScoringService coreScoringService,
         Core.Services.ISeasonService coreSeasonService,
         Core.Services.IFleetService coreFleetService,
+        ITeamPageService teamPageService,
         IMemoryCache cache,
         IMapper mapper)
     {
@@ -29,6 +31,7 @@ public class RegattaService : IRegattaService
         _coreScoringService = coreScoringService;
         _coreSeasonService = coreSeasonService;
         _coreFleetService = coreFleetService;
+        _teamPageService = teamPageService;
         _cache = cache;
         _mapper = mapper;
     }
@@ -95,7 +98,9 @@ public class RegattaService : IRegattaService
     public async Task<Guid> SaveNewAsync(RegattaWithOptionsViewModel model)
     {
         await PrepRegattaVmAsync(model);
-        return await _coreRegattaService.SaveNewRegattaAsync(model);
+        var regattaId = await _coreRegattaService.SaveNewRegattaAsync(model);
+        await _teamPageService.EnsureTeamFleetAsync(regattaId);
+        return regattaId;
     }
 
     private async Task PrepRegattaVmAsync(RegattaWithOptionsViewModel model)
@@ -126,7 +131,10 @@ public class RegattaService : IRegattaService
     public async Task<Guid> UpdateAsync(RegattaWithOptionsViewModel model)
     {
         await PrepRegattaVmAsync(model);
-        return await _coreRegattaService.UpdateAsync(model);
+        var regattaId = await _coreRegattaService.UpdateAsync(model);
+        // Changed to team racing: its fleet comes with it.
+        await _teamPageService.EnsureTeamFleetAsync(regattaId);
+        return regattaId;
     }
 
     public async Task DeleteAsync(Guid regattaId)

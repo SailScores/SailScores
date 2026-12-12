@@ -39,21 +39,26 @@
   <ItemGroup>
     <PackageReference Include="AspNet.Security.OAuth.Apple" Version="10.0.0" />
     <PackageReference Include="AutoMapper" Version="13.0.1" />
-    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.4" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" Version="1.5.5" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.29.2" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="14.2.1.400" />
     <PackageReference Include="HtmlSanitizer" Version="9.2.1039" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.AzureStorage" Version="3.1.24" />
     <PackageReference Include="Humanizer" Version="3.0.10" />
     <PackageReference Include="Ical.Net" Version="5.2.3" />
     <PackageReference Include="MailChimp.Net.V3" Version="6.0.1" />
     <PackageReference Include="Markdig" Version="1.3.2" />
-    <PackageReference Include="OpenTelemetry.Api" Version="1.14.0" />
+    <PackageReference Include="NuGet.Packaging" Version="6.12.5" />
+    <PackageReference Include="NuGet.Protocol" Version="6.12.5" />
+    <PackageReference Include="OpenTelemetry.Api" Version="1.15.3" />
     <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.4.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.Facebook" Version="10.0.11" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.11" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="10.0.11" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Facebook" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" Version="10.0.16" />
+    <!-- Comes in through Microsoft.IdentityModel.Tokens at 10.0.2; 10.0.16 has the CVE-2026-128145 fix. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols" Version="8.22.0" />
     <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1">
       <PrivateAssets>all</PrivateAssets>
@@ -66,6 +71,9 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="SendGrid" Version="9.29.3" />
+    <PackageReference Include="SkiaSharp" Version="4.154.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.154.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.154.0" />
     <PackageReference Include="Stripe.net" Version="52.4.1" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.22.0" />
@@ -74,11 +82,11 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.11" />
-    <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.11" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.11" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.16" />
 
-    <PackageReference Include="Microsoft.Extensions.Logging.AzureAppServices" Version="10.0.11" />
+    <PackageReference Include="Microsoft.Extensions.Logging.AzureAppServices" Version="10.0.16" />
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.2" />
   </ItemGroup>
   <ItemGroup>
@@ -131,4 +139,22 @@
       <AutoGen>True</AutoGen>
     </None>
   </ItemGroup>
+  <ItemGroup>
+    <None Update="ShareImageAssets\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+  <!-- SkiaSharp brings native libraries and debug symbols for every platform, over 500 MB. Publish
+       only what we run on: App Service Linux, and Windows for local use. -->
+  <Target Name="TrimShareImageNativeLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <_ShareImageNativePattern>^runtimes[\\/]((?!linux-x64[\\/]|win-x64[\\/])[^\\/]+[\\/]native[\\/].*(SkiaSharp|HarfBuzzSharp)|[^\\/]+[\\/]native[\\/].*(SkiaSharp|HarfBuzzSharp)\.pdb$)</_ShareImageNativePattern>
+    </PropertyGroup>
+    <ItemGroup>
+      <_UnusedShareImageNative Include="@(ResolvedFileToPublish)"
+                               Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '$(_ShareImageNativePattern)'))" />
+      <ResolvedFileToPublish Remove="@(_UnusedShareImageNative)" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -58,6 +58,20 @@ html {
     align-self: flex-start;
 }
 
+/* A group in the help nav (Events): a quiet heading over indented links. */
+.help-side-nav .help-nav-heading {
+    padding: .5rem .5rem .125rem;
+    font-size: .8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--bs-secondary-color);
+}
+
+.help-side-nav .nav-link.help-nav-sub {
+    padding-left: 1.25rem;
+}
+
 /* Help side nav active link styling (Light mode)
  * Dark-mode override is in _dark-mode.scss
  */
@@ -68,6 +82,25 @@ html {
     font-weight: 600;
     border-radius: 0.375rem;
     box-shadow: 0 1px 4px rgba(13, 58, 107, 0.06);
+}
+
+/* Help link in a working page's header row (Shared/_HelpLink): quiet text with the help icon,
+ * so it doesn't read as one of the page's own links. Bootstrap variables, so dark mode follows.
+ */
+.help-link {
+    color: var(--bs-secondary-color);
+    text-decoration: none;
+    white-space: nowrap;
+
+    .fa-question-circle {
+        color: var(--bs-link-color);
+    }
+
+    &:hover,
+    &:focus {
+        color: var(--bs-link-hover-color);
+        text-decoration: underline;
+    }
 }
 
 /* FAQ page collapse styling */

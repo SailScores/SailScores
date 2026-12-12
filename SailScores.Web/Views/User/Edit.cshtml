@@ -39,7 +39,7 @@
                 </div>
                 <div class="mb-3">
                     <input type="submit" value="Save" class="btn btn-primary" />
-                    <a href="@(ViewData["ReturnUrl"] ?? Url.RouteUrl(new { controller = "Admin", action = "Index" }) + "#scorekeepers")" class="btn btn-outline-secondary">Cancel</a>
+                    <a href="@(ViewData["ReturnUrl"] ?? Url.Action("Edit", "Admin", null, null, null, "scorekeepers"))" class="btn btn-outline-secondary">Cancel</a>
                 </div>
             </form>
         </div>

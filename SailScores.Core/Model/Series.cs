@@ -41,6 +41,10 @@ public class Series
 
     public IList<Race> Races { get; set; }
 
+    // The series' RaceSets by Number, without their races (those are in Races, with
+    // RaceSetId set). Loaded for scoring; not mapped.
+    public IList<RaceSet> RaceSets { get; set; } = new List<RaceSet>();
+
     public int? RaceCount { get; set; }
 
     public Season Season { get; set; }

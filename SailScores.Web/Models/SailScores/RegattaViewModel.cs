@@ -29,43 +29,14 @@ public class RegattaViewModel : Core.Model.Regatta
     /// </summary>
     public SeriesResultsTemplate RegattaResultsTemplate { get; set; }
 
-    public string LongDescription
-    {
-        get
-        {
-            var sb = new StringBuilder();
-            sb.Append($"Scores for the {this.Season.Name} {this.Name} Regatta");
-            if(this.StartDate
-                .HasValue)
-            {
-                sb.Append($" ({this.StartDate.Value.ToString("d")}");
-                if (this.EndDate.HasValue)
-                {
-                    sb.Append($"-{this.EndDate.Value.ToString("d")}");
-                }
-                sb.Append(")");
-            }
+    // Clubs often name a regatta "2026 Fall Regatta", so neither word is repeated.
+    public string FullRegattaName => GetFullRegattaName(this);
 
-            if(this.Fleets.Sum(f => f.Competitors.Count()) > 0)
-            {
-                sb.Append($" {this.Fleets.Sum(f => f.Competitors.Count())} competitors");
-            }
-            
-            var fleetCount = this.Fleets.Count();
-            if (fleetCount > 0)
-            {
-                sb.Append(": ");
-                sb.Append(this.Fleets.First().NickName?? this.Fleets.First().Name);
-                if (fleetCount > 1)
-                {
-                    for(int i = 1; i < fleetCount - 1; i++)
-                    {
-                        sb.Append($", {this.Fleets.ElementAt(i).NickName ?? this.Fleets.ElementAt(i).Name}");
-                    }
-                    sb.Append($" and {this.Fleets.ElementAt(fleetCount-1).NickName ?? this.Fleets.ElementAt(fleetCount-1).Name}");
-                }
-            }
-            return sb.ToString();
-        }
+    public static string GetFullRegattaName(Core.Model.Regatta regatta)
+    {
+        var fullName = regatta.Season.PrefixName(regatta.Name);
+        return (fullName ?? string.Empty).Contains("Regatta", StringComparison.OrdinalIgnoreCase)
+            ? fullName
+            : $"{fullName} Regatta";
     }
 }

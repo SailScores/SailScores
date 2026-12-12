@@ -21,6 +21,18 @@ $font-family-sans-serif: "Open Sans", "Segoe UI", Roboto, "Helvetica Neue", "Not
 /* Dark-mode specific color tokens (used in _dark-mode.scss) */
 $dark-primary: #266FAE;
 $almost-dark-primary: #367FCE;
+$dark-previous-race: #9CCBFF;
+
+/* Dark-mode outline button text: the least lightening (a tint toward white) that reaches 4.5:1 on
+ * the #222222 page. Borders keep the button's own color, which already passes 3:1 for UI parts,
+ * so the buttons stay as quiet as they were. */
+$dark-outline-primary-text: #4A8CD3;   /* $almost-dark-primary + 10% white, 4.53:1 */
+$dark-outline-secondary-text: #828A91; /* Bootstrap $secondary + 15% white, 4.54:1 */
+$dark-outline-success-text: #3C996E;   /* Bootstrap $success + 15% white, 4.53:1 */
+$dark-outline-danger-text: #E35B68;    /* Bootstrap $danger + 19% white, 4.52:1 */
+/* The race entry panel is lighter (#3B3B3B), so its outline buttons need more: 4.55:1 text,
+ * and a border of $dark-outline-primary-text at 3.19:1. */
+$dark-score-entry-outline-text: #78A9DE;
 $secondary-background: #3B3B3B;
 $almost-background: #2A2A2A;
 
@@ -41,6 +53,12 @@ $finish-third-light: #f3cf9b;
 $finish-first-dark: #473F24;
 $finish-second-dark: #393939;
 $finish-third-dark: #473829;
+
+/* Placeholder text: lighter than typed text, and italic (see _components.scss), so a hint isn't
+ * taken for a value. Each just reaches 4.5:1 on its mode's input background. */
+$placeholder-light: #767676; /* on white */
+$placeholder-dark: #858585;  /* on $bg-darker */
+$input-placeholder-color: var(--ss-placeholder-color);
 
 /* Scoring system edit pages: accent for settings that belong to the parent's scoring method */
 $method-accent: #88B3DE; /* the bar, and the text in dark mode */

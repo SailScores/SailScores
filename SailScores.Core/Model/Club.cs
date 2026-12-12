@@ -20,10 +20,14 @@ namespace SailScores.Core.Model
         public Guid? LogoFileId { get; set; }
         public bool IsHidden { get; set; }
         public bool? ShowClubInResults { get; set; }
+        public bool ShowResultsInLinkPreviews { get; set; } = true;
         public bool? ShowCalendarInNav { get; set; }
         public String Url { get; set; }
         public bool? UseAdvancedFeatures { get; set; }
-        public bool? UseExperimentalFeatures { get; set; }
+        // Features being piloted with this club: ClubFeature keys, comma-separated. Set by a site
+        // admin; unknown keys are ignored. Check one with HasFeature.
+        [StringLength(400)]
+        public String Features { get; set; }
         public DateTime? AdvancedFeaturesEnabledDate { get; set; }
         public String SubscriptionType { get; set; }
 
@@ -65,7 +69,13 @@ namespace SailScores.Core.Model
         public String StatisticsDescription { get; set; }
         public IList<CompetitorFieldDefinition> CompetitorFieldDefinitions { get; set; }
 
-
+        // True when a site admin has turned the feature on for this club (Features).
+        public bool HasFeature(ClubFeature feature) =>
+            feature != null
+            && !String.IsNullOrWhiteSpace(Features)
+            && Array.Exists(
+                Features.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+                key => String.Equals(key, feature.Key, StringComparison.OrdinalIgnoreCase));
     }
 
 #pragma warning restore CA2227 // Collection properties should be read only

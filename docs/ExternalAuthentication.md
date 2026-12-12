@@ -1,9 +1,9 @@
 # External Authentication — Setup & Testing Guide
 
-SailScores supports four external OAuth / OIDC identity providers in addition to
-local email/password accounts.  Providers are **optional**: a provider is only
-registered (and the button appears on the login page) when its `ClientId` /
-`AppId` is present in configuration.
+SailScores supports external OAuth / OIDC identity providers (Google, Microsoft, Apple and
+Facebook) in addition to local email/password accounts. Two feature settings turn the
+feature on, and a provider is only registered (and its button only appears) when its
+`ClientId` / `AppId` is present in configuration.
 
 ---
 
@@ -11,6 +11,7 @@ registered (and the button appears on the login page) when its `ClientId` /
 
 1. [Architecture overview](#architecture-overview)
 2. [Configuration](#configuration)
+   - [Feature settings](#feature-settings)
    - [Storing secrets safely](#storing-secrets-safely)
    - [Google](#google)
    - [Microsoft Account](#microsoft-account)
@@ -37,22 +38,37 @@ Google OAuth consent screen
   │  redirects to /signin-google (ASP.NET Core middleware)
   ▼
 AccountController.ExternalLoginCallback()
-  ├─ ExternalLoginSignInAsync → success → update profile → redirect
-  ├─ FindByEmailAsync → auto-link → sign in → redirect
-  └─ no existing account → ExternalLogin.cshtml (confirm / complete profile)
-       │  POST /Account/ExternalLoginConfirmation
-       ▼
-     Create ApplicationUser → AddLoginAsync → SignInAsync
+  ├─ login already linked → ExternalLoginSignInAsync → fill blank names → redirect
+  └─ not linked → /Account/ExternalLoginLink
+       ├─ POST email + password → AddLoginAsync to that account → sign in → redirect
+       │    (refused when the account has two-factor on)
+       └─ "New to SailScores?"
+            ├─ registration setting on  → /Account/ExternalLoginRegister
+            │    → POST /Account/ExternalLoginConfirmation
+            │    → create ApplicationUser → AddLoginAsync → sign in
+            └─ registration setting off → the password Register page
 ```
 
-All four providers follow this same flow via ASP.NET Core Identity's built-in
-`SignInManager<T>` / `UserManager<T>` APIs.  Existing local accounts are **never
-modified** by this feature; the external login is simply _added_ as an additional
-login record in `AspNetUserLogins`.
+A matching email is **never** linked automatically. SailScores doesn't confirm emails at
+registration, and not every provider verifies the email it sends, so linking needs the
+account's password (or a signed-in user on My Account > External logins).
+
+Existing accounts are never modified beyond the link itself: the external login is _added_
+as a row in `AspNetUserLogins`, and only blank names are filled in.
 
 ---
 
 ## Configuration
+
+### Feature settings
+
+| Setting | Default | Effect |
+|---|---|---|
+| `Features:ExternalIdentityProviders` | `false` | Master switch. Off: no provider is registered, no buttons, and the link pages return 404. |
+| `Features:ExternalIdentityRegistration` | `false` | Needs the master switch too. On: an unlinked external sign-in can create a new SailScores account. Off: linking works (link page and My Account > External logins), "New to SailScores?" goes to the password Register page, `ExternalLoginRegister` and `ExternalLoginConfirmation` return 404, and Register hides the provider buttons. |
+
+The planned rollout: turn on `ExternalIdentityProviders` with registration off, so existing
+users link at their own pace; turn registration on later.
 
 ### Storing secrets safely
 
@@ -69,6 +85,8 @@ login record in `AspNetUserLogins`.
 # Run from the SailScores.Web directory, or pass --project SailScores.Web
 dotnet user-secrets init
 
+dotnet user-secrets set "Features:ExternalIdentityProviders" "true"
+
 # Google
 dotnet user-secrets set "Authentication:Google:ClientId"     "<your-client-id>"
 dotnet user-secrets set "Authentication:Google:ClientSecret" "<your-client-secret>"
@@ -81,21 +99,26 @@ dotnet user-secrets set "Authentication:Microsoft:ClientSecret" "<your-client-se
 dotnet user-secrets set "Authentication:Apple:ClientId"    "com.sailscores.auth"
 dotnet user-secrets set "Authentication:Apple:TeamId"      "<10-char-team-id>"
 dotnet user-secrets set "Authentication:Apple:KeyId"       "<10-char-key-id>"
-dotnet user-secrets set "Authentication:Apple:PrivateKey"  "<full PEM content of .p8 file>"
+dotnet user-secrets set "Authentication:Apple:PrivateKey"  "<contents of the .p8 file>"
 
 # Facebook
 dotnet user-secrets set "Authentication:Facebook:AppId"     "<your-app-id>"
 dotnet user-secrets set "Authentication:Facebook:AppSecret" "<your-app-secret>"
 ```
 
-For Azure App Service use the same key names (replacing `:` with `__` when
-required by the Azure portal):
+For Azure App Service use the same key names with `__` in place of `:`:
 
 ```
+Features__ExternalIdentityProviders  = true
 Authentication__Google__ClientId     = <value>
 Authentication__Google__ClientSecret = <value>
 ...
 ```
+
+**Deployment slots.** A setting marked _Deployment slot setting_ stays with its slot when
+stage and production are swapped. Leave provider credentials unmarked (or set them on both
+slots) if they should follow the build into production; mark a setting only when the two
+slots should differ, such as trying a feature switch on stage first.
 
 ---
 
@@ -122,6 +145,7 @@ Authentication__Google__ClientSecret = <value>
 | `email` | `ClaimTypes.Email` |
 | `given_name` | `ClaimTypes.GivenName` |
 | `family_name` | `ClaimTypes.Surname` |
+| `email_verified` | `email_verified` (trusted; see [Name and email handling](#name-and-email-handling)) |
 
 ---
 
@@ -138,6 +162,8 @@ Authentication__Google__ClientSecret = <value>
 5. Under **Certificates & secrets → Client secrets**, create a new secret.
 6. Copy the **Application (client) ID** and the secret value.
 
+The domain is verified through `SailScores.Web/.well-known/microsoft-identity-association.json`.
+
 #### Claim mapping
 
 | Microsoft claim | ASP.NET Core ClaimType |
@@ -145,6 +171,9 @@ Authentication__Google__ClientSecret = <value>
 | `email` / `preferred_username` | `ClaimTypes.Email` |
 | `given_name` | `ClaimTypes.GivenName` |
 | `family_name` | `ClaimTypes.Surname` |
+
+Microsoft's email isn't trusted as verified: a work account carries whatever address its
+organization set.
 
 ---
 
@@ -155,10 +184,9 @@ Apple Sign In has several requirements that differ from the other providers.
 #### Prerequisites
 
 - An active [Apple Developer](https://developer.apple.com) membership.
-- Your domains must be **verified** in the Apple Developer portal
-  (staging + production; localhost is not allowed).
-- The callback URL **must use HTTPS**.  For local development use
-  [ngrok](https://ngrok.com) or another HTTPS tunnel and register that URL.
+- The callback URL **must use HTTPS**, on a domain registered with the Services ID.
+  Apple doesn't allow `localhost`; for local development use [ngrok](https://ngrok.com) or
+  another HTTPS tunnel and register that URL.
 
 #### Register the application
 
@@ -166,46 +194,65 @@ Apple Sign In has several requirements that differ from the other providers.
 2. **Identifiers → App IDs → +** — create an App ID and enable
    **Sign in with Apple**.
 3. **Identifiers → Services IDs → +** — create a Services ID
-   (e.g. `com.sailscores.auth`).  This becomes your **ClientId**.
-   - Enable **Sign in with Apple** on the Services ID.
-   - Configure domains and return URLs (see table below).
+   (e.g. `com.sailscores.auth`). This becomes your **ClientId** (not the App ID).
+   - Enable **Sign in with Apple** on the Services ID and click **Configure**.
+   - Domains: `stage.sailscores.com`, `www.sailscores.com` (and `sailscores.com` if it's
+     served). Return URLs: see the table below; they must match exactly.
 4. **Keys → +** — create a key, enable **Sign in with Apple**, and click
-   **Configure**.  Associate it with the App ID created above.
+   **Configure**. Associate it with the App ID created above.
    - Download the `.p8` private-key file **once** (it cannot be re-downloaded).
    - Note the **Key ID** (10-character string).
 5. Note your **Team ID** (visible in the top-right of the Developer portal).
 
+#### Settings
+
+| Setting | Value |
+|---|---|
+| `Authentication:Apple:ClientId` | The Services ID |
+| `Authentication:Apple:TeamId` | The Team ID |
+| `Authentication:Apple:KeyId` | The key's Key ID |
+| `Authentication:Apple:PrivateKey` | The contents of the `.p8` file |
+
+Apple is registered when `ClientId` is set (`Startup.ConfigureExternalAuthentication`). A
+missing `PrivateKey` shows up at sign-in, not at startup.
+
 #### Storing the private key
 
-The full PEM content of the `.p8` file (including `-----BEGIN PRIVATE KEY-----`
-header and footer) must be stored in configuration:
+Store the whole `.p8` file, including the `-----BEGIN PRIVATE KEY-----` and
+`-----END PRIVATE KEY-----` lines. The value is passed unchanged to .NET's PEM reader
+(`ECDsa.ImportFromPem`), which accepts the key with real line breaks, with spaces in place
+of the line breaks, or with no separators at all (checked 2026-12-10). So pasting the file
+into the Azure portal works even if the portal flattens it to one line.
 
-```
-Authentication:Apple:PrivateKey = -----BEGIN PRIVATE KEY-----\nMIGH...\n-----END PRIVATE KEY-----
-```
-
-In User Secrets / Azure App Settings store the value as a single string with
-literal `\n` or actual line breaks — both are accepted by the handler.
+A literal `\n` (backslash, n) is **not** accepted: the import fails. In the portal's
+_Advanced edit_ JSON, a `\n` escape inside the string is a real line break, which is fine.
 
 #### Domain verification
 
-Apple requires that you serve a domain-verification file at:
+Only if the Apple portal asks for it: Apple then wants a file served at
 
 ```
 https://<yourdomain>/.well-known/apple-developer-domain-association.txt
 ```
 
-The SailScores application already serves the `.well-known` folder
-(see `Startup.cs` static-files middleware).  Place the file downloaded from
-Apple in the `SailScores.Web/.well-known/` directory and commit it.
+SailScores already serves the `.well-known` folder (see the static-files middleware in
+`Startup.cs`). Place the file downloaded from Apple in `SailScores.Web/.well-known/`,
+commit it and deploy.
+
+#### Private email relay
+
+Users may hide their email; SailScores then gets an `@privaterelay.appleid.com` address,
+stored as-is. Apple forwards mail to those addresses only from registered senders: under
+**Services → Sign in with Apple for Email Communication**, register the domain (or address)
+SailScores sends from, with SPF and preferably DKIM. Without this, confirmation and
+password-reset emails to relay addresses are dropped.
 
 #### Important Apple-specific behaviour
 
-- **Name is only sent on the first sign-in.**  The application captures and
-  stores it at that moment.  On subsequent sign-ins the name claims are absent,
-  so the locally stored values are preserved.
-- Users may opt to use an Apple relay email address.  This is stored as-is and
-  is valid for email delivery.
+- **Name is only sent on the first sign-in.** On later sign-ins the name claims are absent
+  and the stored names are kept. To test a first sign-in again with the same Apple ID,
+  remove SailScores under the Apple ID's **Sign in with Apple** settings first.
+- Apple's `email_verified` is trusted (see [Name and email handling](#name-and-email-handling)).
 
 #### Claim mapping
 
@@ -219,7 +266,8 @@ Apple in the `SailScores.Web/.well-known/` directory and commit it.
 
 ### Facebook
 
-#### Register the application
+Not planned for SailScores: the code supports it, but leave `Authentication:Facebook:AppId`
+empty so the button doesn't appear. For reference:
 
 1. Go to [Facebook Developers → My Apps](https://developers.facebook.com/apps).
 2. Create an app (or use an existing one) of type **Consumer** or **None**.
@@ -227,24 +275,17 @@ Apple in the `SailScores.Web/.well-known/` directory and commit it.
 4. Under **Facebook Login → Settings**, add Valid OAuth Redirect URIs
    (see table below).
 5. Under **App Settings → Basic**, note the **App ID** and **App Secret**.
-6. Request the `email` and `public_profile` permissions
-   (approved by default for basic use).
+6. Request the `email` and `public_profile` permissions.
 7. Set the app to **Live** mode so real users (not just test accounts) can log in.
 
-#### Claim mapping
-
-| Facebook Graph field | ASP.NET Core ClaimType |
-|---|---|
-| `email` | `ClaimTypes.Email` |
-| `first_name` | `ClaimTypes.GivenName` |
-| `last_name` | `ClaimTypes.Surname` |
+Facebook sends no `email_verified` claim, so its email is never treated as verified.
 
 ---
 
 ## Redirect / callback URLs per environment
 
-Register **all three** redirect URIs in each provider's developer portal before
-testing.  The default ASP.NET Core callback paths are used throughout.
+Register the redirect URI for each environment in each provider's developer portal before
+testing. The default ASP.NET Core callback paths are used throughout.
 
 | Environment | Base URL | Google | Microsoft | Apple | Facebook |
 |---|---|---|---|---|---|
@@ -252,7 +293,7 @@ testing.  The default ASP.NET Core callback paths are used throughout.
 | **Staging** | `https://stage.sailscores.com` | `/signin-google` | `/signin-microsoft` | `/signin-apple` | `/signin-facebook` |
 | **Production** | `https://www.sailscores.com` | `/signin-google` | `/signin-microsoft` | `/signin-apple` | `/signin-facebook` |
 
-> ¹ Apple does **not** support `localhost` redirect URIs.  Use an ngrok tunnel
+> ¹ Apple does **not** support `localhost` redirect URIs. Use an ngrok tunnel
 >   (e.g. `https://abcd1234.ngrok.io`) for local development and register that URL.
 
 Full example for production:
@@ -261,16 +302,16 @@ Full example for production:
 https://www.sailscores.com/signin-google
 https://www.sailscores.com/signin-microsoft
 https://www.sailscores.com/signin-apple
-https://www.sailscores.com/signin-facebook
 ```
 
 ---
 
 ## How to switch between environments
 
-ASP.NET Core configuration is layered.  The application reads, in order:
+ASP.NET Core configuration is layered. The application reads, in order:
 
-1. `appsettings.json` — shared defaults (contains **empty** credential values)
+1. `appsettings.json` — shared defaults (both feature settings off, **empty** credential
+   values)
 2. `appsettings.{Environment}.json` — environment-specific overrides
 3. User Secrets — local developer secrets (not committed to source control)
 4. Environment variables — Azure App Service Application Settings
@@ -295,19 +336,19 @@ User Secrets with the staging provider credentials.
 
 ### General checklist
 
-- [ ] Provider registered with all required redirect URIs for the target
-      environment.
+- [ ] `Features:ExternalIdentityProviders` is `true`; `Features:ExternalIdentityRegistration`
+      as wanted.
+- [ ] Provider registered with the redirect URI for the target environment.
 - [ ] `ClientId` / `AppId` present in the relevant configuration layer.
 - [ ] Application running on HTTPS (required by all providers).
-- [ ] For Facebook: app is in **Live** mode (or the test account is added as a
-      developer / tester on the app).
-- [ ] For Apple: domain verification file is served at `/.well-known/...`.
+- [ ] For Apple: the private key stored as described above; the sending domain registered
+      for the private email relay.
 
 ### Testing each provider locally
 
-#### Google & Microsoft & Facebook (localhost)
+#### Google & Microsoft (localhost)
 
-These providers allow `localhost` redirect URIs.  Add
+These providers allow `localhost` redirect URIs. Add
 `https://localhost:5001/signin-<provider>` to the respective developer portal,
 set credentials in User Secrets, and run:
 
@@ -325,37 +366,42 @@ Navigate to `https://localhost:5001/Account/Login` and click the provider button
    ngrok http https://localhost:5001
    ```
 2. Note the HTTPS forwarding URL (e.g. `https://abcd1234.ngrok.io`).
-3. Add `https://abcd1234.ngrok.io/signin-apple` as a return URL in the Apple
-   Services ID configuration.
-4. Update your local `launchSettings.json` or use the `App:BaseUrl` config key
-   to match the ngrok URL if needed for domain-verification purposes.
-5. Set credentials in User Secrets and run the application.
+3. Add the tunnel's domain and `https://abcd1234.ngrok.io/signin-apple` as a return URL in
+   the Apple Services ID configuration.
+4. Set credentials in User Secrets and run the application.
+
+Testing on stage is usually simpler.
 
 ### Verifying account linking
 
-1. Register a local account with an email address that you also use with
-   an external provider.
-2. Sign out, then click the external provider button and authenticate.
-3. Expect: the external login is automatically linked to the existing account
-   and you are signed in — **no duplicate account is created**.
-4. Verify in the database: `AspNetUserLogins` should contain a row for that
-   user with the provider name and provider key.
+1. Sign out. Click a provider button and sign in with a provider login that isn't linked
+   to any SailScores account.
+2. Expect the link page: "Log in and link <provider>". If the provider's email matches a
+   SailScores account, the page says so and offers no new account.
+3. Enter that account's email and password. Expect to be signed in, with a row in
+   `AspNetUserLogins` for the provider. Sign out and sign in with the provider again: no
+   link page this time.
+4. An account with two-factor on is refused on the link page, with a note to log in and
+   link the provider from the account page instead.
+5. Signed in with a password: **My Account > External logins** adds and removes providers.
+6. A matching email alone never links: try a provider whose email matches an account, and
+   expect the link page, not a sign-in.
 
-### Verifying name population
+### Verifying new accounts (registration setting on)
 
-1. Sign in with an external provider for the first time using a new account.
-2. Expect: `ApplicationUser.FirstName` and `LastName` are populated from
-   the provider's claims.
-3. For Apple second-login: sign out and sign back in with Apple — name fields
-   should be unchanged (populated from the first login).
-4. If name was not available, you should be redirected to the Update Profile
-   page immediately after account creation.
+1. On the link page, follow "New to SailScores? Create an account".
+2. Expect the new account to be signed in, a one-time notice suggesting linking instead if
+   SailScores was used before with another login, and:
+   - names from the provider, or the Update Profile page when the provider sent none;
+   - a confirmation email unless Google or Apple verified the same email address.
+3. With the setting off, "New to SailScores?" goes to the password Register page, and
+   `/Account/ExternalLoginRegister` returns 404.
 
-### Verifying profile refresh
+### Verifying names
 
-1. Sign in with an external provider that has already been linked.
-2. If the provider supplies a different first or last name (e.g. after a name
-   change), the local record is updated automatically.
+1. Sign in with a linked provider whose name differs from the SailScores account's. Expect
+   the SailScores name to stay as it is.
+2. An account with a blank first or last name gets it from the provider's claims.
 
 ---
 
@@ -363,14 +409,15 @@ Navigate to `https://localhost:5001/Account/Login` and click the provider button
 
 | Scenario | Behaviour |
 |---|---|
-| External login exists for that provider + key | Sign in immediately; refresh name from claims |
-| Same email exists as local account, no external login | Auto-link; sign in; refresh name from claims |
-| No existing account | Show `ExternalLogin.cshtml` confirmation page; create new `ApplicationUser` |
-| Name not supplied by provider | Placeholder used; user redirected to Update Profile |
+| External login already linked (provider + key) | Sign in; fill blank names from claims |
+| Not linked; email matches an account | Link page says the account exists; link with its password. No new account offered |
+| Not linked; the matching account has no password | Link page names the providers it uses: sign in with one of those, then link on My Account |
+| Not linked; no matching account | Link page, plus "New to SailScores?" (Create an account, or the password Register page when registration is off) |
+| Account has two-factor on | Linking on the link page refused; link from My Account after logging in |
 
-Links are stored in the standard ASP.NET Core Identity table `AspNetUserLogins`.
-A user can have multiple external logins (e.g. Google **and** Facebook) linked to
-the same `ApplicationUser`.
+Links are stored in the standard ASP.NET Core Identity table `AspNetUserLogins`. A user can
+have several external logins (e.g. Google **and** Apple) linked to the same
+`ApplicationUser`.
 
 ---
 
@@ -382,8 +429,10 @@ metadata).
 
 | Scenario | Resolution |
 |---|---|
-| Provider supplies `given_name` + `family_name` | Used directly |
-| Provider supplies only `name` (full name) | Split on first space: `[0]` → FirstName, `[1…]` → LastName |
+| Provider supplies `given_name` + `family_name` | Used for a new account; for an existing account, only to fill a blank name |
+| Provider supplies only `name` (full name) | Split on the first space: `[0]` → FirstName, `[1…]` → LastName |
+| Name already in SailScores | Never overwritten: it's the user's to change |
 | Provider supplies no name (e.g. Apple after first login) | Existing stored values are retained |
-| Truly no name available | Placeholder values used; user redirected to Update Profile |
-| Apple relay email | Stored as-is; valid for email delivery |
+| New account with no name available | Placeholder values; the user is sent to Update Profile |
+| New account's email | Confirmed without an email when Google or Apple sends `email_verified` = true for the same address; otherwise a confirmation email is sent |
+| Apple relay email | Stored as-is; needs the sending domain registered with Apple |

@@ -18,17 +18,33 @@
 @model ClubItemViewModel<RegattaViewModel>
 @{
     ViewBag.Title = $"{Model.Item.Name} Results";
+    var offersNewRace = ViewData["OffersNewRace"] as bool? == true;
+    // A race needs a fleet: until the regatta has one, New Race shows but is disabled.
+    var hasFleet = Model.Item.Fleets?.Any() == true;
+    // Team racing's race buttons sit under the fleet, as HMS's heats buttons do; until there's a
+    // fleet, Team Racing stays up top, where its page says to create one.
+    var isTeamRacing = ViewData["IsTeamRacing"] as bool? == true;
+    var teamActionsInFleet = isTeamRacing && hasFleet;
     Layout = "_ClubLayout";
-
-    ViewData["MetaDescription"] = $"{Model.ClubInitials.ToUpper()} {Model.Item.Season.Name} {Model.Item.Name} Regatta Results";
-    ViewData["ogTitle"] = ViewData["MetaDescription"];
-    ViewData["ogDescription"] = Model.Item.LongDescription;
+    // The controller sets the link preview and meta description.
 }
 
 <div class="row">
-    <div class="col-12">
+    <div class="@(Model.CanEdit ? "col-md-6" : "col-12")">
         <h1 class="display-4">
             @Model.Item.Name
+            @if (Model.CanEdit)
+            {
+                <a class="btn btn-sm btn-outline-primary align-middle"
+                   asp-controller="Regatta"
+                   asp-action="Edit"
+                   asp-route-Id="@Model.Item.Id"
+                   asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
+                   title="@localizer["Edit Regatta"]"
+                   aria-label="@localizer["Edit Regatta"]">
+                    <span class="fas fa-pen"></span>
+                </a>
+            }
             @if (!String.IsNullOrWhiteSpace(Model.Item.Url))
             {
                 <br class="d-md-none">
@@ -45,7 +61,6 @@
                 @:- @Model.Item.EndDate?.ToString("D")
             }
             <br />
-            <br />
         </h5>
         <span class="d-md-none">
             @Model.Item.StartDate?.ToString("d")            
@@ -53,101 +68,146 @@
                 @:- @Model.Item.EndDate?.ToString("d")
             }
         </span>
-    </div>
-    <div class="col-12">
         @if (!String.IsNullOrWhiteSpace(Model.Item.Description))
         {
             @Html.Raw(Markdig.Markdown.ToHtml(Model.Item.Description))
         }
-        else
-        {
-            @:&nbsp;
-        }
     </div>
-</div>
-<div class="row">
-    <div class="col-md-6 order-md-last">
-        @if (Model.CanEdit)
-        {
-            <br class="d-md-none" />
-            <hr class="d-md-none" />
-            <div class="row bg-almost">
-                <div class="col-12">
-                    <p class="lead">
-                        Create Fleets and Races from this page to associate them with this regatta.
-                    </p>
-                </div>
-            </div>
-            <div class="row bg-almost">
-                <div class="col-6 col-sm-4 my-2">
-                    <a asp-controller="Fleet"
-                       asp-action="Create"
-                       asp-route-regattaId="@Model.Item.Id"
-                       asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
-                       class="btn btn-outline-primary">@localizer["New Fleet"]</a>
-                </div>
-                <div class="col-6 col-sm-4 my-2">
-                    <a asp-controller="Race"
-                       asp-action="Create"
-                       asp-route-regattaId="@Model.Item.Id"
-                       asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
-                       class="btn btn-outline-primary">@localizer["New Race"]</a>
-                </div>
-                <div class="col-6 col-sm-4 my-2">
-                    <a asp-controller="Announcement"
-                       asp-action="Create"
-                       asp-route-regattaId="@Model.Item.Id"
-                       asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
-                       class="btn btn-outline-primary">@localizer["New Notice"]</a>
-                </div>
-                <div class="col-6 col-sm-4 my-2">
-                    <a asp-controller="Regatta"
-                       asp-action="Edit"
-                       asp-route-Id="@Model.Item.Id"
-                       asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
-                       class="btn btn-outline-primary">@localizer["Edit Regatta"]</a>
-                </div>
-                <div class="col-6 col-sm-4 my-2">
-                    <a asp-controller="Admin"
-                       asp-action="Index"
-                       class="btn btn-outline-primary">@localizer["Club Admin"]</a>
-                </div>
-                <div class="col-6 col-sm-4 my-2">
-                    <a asp-controller="Document"
-                       asp-action="Create"
-                       asp-route-regattaId="@Model.Item.Id"
-                       asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
-                       class="btn btn-outline-primary">@localizer["Upload Document"]</a>
-                </div>
-            </div>
-            <div class="row bg-almost">
-                <div class="col-sm-4 my-2">
-                    <div class="btn-group">
-                        <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                            Export Scratch Sheet
-                        </button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item"
-                                asp-action="ExportCsv"
-                                asp-controller="Competitor"
-                                asp-route-regattaId="@Model.Item.Id"
-                                title="Export as CSV">
-                                CSV (Excel)
-                            </a>                        
-                            <a class="dropdown-item"
-                                asp-action="ExportHtml"
-                                asp-controller="Competitor"
-                                asp-route-regattaId="@Model.Item.Id"
-                                title="Export as HTML">
-                                HTML
-                            </a>
+    @if (Model.CanEdit)
+    {
+        <div class="col-md-6">
+            <div class="bg-almost rounded p-2">
+                <p class="mb-2">
+                    @if (teamActionsInFleet)
+                    {
+                        @:Teams and races start from the regatta's fleet below.
+                    }
+                    else if (isTeamRacing)
+                    {
+                        @:Start from Team Racing below.
+                    }
+                    else if (offersNewRace && hasFleet)
+                    {
+                        @:Create Fleets and Races from this page to associate them with this regatta.
+                    }
+                    else
+                    {
+                        @:Start by creating a Fleet for this regatta below.
+                    }
+                </p>
+                <div class="row g-2">
+                    @* A team racing regatta has one fleet, created with it. *@
+                    @if (!isTeamRacing)
+                    {
+                        <div class="col-6 col-lg-4">
+                            <a asp-controller="Fleet"
+                               asp-action="Create"
+                               asp-route-regattaId="@Model.Item.Id"
+                               asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
+                               class="btn btn-sm btn-outline-primary">@localizer["New Fleet"]</a>
+                        </div>
+                    }
+                    @* Not when every fleet races in heats (HMS) or in team races: those start from the
+                       fleet's section. *@
+                    @if (offersNewRace && !teamActionsInFleet)
+                    {
+                        <div class="col-6 col-lg-4">
+                            @if (!hasFleet)
+                            {
+                                @* A disabled button shows no tooltip, so the wrapper carries it. *@
+                                <span class="d-inline-block" tabindex="0" title="Add a fleet first">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" disabled>@localizer["New Race"]</button>
+                                </span>
+                            }
+                            else
+                            {
+                                <a asp-controller="Race"
+                                   asp-action="Create"
+                                   asp-route-regattaId="@Model.Item.Id"
+                                   asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
+                                   class="btn btn-sm btn-outline-primary">@localizer["New Race"]</a>
+                            }
+                        </div>
+                    }
+                    @if (isTeamRacing && !hasFleet)
+                    {
+                        <div class="col-6 col-lg-4">
+                            <a asp-controller="TeamRacing"
+                               asp-action="Index"
+                               asp-route-regattaId="@Model.Item.Id"
+                               class="btn btn-sm btn-outline-primary">@localizer["Team Racing"]</a>
+                        </div>
+                    }
+                    <div class="col-6 col-lg-4">
+                        <a asp-controller="Announcement"
+                           asp-action="Create"
+                           asp-route-regattaId="@Model.Item.Id"
+                           asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
+                           class="btn btn-sm btn-outline-primary">@localizer["New Notice"]</a>
+                    </div>
+                    <div class="col-6 col-lg-4">
+                        @if (Model.IsClubAdmin)
+                        {
+                            @* Club settings are rarely changed from a regatta: a menu item, not a button. *@
+                            <div class="btn-group">
+                                <a asp-controller="Admin"
+                                   asp-action="Index"
+                                   class="btn btn-sm btn-outline-primary">@localizer["Club Scorekeeping"]</a>
+                                <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle dropdown-toggle-split"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    <span class="visually-hidden">More club pages</span>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li>
+                                        <a class="dropdown-item" asp-controller="Admin" asp-action="Edit">@localizer["Club Settings"]</a>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <a asp-controller="Admin"
+                               asp-action="Index"
+                               class="btn btn-sm btn-outline-primary">@localizer["Club Scorekeeping"]</a>
+                        }
+                    </div>
+                    <div class="col-6 col-lg-4">
+                        <a asp-controller="Document"
+                           asp-action="Create"
+                           asp-route-regattaId="@Model.Item.Id"
+                           asp-route-returnUrl="@settingsService.GetPreferredUri(Context.Request)"
+                           class="btn btn-sm btn-outline-primary">@localizer["Upload Document"]</a>
+                    </div>
+                    <div class="col-12 col-lg-4">
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                Export Scratch Sheet
+                            </button>
+                            <div class="dropdown-menu">
+                                <a class="dropdown-item"
+                                   asp-action="ExportCsv"
+                                   asp-controller="Competitor"
+                                   asp-route-regattaId="@Model.Item.Id"
+                                   title="Export as CSV">
+                                    CSV (Excel)
+                                </a>
+                                <a class="dropdown-item"
+                                   asp-action="ExportHtml"
+                                   asp-controller="Competitor"
+                                   asp-route-regattaId="@Model.Item.Id"
+                                   title="Export as HTML">
+                                    HTML
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        }
-    </div>
-    <div class="col-md-6">
+        </div>
+    }
+</div>
+<div class="row">
+    <div class="col-12">
         <div class="row m-0 p-0">
             @if (Model.Item.Announcements != null && Model.Item.Announcements.Count > 0)
             {
@@ -224,11 +284,53 @@
 @foreach (var fleet in Model.Item.Fleets.OrderBy(f => f.NickName ?? f.Name ?? f.ShortName))
 {
     var counter = 1;
-    var fleetHasResults = Model.Item.Series.FirstOrDefault(s => s.FleetId == fleet.Id)?.FlatResults?.NumberOfSailedRaces > 0;
+    // Any of the fleet's series: a team racing fleet has a series per stage, and one may have no races yet.
+    var fleetHasResults = Model.Item.Series.Any(s => s.FleetId == fleet.Id && s.FlatResults?.NumberOfSailedRaces > 0);
     // Sanitize ShortName for use in HTML IDs and URLs (backward compatibility for existing data)
     var sanitizedShortName = UrlUtility.GetUrlName(fleet.ShortName);
+    // Team racing: no chart (the stages' results are team standings), and the Competitors tab
+    // lists each team's boats when the teams are set up.
+    var isTeamFleet = Model.Item.Series.Any(s => s.FleetId == fleet.Id && s.FlatResults?.Teams != null);
+    var regattaTeams = ViewData["Teams"] as IList<SailScores.Core.Model.Team> ?? [];
+    var competitorGroups = new List<(SailScores.Core.Model.Team Team, IList<Competitor> Boats)>();
+    foreach (var team in regattaTeams)
+    {
+        var boats = fleet.Competitors.Where(c => team.MemberIds.Contains(c.Id)).ToList();
+        if (boats.Count > 0)
+        {
+            competitorGroups.Add((team, boats));
+        }
+    }
+    var onNoTeam = fleet.Competitors.Where(c => !competitorGroups.Any(g => g.Boats.Contains(c))).ToList();
+    if (onNoTeam.Count > 0 || competitorGroups.Count == 0)
+    {
+        competitorGroups.Add((null, onNoTeam));
+    }
+    RegattaFleetHeatsViewModel fleetHeats = null;
+    (ViewData["FleetHeats"] as IDictionary<Guid, RegattaFleetHeatsViewModel>)?.TryGetValue(fleet.Id, out fleetHeats);
     <div id="@sanitizedShortName">
         <h3>@(fleet.NickName??fleet.Name??fleet.ShortName)</h3>
+        @if (fleetHeats != null)
+        {
+            <partial name="_FleetHeats" model="fleetHeats" view-data="@(new ViewDataDictionary(ViewData) { ["CanEdit"] = Model.CanEdit })" />
+        }
+        @if (teamActionsInFleet && Model.CanEdit)
+        {
+            @* As _FleetHeats: the scorer's buttons under the fleet. *@
+            <div class="d-flex flex-wrap align-items-center gap-2 my-2">
+                <partial name="_TeamNextRace" model="@(new TeamNextRaceViewModel
+                {
+                    RegattaId = Model.Item.Id,
+                    NextRace = ViewData["NextTeamRace"] as TeamRaceToSail,
+                    ReturnUrl = settingsService.GetPreferredUri(Context.Request),
+                    ButtonClass = "btn-primary"
+                })" />
+                <a asp-controller="TeamRacing"
+                   asp-action="Index"
+                   asp-route-regattaId="@Model.Item.Id"
+                   class="btn btn-outline-primary">@localizer["Team Racing"]</a>
+            </div>
+        }
         <ul class="nav nav-tabs" id="@($"Tab{sanitizedShortName}")" role="tablist">
             <li class="nav-item">
                 <a class="nav-link @(fleetHasResults ? "" : "active")" id="@($"Competitors{sanitizedShortName}-tab")" data-bs-toggle="tab"
@@ -244,6 +346,8 @@
                     @localizer["Results"]
                 </a>
             </li>
+            @if (!isTeamFleet)
+            {
             <li class="nav-item d-none d-sm-inline-flex">
                 <a class="nav-link" id="@($"Chart{sanitizedShortName}-tab")" data-bs-toggle="tab"
                href="@($"#Chart{sanitizedShortName}")" role="tab"
@@ -251,6 +355,7 @@
                     @localizer["Chart"]
                 </a>
             </li>
+            }
         </ul>
         <div class="tab-content" id="@($"Tab{sanitizedShortName}Content")">
             <div class="tab-pane fade @(fleetHasResults ? "" : "show active")" id="@($"Competitors{sanitizedShortName}")" role="tabpanel"
@@ -312,7 +417,21 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var comp in fleet.Competitors)
+                        @foreach (var group in competitorGroups)
+                        {
+                        @if (competitorGroups.Count > 1 || group.Team != null)
+                        {
+                            <tr class="table-group">
+                                <th scope="rowgroup" colspan="100" class="pt-3">
+                                    @(group.Team?.Name ?? "On no team")
+                                    @if (group.Team != null && !String.IsNullOrWhiteSpace(group.Team.ShortName) && group.Team.ShortName != group.Team.Name)
+                                    {
+                                        <span class="text-muted fw-normal">(@group.Team.ShortName)</span>
+                                    }
+                                </th>
+                            </tr>
+                        }
+                        @foreach (var comp in group.Boats)
                         {
                             <tr>
                                 <td>
@@ -328,6 +447,12 @@
                                            title="Edit">
                                             <span class="fas fa-pen"></span>
                                         </a>
+                                        @* Scorers only: an inactive boat isn't offered on new races. *@
+                                        @if (!comp.IsActive)
+                                        {
+                                            <span class="badge text-bg-warning ms-1"
+                                                  title="Inactive competitor">Inactive</span>
+                                        }
                                     }
                                 </td>
                                 @if (Model.Item.RegattaResultsTemplate?.SailNumberVisibility != SailScores.Api.Enumerations.ColumnVisibility.Hidden)
@@ -358,6 +483,7 @@
                                 }
                             </tr>
                         }
+                        }
                     </tbody>
                 </table>
             </div>
@@ -365,8 +491,40 @@
              aria-labelledby="@($"Results{sanitizedShortName}-tab")">
                 @{
                     var currentSeries = Model.Item.Series.FirstOrDefault(s => s.FleetId == fleet.Id);
+                    // Team racing: each stage (series) of the fleet with races, in the order set on
+                    // the stages' settings, else the one sailed most recently first. Each shows its
+                    // standings, with its grids and race cards collapsed below.
+                    var teamStages = TeamResultsViewModel.OrderStages(
+                        Model.Item.Series.Where(s => s.FleetId == fleet.Id && s.FlatResults?.Teams != null && s.FlatResults.Races.Any()),
+                        s => s.FlatResults.Teams,
+                        s => s.Name);
                 }
-                @if (currentSeries != null && currentSeries.FlatResults != null && currentSeries.FlatResults.Races.Count() > 0)
+                @if (teamStages.Count > 0)
+                {
+                    foreach (var stage in teamStages)
+                    {
+                        <section class="team-stage mt-3 mb-4">
+                            @{
+                                var stagePath = Url.Content($"~/{Model.ClubInitials}/{stage.Season?.UrlName ?? Model.Item.Season?.UrlName}/{stage.UrlName}");
+                            }
+                            @if (teamStages.Count > 1)
+                            {
+                                <h2 class="h4"><a href="@stagePath">@TeamResultsViewModel.StageLabel(stage.Name, Model.Item.Name, Model.Item.Season?.Name)</a></h2>
+                            }
+                            @await Html.PartialAsync("_TeamResults", new TeamResultsViewModel
+                            {
+                                Results = stage.FlatResults,
+                                CanEdit = Model.CanEdit,
+                                PreferAlternativeSailNumbers = stage.PreferAlternativeSailNumbers ?? false,
+                                ShowStandingsHeading = teamStages.Count == 1,
+                                DetailsOpen = false,
+                                ShowTeamFilter = true,
+                                StagePath = stagePath
+                            })
+                        </section>
+                    }
+                }
+                else if (currentSeries != null && currentSeries.FlatResults != null && currentSeries.FlatResults.Races.Count() > 0)
                 {
                     bool showTrend = (currentSeries.TrendOption ?? TrendOption.None) != TrendOption.None
                         && (currentSeries.FlatResults?.Races?.DefaultIfEmpty().Max(r => r?.Date ?? DateTime.MinValue) ?? DateTime.MinValue)
@@ -417,7 +575,21 @@
                             DefaultDateFormat = ViewData["DefaultDateFormat"]?.ToString()
                         }.WithTemplate(resolvedTemplate);
 
-                    @await Html.PartialAsync("_ResultsTable", tableModel)
+                    if (currentSeries.FlatResults.Teams != null)
+                    {
+                        @await Html.PartialAsync("_TeamResults", new TeamResultsViewModel
+                        {
+                            Results = currentSeries.FlatResults,
+                            CanEdit = Model.CanEdit,
+                            PreferAlternativeSailNumbers = currentSeries.PreferAlternativeSailNumbers ?? false,
+                            ShowTeamFilter = true,
+                            StagePath = Url.Content($"~/{Model.ClubInitials}/{currentSeries.Season?.UrlName ?? Model.Item.Season?.UrlName}/{currentSeries.UrlName}")
+                        })
+                    }
+                    else
+                    {
+                        @await Html.PartialAsync("_ResultsTable", tableModel)
+                    }
                     
                 }
                 else
@@ -425,6 +597,8 @@
                     <span>@localizer["No Results posted"]</span>
                 }
             </div>
+            @if (!isTeamFleet)
+            {
             <div class="tab-pane fade" id="@($"Chart{sanitizedShortName}")" role="tabpanel"
                  aria-labelledby="@($"Chart{sanitizedShortName}-tab")">
                 @if (Model.Item.Series.Any(s => s.FleetId == fleet.Id))
@@ -438,6 +612,7 @@
                     <span>@localizer["No Results posted"]</span>
                 }
             </div>
+            }
             
             <br/>
         </div>
@@ -476,6 +651,7 @@
 @section Scripts {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/5.12.0/d3.min.js" integrity="sha256-+9Mf3cAVmxxudDsr1XwXUeRZFtvdWVYdq5/vcgiYyNU=" crossorigin="anonymous"></script>
 <script src="~/js/seriesChart.min.js" asp-append-version="true"></script>
+<script src="~/js/teamRaceFilterPage.min.js" asp-append-version="true"></script>
     <script>
         $(document).ready(function() {
             $('a[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {

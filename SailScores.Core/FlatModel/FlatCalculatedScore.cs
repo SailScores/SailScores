@@ -9,6 +9,9 @@ public class FlatCalculatedScore
     public Guid RaceId { get; set; }
     public int? Place { get; set; }
     public string Code { get; set; }
+    // In a RaceSet column: the start the boat was scored in (HMS: its heat, "B"). Null
+    // otherwise and for results saved before this existed.
+    public string StartName { get; set; }
     public Decimal? ScoreValue { get; set; }
     public Decimal? PerfectScoreValue { get; set; }
     public bool Discard { get; set; }

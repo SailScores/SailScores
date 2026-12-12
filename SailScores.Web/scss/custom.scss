@@ -86,6 +86,8 @@ $s2bs5-border-color: $border-color;
 @import "_tables";           // Tables, OCR, score entry styling
 @import "_calendar";         // Calendar/schedule grid styling
 @import "_utilities";        // Utility classes & page-specific overrides
+@import "_style-guide";      // The hidden /StyleGuide page
+@import "_fleet-board";      // Fleet board and its display mode
 @import "_dark-mode";        // COMPREHENSIVE DARK MODE (must be imported last)
 
 

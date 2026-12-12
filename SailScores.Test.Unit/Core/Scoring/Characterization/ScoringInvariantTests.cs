@@ -20,7 +20,9 @@ public class ScoringInvariantTests
         ScoringCalculatorType.AppAAltFirstIsZero,
         ScoringCalculatorType.AppAAltFirstIsPoint7,
         ScoringCalculatorType.AppAAltFirstIsPoint75,
-        ScoringCalculatorType.AppendixBWindsurfing
+        ScoringCalculatorType.AppendixBWindsurfing,
+        ScoringCalculatorType.Hms2022,
+        ScoringCalculatorType.Shrs2026
     ];
 
     public static TheoryData<string, string> AllCases()

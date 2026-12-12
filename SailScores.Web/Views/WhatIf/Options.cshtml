@@ -14,53 +14,68 @@ Check how series results change if scored with different options.
     @Model.Series.FlatResults.NumberOfSailedRaces sailed races and
     @Model.Series.FlatResults.NumberOfDiscards discard(s).</p>
 <hr />
-<div class="row">
-    <div class="col-12">
-        Select a scoring system and a number of discards to test
+@if (TempData["WhatIfError"] != null)
+{
+    <div class="alert alert-warning" role="alert">@TempData["WhatIfError"]</div>
+}
+@if (ViewData["CantTry"] as bool? == true)
+{
+    <a class="btn btn-outline-primary"
+       asp-action="Edit"
+       asp-controller="Series"
+       asp-route-id="@Model.SeriesId"
+       asp-route-returnUrl="@ViewData["ReturnUrl"]">Back</a>
+}
+else
+{
+    <div class="row">
+        <div class="col-12">
+            Select a scoring system and a number of discards to test
+        </div>
     </div>
-</div>
-<div class="row">
-    <div class="col-md-4">
-        <form id="optionsForm"
-            asp-action="Show"
-              asp-route-returnurl="@ViewData["ReturnUrl"]">
-            <input type="hidden" id="SeriesId" asp-for="Series.Id" />
-            <div>
-                <label asp-for="SelectedScoringSystemId">Scoring System</label>
-                <select class="form-select" id="ScoringSystemId" asp-for="SelectedScoringSystemId">
-                    @foreach (var scoringSystem in Model.ScoringSystemOptions)
-                    {
-                        <!option value="@scoringSystem.Id" @(scoringSystem.Id == Model.Series.ScoringSystemId ? "selected" : "") >@scoringSystem.Name</!option>
-                    }
-                </select>
-            </div>
-            <br />
-            <div class="mb-3">
-                <label asp-for="Discards">Discards</label>
-                <select class="form-select" id="Discards" asp-for="Discards">
-                    @for(int i = 0; i < Model.Series.FlatResults.NumberOfSailedRaces; i++)
-                    {
-                        <!option value="@i" @(i == Model.Series.FlatResults.NumberOfDiscards ? "selected" : "") >@i</!option>
-                    })
-                </select>
-            </div>
-            <div class="mb-3">
-                <label asp-for="ParticipationPercent" class="control-label"></label>
-                <span class="small"><em>&ensp;Used for High Score Percent systems (including Cox-Sprague)</em></span>
-                <input asp-for="ParticipationPercent" class="form-control" type="number" />
-                <span asp-validation-for="ParticipationPercent" class="text-danger"></span>
-            </div>
-            <div class="mb-3">
-                <input id="submitButton" type="submit" value="Calculate Results" class="btn btn-primary my-2" />
-                <a class="btn btn-outline-primary"
-                    asp-action="Edit"
-                    asp-controller="Series"
-                    asp-route-id="@Model.SeriesId"
-                    asp-route-returnUrl="@ViewData["ReturnUrl"]">Cancel</a>
-            </div>
-        </form>
+    <div class="row">
+        <div class="col-md-4">
+            <form id="optionsForm"
+                asp-action="Show"
+                  asp-route-returnurl="@ViewData["ReturnUrl"]">
+                <input type="hidden" id="SeriesId" asp-for="Series.Id" />
+                <div>
+                    <label asp-for="SelectedScoringSystemId">Scoring System</label>
+                    <select class="form-select" id="ScoringSystemId" asp-for="SelectedScoringSystemId">
+                        @foreach (var scoringSystem in Model.ScoringSystemOptions)
+                        {
+                            <!option value="@scoringSystem.Id" @(scoringSystem.Id == Model.Series.ScoringSystemId ? "selected" : "") >@scoringSystem.Name</!option>
+                        }
+                    </select>
+                </div>
+                <br />
+                <div class="mb-3">
+                    <label asp-for="Discards">Discards</label>
+                    <select class="form-select" id="Discards" asp-for="Discards">
+                        @for(int i = 0; i < Model.Series.FlatResults.NumberOfSailedRaces; i++)
+                        {
+                            <!option value="@i" @(i == Model.Series.FlatResults.NumberOfDiscards ? "selected" : "") >@i</!option>
+                        })
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="ParticipationPercent" class="control-label"></label>
+                    <span class="small"><em>&ensp;Used for High Score Percent systems (including Cox-Sprague)</em></span>
+                    <input asp-for="ParticipationPercent" class="form-control" type="number" />
+                    <span asp-validation-for="ParticipationPercent" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
+                    <input id="submitButton" type="submit" value="Calculate Results" class="btn btn-primary my-2" />
+                    <a class="btn btn-outline-primary"
+                        asp-action="Edit"
+                        asp-controller="Series"
+                        asp-route-id="@Model.SeriesId"
+                        asp-route-returnUrl="@ViewData["ReturnUrl"]">Cancel</a>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
+}
 <div id="ssWaitingModal" class="waitingModal">
     <span>
         <div class="spinner-border" role="status"></div><br />

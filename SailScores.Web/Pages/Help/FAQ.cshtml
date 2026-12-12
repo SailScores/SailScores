@@ -59,8 +59,10 @@
                       <li>Appendix A low point (with and without rule 5.3)</li>
                       <li>Appendix A with modified first place values</li>
                       <li>High Point Percentage</li>
-                      <li>Low Point Average</li>
+                      <li>Low Point Average, including whole-number averages</li>
                       <li>Cox-Sprague</li>
+                      <li>Appendix B Windsurfing</li>
+                      <li>PWA Standard</li>
                   </ul>
                   You can tailor all score codes to match
                   your club’s requirements, such as custom volunteer or DNC values.
@@ -74,26 +76,70 @@
                   SailScores is aligned with the 2025–2028 Racing Rules of Sailing,
                   including updates to rounding and scoring penalties.
               </p>
-              <p><a href="mailto:info@sailscores.com">Reach out</a> if you need another method supported.</p>
+              <p>
+                  If your club's sailing instructions have rules none of these settings can match,
+                  SailScores can add a scoring system built for your club. Several clubs already have one.
+                  <a href="mailto:info@sailscores.com">Reach out</a> with your sailing instructions.
+              </p>
           </div>
       </details>
         <details class="faq-details">
-            <summary class="h4">Does SailScores support handicap or heat-based race results?</summary>>
+            <summary class="h4">Does SailScores support handicap or heat-based race results?</summary>
             <div class="faq-details-content">
                 <p>
-                  No. While SailScores currently will capture the times of finishers and can publish them,
-                  it does not yet apply handicaps. If handicap results are calculated in another system,
-                  the finishers can be ordered correctly in SailScores for publishing.
+                  Handicaps, yes. Turn on <strong>Enable Handicap Scoring</strong> in Club Settings, then add
+                  a handicap system such as PHRF, Portsmouth Yardstick or D-PY. Handicaps can be set on a
+                  boat class or on a single competitor. Races that track finish times then show corrected
+                  times, and series can be scored on them. Handicap support is newer than the rest of
+                  SailScores, so <a href="mailto:info@sailscores.com">let us know</a> if something doesn't
+                  look right.
                 </p>
                 <p>
-                    Combining race results for heats or team racing is also on the development roadmap, but
-                    not yet implemented.
+                    Heats, yes: see <a asp-page="/Help/HeatRacingHms">HMS Heat Racing</a> and
+                    <a asp-page="/Help/HeatRacingShrs">SHRS Heat Racing</a>. Team racing too: see
+                    <a asp-page="/Help/TeamRacing">Team Racing</a>.
                 </p>
             </div>
         </details>
 
   </section>
 
+
+    <section id="setup" class="mb-5">
+        <h2 class="h3 fw-bold">Setup</h2>
+        <details class="faq-details">
+            <summary class="h4">Where did the Club Admin page go?</summary>
+            <div class="faq-details-content">
+                <p>
+                    It was split in two. <strong>Scorekeeping</strong> has the everyday work: new races,
+                    competitors, reports, and tabs for series, fleets and regattas.
+                    <strong>Club Settings</strong> has what you set up once: club details, results display,
+                    and the lists of classes, seasons, scoring systems, handicap systems and scorekeepers.
+                    Both are linked from the club home page, and old links to the Club Admin page still work.
+                </p>
+            </div>
+        </details>
+        <details class="faq-details">
+            <summary class="h4">Can I change the columns on results pages?</summary>
+            <div class="faq-details-content">
+                <p>
+                    Yes. Results views choose which columns are shown, what they're called, and how score
+                    codes and discards appear. See <a asp-page="/Help/CustomViews">Custom Views</a>.
+                </p>
+            </div>
+        </details>
+        <details class="faq-details">
+            <summary class="h4">Can I limit how often a score code is used?</summary>
+            <div class="faq-details-content">
+                <p>
+                    Yes. A <strong>Score Code Group</strong> on a scoring system limits how many times a set
+                    of codes can be used, such as race committee duty credit. Uses beyond the limit score as
+                    the group's overage code. Find Score Code Groups when editing a scoring system on Club
+                    Settings.
+                </p>
+            </div>
+        </details>
+    </section>
 
     <section id="race-management" class="mb-5">
         <h2 class="h3 fw-bold">Race Management</h2>
@@ -166,6 +212,17 @@
         </details>
 
         <details class="faq-details">
+            <summary class="h4">Can I paste results from a spreadsheet?</summary>
+            <div class="faq-details-content">
+                <p>
+                    Yes. Copy a column of sail numbers in finish order and paste it into the
+                    <strong>Add result</strong> box on the race page. SailScores adds each boat in order and
+                    asks about any it can't match. See
+                    <a asp-page="/Help/EnteringRaceResults" asp-fragment="paste">Entering Race Results</a>.
+                </p>
+            </div>
+        </details>
+        <details class="faq-details">
             <summary class="h4">Is it easy for an assistant scorekeeper to add results?</summary>
             <div class="faq-details-content">
                 <p>
@@ -203,6 +260,10 @@
                     are not used in most of the tie-breakers. In our experience, a "Total" column
                     creates confusion for those new to Appendix A scoring, particularly when it doesn't
                     match the tie-breaker results.
+                </p>
+                <p>
+                    If your club still wants it, a results view can show a <strong>Pre-Discard Total</strong>
+                    column. See <a asp-page="/Help/CustomViews">Custom Views</a>.
                 </p>
             </div>
         </details>

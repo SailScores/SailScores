@@ -1,0 +1,310 @@
+@using SailScores.Api.Enumerations
+@using SailScores.Core.FlatModel
+@model TeamResultsViewModel
+
+@* A team racing stage's results (RRS Appendix D): standings, tie-break notes, round robins,
+   then the team-against-team grids and each race's card in collapsible sections. Read from the
+   saved results. *@
+@{
+    var teams = Model.Teams;
+    var ordered = teams.Teams.OrderBy(t => teams.Standings.FirstOrDefault(s => s.TeamId == t.Id)?.Rank ?? int.MaxValue)
+        .ThenBy(t => t.Order)
+        .ToList();
+    var sailedRaces = teams.Races.Count(r => r.Sailed && !r.NoFinisher);
+    // Results saved before 2026-11-30 have no basis: they counted every race.
+    var completeBasis = teams.RankingBasis == "CompleteRoundRobins";
+    var eightyBasis = teams.RankingBasis == "EightyPercent";
+    var countedBasis = completeBasis || eightyBasis;
+    string Points(decimal? value) => value?.ToString("0.##") ?? "–";
+    // Editing a race from these results comes back here: the series or the regatta page.
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    string Percent(decimal? value) => value.HasValue ? (value.Value * 100m).ToString("0.#") + "%" : "–";
+    // One team's races. On the stage's page, "?team=HPT" picks the team and the server shows
+    // its races; on the regatta page every race shows at first. Then
+    // Scripts/teamRaceFilterPage.ts changes the team without reloading, and on the stage's page
+    // keeps the address in step. The buttons link to the stage's page for the team, so they
+    // work without the script, and a ctrl-click opens it in a new tab.
+    var filterTeam = Model.ShowTeamFilter && Model.StagePath == null
+        ? TeamResultsViewModel.FindTeam(teams?.Teams, Context.Request.Query[TeamResultsViewModel.TeamFilterParameter].ToString())
+        : null;
+    var filterTeamId = filterTeam?.Id;
+    var stagePath = Model.StagePath ?? Context.Request.Path.ToString();
+    string FilterHref(FlatTeam team) => team == null
+        ? stagePath
+        : $"{stagePath}?{TeamResultsViewModel.TeamFilterParameter}={Uri.EscapeDataString(team.DisplayShortName)}";
+    var showFilter = Model.ShowTeamFilter && ordered.Count > 1 && teams.Races.Count > 0;
+    var firstGroup = true;
+}
+
+<div class="team-results">
+    @if (teams.Teams.Count == 0)
+    {
+        <p>No races between teams yet. Set each race's port and starboard teams on the race form.</p>
+    }
+    else
+    {
+        @if (Model.ShowStandingsHeading)
+        {
+            <h2 class="h4">Standings</h2>
+        }
+        <div class="table-responsive">
+            <table class="table table-sm align-middle w-auto">
+                <thead>
+                    <tr>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Team</th>
+                        <th scope="col" class="text-end">Sailed</th>
+                        <th scope="col" class="text-end">Wins</th>
+                        <th scope="col" class="text-end">Won</th>
+                        <th scope="col" class="text-end d-none d-sm-table-cell">Points</th>
+                        <th scope="col" class="text-end d-none d-sm-table-cell" title="Average points per race">Average</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var standing in teams.Standings)
+                    {
+                        <tr>
+                            <td>@standing.Rank@(standing.Tied && sailedRaces > 0 ? "=" : "")</td>
+                            <th scope="row">@Model.TeamName(standing.TeamId)</th>
+                            <td class="text-end">@standing.RacesSailed</td>
+                            <td class="text-end">
+                                @Points(standing.Wins)
+                                @if (standing.WinsDeducted != 0)
+                                {
+                                    <span class="text-muted small" title="Race wins deducted (D3.3(a))">(−@Points(standing.WinsDeducted))</span>
+                                }
+                            </td>
+                            <td class="text-end">@Percent(standing.WinPercent)</td>
+                            <td class="text-end d-none d-sm-table-cell">@Points(standing.TotalPoints)</td>
+                            <td class="text-end d-none d-sm-table-cell">@Points(standing.AveragePoints)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted mb-1" title="RRS D4.3">@TeamResultsViewModel.RankingNote(teams, sailedRaces)</p>
+        @if (teams.Races.Any(r => r.CarriedFrom != null))
+        {
+            <p class="small text-muted mb-1">
+                Includes races from
+                @String.Join(" and ", teams.Races.Where(r => r.CarriedFrom != null).Select(r => r.CarriedFrom).Distinct()).
+            </p>
+        }
+        @foreach (var penalty in teams.Penalties)
+        {
+            <p class="small mb-1" title="RRS D3.3(a)">
+                @Model.TeamName(penalty.TeamId): @Points(penalty.WinsDeducted) race win@(penalty.WinsDeducted == 1 ? "" : "s") deducted@(String.IsNullOrWhiteSpace(penalty.Reason) ? "." : ", " + penalty.Reason.TrimEnd('.') + ".")
+            </p>
+        }
+        @foreach (var note in teams.TieBreaks.Where(_ => sailedRaces > 0))
+        {
+            <p class="small mb-1" title="@TeamResultsViewModel.TieBreakRule(note.Step)">
+                @if (note.Step == "NotBroken")
+                {
+                    <text>Tie for @TeamResultsViewModel.Ordinal(note.Place) between @String.Join(", ", note.TeamIds.Select(id => Model.TeamName(id))).</text>
+                }
+                else if (note.Step == "LastRaceBetweenTiedTeams")
+                {
+                    var race = teams.Races.FirstOrDefault(r => r.RaceId == note.RaceId);
+                    <text>Tie for @TeamResultsViewModel.Ordinal(note.Place), on @TeamResultsViewModel.TieBreakStep(note.Step):
+                    @Model.TeamName(note.TeamIds.FirstOrDefault()) won race @(race?.Label).</text>
+                }
+                else
+                {
+                    var values = String.Join(", ", note.Values.Select(v => Model.TeamName(v.TeamId) + " "
+                        + (TeamResultsViewModel.IsPercentStep(note.Step) ? Percent(v.Value) : Points(v.Value))));
+                    <text>Tie for @TeamResultsViewModel.Ordinal(note.Place), on @TeamResultsViewModel.TieBreakStep(note.Step): @values.</text>
+                }
+            </p>
+        }
+        @foreach (var roundRobin in teams.RoundRobins.Where(r => r.Sailed > 0 && r.Sailed < r.Scheduled))
+        {
+            <p class="small text-muted mb-1">@TeamResultsViewModel.RoundRobinNote(roundRobin, teams.RankingBasis)</p>
+        }
+
+        @if (ordered.Count > 1 && sailedRaces > 0 && !Model.StandingsOnly)
+        {
+            <details class="team-results-section mt-3" open="@Model.DetailsOpen">
+            <summary class="h5">Team against team</summary>
+            @if (countedBasis && !TeamResultsViewModel.SameGrid(teams.Grid, teams.GridAllRaces))
+            {
+                <div class="d-flex flex-wrap column-gap-4">
+                    <div>
+                        <h3 class="h6 mb-1">@(eightyBasis ? "Round robins counted" : "Complete round robins")</h3>
+                        <partial name="_TeamGrid" model="@(new TeamGridViewModel { Teams = ordered, Cells = teams.Grid })" />
+                    </div>
+                    <div>
+                        <h3 class="h6 mb-1">All races sailed</h3>
+                        <partial name="_TeamGrid" model="@(new TeamGridViewModel { Teams = ordered, Cells = teams.GridAllRaces })" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                @* Every race sailed counts, or none is counted yet: one grid. *@
+                <partial name="_TeamGrid" model="@(new TeamGridViewModel { Teams = ordered, Cells = teams.GridAllRaces })" />
+            }
+            </details>
+        }
+
+        @foreach (var group in teams.Races.Where(_ => !Model.StandingsOnly).GroupBy(r => r.CarriedFrom).OrderBy(g => g.Key == null ? 0 : 1))
+        {
+        var shown = group.Count(r => TeamResultsViewModel.RaceIsFor(r, filterTeamId));
+        @* The first section holds the team buttons, so it stays even when the team has none of its races. *@
+        var home = firstGroup && showFilter;
+        firstGroup = false;
+        <details class="team-results-section mt-3" open="@(Model.DetailsOpen || filterTeam != null)" hidden="@(shown == 0 && !home)"
+                 data-team-race-group data-team-race-filter-home="@(home ? "true" : null)">
+        <summary class="h5">@(group.Key == null ? "Races" : $"Races carried forward from {group.Key}") (<span data-team-race-count>@shown</span>)</summary>
+        @if (home)
+        {
+            <nav class="d-flex flex-wrap align-items-center gap-1 mb-2" aria-label="Show one team's races" data-team-race-filter
+                 data-team-race-filter-address="@(Model.StagePath == null ? "true" : "false")">
+                <span class="small text-muted me-1"><span class="fas fa-filter me-1" aria-hidden="true"></span>Races for</span>
+                @* A choice of one, as the style guide shows it: a joined group of outline buttons. *@
+                <div class="btn-group btn-group-sm flex-wrap team-race-filter-group" role="group" aria-label="Team">
+                <a class="btn btn-sm btn-outline-secondary @(filterTeam == null ? "active" : "")" href="@FilterHref(null)"
+                   data-team-key="" aria-current="@(filterTeam == null ? "true" : null)">All teams</a>
+                @foreach (var team in ordered)
+                {
+                    var current = team.Id == filterTeamId;
+                    <a class="btn btn-sm btn-outline-secondary @(current ? "active" : "")" href="@FilterHref(team)"
+                       data-team-key="@team.DisplayShortName" data-team-id="@team.Id" title="@team.Name"
+                       aria-current="@(current ? "true" : null)">@team.DisplayShortName</a>
+                }
+                </div>
+            </nav>
+        }
+        <div class="team-race-cards mb-3">
+            @foreach (var race in group)
+            {
+                var port = Model.TeamName(race.PortTeamId);
+                var starboard = Model.TeamName(race.StarboardTeamId);
+                <div data-team-race="@race.PortTeamId @race.StarboardTeamId"
+                     hidden="@(!TeamResultsViewModel.RaceIsFor(race, filterTeamId))">
+                    <div class="card h-100">
+                        <div class="card-header d-flex flex-wrap align-items-baseline gap-2 py-1">
+                            <span class="fw-bold">Race @race.Label</span>
+                            <span class="me-auto">
+                                <span class="@(race.WinnerTeamId == race.PortTeamId ? "fw-bold" : "")">@port</span>
+                                v
+                                <span class="@(race.WinnerTeamId == race.StarboardTeamId ? "fw-bold" : "")">@starboard</span>
+                                @if (!race.Sailed)
+                                {
+                                    <span class="small text-muted ms-1">To sail</span>
+                                }
+                            </span>
+                            @if (Model.CanEdit)
+                            {
+                                <a class="small" asp-controller="Race" asp-action="Edit" asp-route-id="@race.RaceId" asp-route-returnUrl="@returnUrl"
+                                   title="Edit race @race.Label"><span class="fas fa-pen" aria-hidden="true"></span><span class="visually-hidden">Edit</span></a>
+                            }
+                        </div>
+                        @if (!race.Sailed)
+                        {
+                            @* The sides, as the column headers show them on a sailed race's card. *@
+                            <div class="card-body py-2 d-flex justify-content-between small">
+                                <span title="Port: @port"><span class="team-side-badge team-side-port" aria-hidden="true">P</span><span class="visually-hidden">Port: </span>@Model.TeamShortName(race.PortTeamId)</span>
+                                <span title="Starboard: @starboard"><span class="visually-hidden">Starboard: </span>@Model.TeamShortName(race.StarboardTeamId)<span class="team-side-badge team-side-starboard" aria-hidden="true">S</span></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="card-body py-2">
+                                @if (race.NoFinisher)
+                                {
+                                    <p class="small text-warning-emphasis mb-1">No finishers: doesn't count.</p>
+                                }
+                                else if (race.WinnerTeamId.HasValue && race.WonWithoutFirstPlace)
+                                {
+                                    @* The winner is bold above and in the totals; only a tie needs saying. *@
+                                    <p class="small mb-1" title="RRS D3.4: on a tie, the team without first place wins">
+                                        Tied on points: @Model.TeamName(race.WinnerTeamId) won without first place.
+                                    </p>
+                                }
+                                @* The teams' totals under their short names, then the boats in finishing
+                                   order; each boat's points in its team's column, port then
+                                   starboard, with any code before them. *@
+                                <table class="table table-sm mb-0 small team-race-boats">
+                                    <thead>
+                                        <tr>
+                                            @if (race.NoFinisher)
+                                            {
+                                                <th scope="col" class="fw-normal text-muted">Boat</th>
+                                            }
+                                            else
+                                            {
+                                                <td></td>
+                                            }
+                                            <th scope="col" class="text-center text-nowrap" title="Port: @port"><span class="team-side-badge team-side-port" aria-hidden="true">P</span>@Model.TeamShortName(race.PortTeamId)</th>
+                                            <th scope="col" class="text-center text-nowrap" title="Starboard: @starboard">@Model.TeamShortName(race.StarboardTeamId)<span class="team-side-badge team-side-starboard" aria-hidden="true">S</span></th>
+                                        </tr>
+                                        @if (!race.NoFinisher)
+                                        {
+                                            <tr>
+                                                <th scope="col" class="fw-normal text-muted align-bottom">Boat</th>
+                                                <td class="text-center @(race.WinnerTeamId == race.PortTeamId ? "fw-bold" : "")">@Points(race.PortPoints)</td>
+                                                <td class="text-center @(race.WinnerTeamId == race.StarboardTeamId ? "fw-bold" : "")">@Points(race.StarboardPoints)</td>
+                                            </tr>
+                                        }
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var boat in race.Boats)
+                                        {
+                                            var (sail, name) = Model.Boat(boat.CompetitorId);
+                                            var points = Points(boat.Points);
+                                            <tr class="@(boat.Side == null ? "text-muted" : "")">
+                                                <td>
+                                                    <span class="fw-bold">@sail</span>
+                                                    <span class="d-none d-sm-inline ms-1">@name</span>
+                                                </td>
+                                                @if (boat.Side == null)
+                                                {
+                                                    <td colspan="2" class="text-center" title="Not on @port or @starboard: left out of the race's scoring">neither team</td>
+                                                }
+                                                else
+                                                {
+                                                    <td class="text-center">
+                                                        @if (boat.Side == TeamSide.Port)
+                                                        {
+                                                            <span class="text-muted">@boat.Code</span>
+                                                            @points
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @if (boat.Side == TeamSide.Starboard)
+                                                        {
+                                                            <span class="text-muted">@boat.Code</span>
+                                                            @points
+                                                        }
+                                                    </td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                    </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        </details>
+        }
+    }
+
+    @if (Model.CanEdit && teams.RacesWithoutTeams.Count > 0)
+    {
+        var withoutTeams = (Model.Results.Races ?? [])
+            .Where(r => teams.RacesWithoutTeams.Contains(r.Id))
+            .ToList();
+        <div class="alert alert-warning small" role="status">
+            @(withoutTeams.Count == 1 ? "A race with no teams doesn't count:" : "Races with no teams don't count:")
+            @for (var i = 0; i < withoutTeams.Count; i++)
+            {
+                var race = withoutTeams[i];
+                <a asp-controller="Race" asp-action="Edit" asp-route-id="@race.Id" asp-route-returnUrl="@returnUrl">@(race.Date?.ToString("d MMM") ?? "race")@(string.IsNullOrWhiteSpace(race.Name) ? "" : " " + race.Name)</a>@(i < withoutTeams.Count - 1 ? ", " : ".")
+            }
+        </div>
+    }
+</div>

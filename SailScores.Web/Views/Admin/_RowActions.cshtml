@@ -1,0 +1,35 @@
+@model SailScores.Web.Models.SailScores.AdminRowActions
+<span class="admin-row-actions">
+    @if (Model.CanDelete)
+    {
+        <a class="btn btn-sm btn-outline-danger"
+           asp-controller="@Model.Controller"
+           asp-action="Delete"
+           asp-route-id="@Model.Id"
+           title="Delete"
+           aria-label="Delete @Model.ItemName">
+            <span class="fas fa-trash" aria-hidden="true"></span>
+        </a>
+    }
+    else
+    {
+        @* A disabled button gets no hover events, so the tooltip goes on a wrapper. *@
+        <span tabindex="0" data-bs-toggle="tooltip" title="Can't be deleted: @Model.CannotDeleteReason">
+            <button class="btn btn-sm btn-outline-danger" type="button" disabled
+                    aria-label="Can't delete @Model.ItemName: @Model.CannotDeleteReason">
+                <span class="fas fa-trash" aria-hidden="true"></span>
+            </button>
+        </span>
+    }
+    @if (Model.CanEdit)
+    {
+        <a class="btn btn-sm btn-outline-primary"
+           asp-controller="@Model.Controller"
+           asp-action="Edit"
+           asp-route-id="@Model.Id"
+           title="Edit"
+           aria-label="Edit @Model.ItemName">
+            <span class="fas fa-pen" aria-hidden="true"></span>
+        </a>
+    }
+</span>

@@ -97,6 +97,50 @@ namespace SailScores.Core.Services
 
             await scoresToMove.ForEachAsync(s => s.CompetitorId = targetCompetitorId)
                 .ConfigureAwait(false);
+
+            // Heat entries move too, unless the target is already in that heat.
+            var targetEntryRaces = await _dbContext.RaceEntries
+                .Where(e => e.CompetitorId == targetCompetitorId)
+                .Select(e => e.RaceId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var entriesToMove = await _dbContext.RaceEntries
+                .Where(e => e.CompetitorId == sourceCompetitorId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var entry in entriesToMove)
+            {
+                if (targetEntryRaces.Contains(entry.RaceId))
+                {
+                    _dbContext.RaceEntries.Remove(entry);
+                }
+                else
+                {
+                    entry.CompetitorId = targetCompetitorId;
+                }
+            }
+
+            // Team memberships move too, unless the target is already in that team.
+            var targetTeams = await _dbContext.TeamMembers
+                .Where(m => m.CompetitorId == targetCompetitorId)
+                .Select(m => m.TeamId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var membershipsToMove = await _dbContext.TeamMembers
+                .Where(m => m.CompetitorId == sourceCompetitorId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var membership in membershipsToMove)
+            {
+                if (targetTeams.Contains(membership.TeamId))
+                {
+                    _dbContext.TeamMembers.Remove(membership);
+                }
+                else
+                {
+                    membership.CompetitorId = targetCompetitorId;
+                }
+            }
             var sourceCompetitor = await _dbContext.Competitors
                 .SingleAsync(c => c.Id == sourceCompetitorId)
                 .ConfigureAwait(false);

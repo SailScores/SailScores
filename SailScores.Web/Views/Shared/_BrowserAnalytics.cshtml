@@ -1,0 +1,10 @@
+@inject BrowserAnalyticsService BrowserAnalytics
+@* Browser analytics only for signed-in users who opted in with "Enable Browser Analytics". *@
+@if (SignInManager.IsSignedIn(User))
+{
+    var analyticsUser = await UserManager.GetUserAsync(User);
+    if (analyticsUser?.EnableAppInsights == true)
+    {
+        @Html.Raw(BrowserAnalytics.GetInitializationScript())
+    }
+}

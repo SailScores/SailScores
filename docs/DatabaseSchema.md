@@ -18,6 +18,13 @@ erDiagram
     Series ||--o{ SeriesToSeriesLink : child
     Series }o--|| ScoringSystems : uses
     Series }o--|| Fleets : regatta_fleet
+    Series ||--o{ RaceSets : columns
+    RaceSets ||--o{ Races : starts
+    Regattas ||--o{ Teams : has
+    Teams ||--o{ TeamMembers : boats
+    Races ||--o{ RaceTeams : sides
+    Series ||--o| TeamStages : settings
+    Teams ||--o{ TeamPenalties : deducted
 
     SeriesRace }o--|| Races : links
     Races ||--|| Fleets : assigned
@@ -88,15 +95,64 @@ Individual race events within a series.
 | FleetId | GUID | FK (Fleets) | **Fleet assigned to this race** |
 | StartTime | DATETIME | nullable | Race start time |
 | TrackTimes | BIT | | Whether to track times |
+| RaceSetId | GUID | FK (RaceSets), nullable | Set when the race is one start of a RaceSet (an HMS heat) |
+| StartName | VARCHAR(20) | nullable | The start's name in its RaceSet ("A") |
+| StartRank | INT | nullable | The start's rank in its RaceSet, 1 = top (HMS: heat A); not the sailing order, which is Order / StartTime |
+| Flight | INT | nullable | The flight the race is in, numbered in its series: a block of races run under one boat assignment. Never changes scores |
 | UpdatedDateUtc | DATETIME | | Last update timestamp (UTC) |
 | UpdatedBy | VARCHAR(128) | | User who last updated |
 
 **Relationships:**
 - Belongs to one `Fleets` record
 - Has many `SeriesRace` records (which series it belongs to)
+- May belong to one `RaceSets` record (as one of its starts)
 - Has many `Scores` records (competitor scores)
 
 **Important:** Each race is assigned to exactly one fleet (via `FleetId`). A series can contain races from multiple fleets.
+
+---
+
+### RaceSets
+The starts (races) that score as one result in a series, and one results column of it.
+In HMS the MYA "Race" is a RaceSet and each heat is a race in it. See
+`docs/Features-EventFormats.md`.
+
+| Column | Type | Constraints | Notes |
+|--------|------|-----------|-------|
+| Id | GUID | PK | Primary key |
+| ClubId | GUID | | Club that owns this RaceSet (not a foreign key) |
+| SeriesId | GUID | FK (Series), cascade delete | The series it's a column of |
+| Number | INT | | Position in the series, from 1 |
+| Name | VARCHAR(200) | nullable | Name, when not just the number |
+| Settings | VARCHAR(2000) | nullable | Format values as JSON, e.g. `{"PromoteCount":4}` |
+| UpdatedDateUtc | DATETIME | | Last update timestamp (UTC) |
+| UpdatedBy | VARCHAR(128) | | User who last updated |
+
+**Key Notes:**
+- A RaceSet's races are also in its series through `SeriesRace`, like any race.
+- `Races.RaceSetId` has no cascade: clear it before deleting a RaceSet (deleting the series
+  keeps its races, as ordinary races).
+
+---
+
+### Teams, TeamMembers, RaceTeams, TeamStages, TeamPenalties (team racing)
+A team racing event's teams, their boats, and each race's two sides. See
+`docs/Features-EventFormats-Teams.md`.
+
+| Table | Columns | Notes |
+|---|---|---|
+| Teams | Id, ClubId (not a foreign key), RegattaId (FK, cascade delete), Name (100), ShortName (20, nullable), Order | One event's teams. |
+| TeamMembers | Id, TeamId (FK, cascade delete), CompetitorId (FK, restrict) | A team's boats; unique (TeamId, CompetitorId). |
+| RaceTeams | Id, RaceId (FK, cascade delete), TeamId (FK, restrict), Side (`Port` or `Starboard`, VARCHAR(20)) | Unique (RaceId, Side) and (RaceId, TeamId). |
+| TeamStages | SeriesId (PK, FK, cascade delete), IsCompleted, CarryForwardFromSeriesId (nullable, not a foreign key), DisplayOrder (nullable) | A stage's settings; a series without a row is in progress and carries nothing forward. |
+| TeamPenalties | Id, SeriesId (FK, cascade delete), TeamId (FK, restrict), WinsDeducted (decimal(6,2)), Reason (200, nullable) | Race wins deducted from a team in a stage (RRS D3.3(a)). |
+
+**Key Notes:**
+- `RaceTeams.TeamId` and `TeamMembers.CompetitorId` don't cascade (two cascade paths from Clubs): regatta
+  delete and club reset remove race sides first, and competitor delete and merge handle memberships.
+- `TeamPenalties.TeamId` doesn't cascade either: team delete, regatta delete and club reset remove
+  the team's penalties first. Series delete removes its stage row and penalties, and clears other
+  stages' `CarryForwardFromSeriesId` that point at it.
 
 ---
 

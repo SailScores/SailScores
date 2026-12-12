@@ -16,6 +16,11 @@ public class Score
     public string Code { get; set; }
     public decimal? CodePoints { get; set; }
 
+    // In a RaceSet (HMS heats): the boat's place in the RaceSet, on the score it was scored on;
+    // null on its other heats' scores and when its score isn't a place (a code, redress).
+    // Written when the RaceSet's own series is scored; competitor stats read it for heats.
+    public int? RaceSetPlace { get; set; }
+
     // New fields for timing
     public DateTime? FinishTime { get; set; }
     public TimeSpan? ElapsedTime { get; set; }

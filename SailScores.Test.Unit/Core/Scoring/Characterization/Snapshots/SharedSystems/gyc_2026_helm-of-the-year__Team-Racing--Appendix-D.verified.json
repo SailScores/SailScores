@@ -1,0 +1,133 @@
+{
+  "ScoringSystemName": "Team Racing (Appendix D)",
+  "TotalHeader": "Total",
+  "DiscardMethod": "RaceCountPattern",
+  "NumberOfDiscards": 0,
+  "NumberOfSailedRaces": 3,
+  "IsPreliminary": false,
+  "IsPercentSystem": false,
+  "LowerScoreWins": true,
+  "Columns": [
+    "preDiscardTotal: Pre-Discard Total (Decimal, Hidden)",
+    "participation: Participation (Percent, Hidden)"
+  ],
+  "Races": [
+    "1. 2026-01-04 Winter 1",
+    "1. 2026-01-18 Winter 2",
+    "1. 2026-02-01 Winter 3 [Abandoned]",
+    "1. 2026-02-15 Winter 4 - Livett Cup",
+    "1. 2026-03-01 Winter 5 [Scheduled]",
+    "1. 2026-03-15 Spring 1 [Scheduled]",
+    "1. 2026-03-22 Spring 2 [Scheduled]",
+    "1. 2026-03-29 Spring 3 - The Baker Cup [Scheduled]",
+    "1. 2026-04-18 Spring 4 [Scheduled]",
+    "1. 2026-05-17 Spring 5 - Windas Cup [Scheduled]"
+  ],
+  "Competitors": [
+    {
+      "Rank": 1,
+      "Name": "CompDB",
+      "SailNumber": "DB",
+      "Total": "8",
+      "TotalIncludingDiscards": "8",
+      "Columns": {
+        "preDiscardTotal": "8"
+      },
+      "Scores": "1 | 5 | - | 2 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 1,
+      "Name": "CompJB2",
+      "SailNumber": "JB",
+      "Total": "8",
+      "TotalIncludingDiscards": "8",
+      "Columns": {
+        "preDiscardTotal": "8"
+      },
+      "Scores": "RCD 6 | 1 | - | 1 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 3,
+      "Name": "CompAF",
+      "SailNumber": "AF",
+      "Total": "14",
+      "TotalIncludingDiscards": "14",
+      "Columns": {
+        "preDiscardTotal": "14"
+      },
+      "Scores": "2 | RCD 6 | - | DNC 6 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 3,
+      "Name": "CompMM",
+      "SailNumber": "MM",
+      "Total": "14",
+      "TotalIncludingDiscards": "14",
+      "Columns": {
+        "preDiscardTotal": "14"
+      },
+      "Scores": "DNC 6 | 2 | - | DNC 6 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 5,
+      "Name": "CompAN",
+      "SailNumber": "AN",
+      "Total": "15",
+      "TotalIncludingDiscards": "15",
+      "Columns": {
+        "preDiscardTotal": "15"
+      },
+      "Scores": "3 | DNF 6 | - | DNC 6 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 5,
+      "Name": "CompLF",
+      "SailNumber": "LF",
+      "Total": "15",
+      "TotalIncludingDiscards": "15",
+      "Columns": {
+        "preDiscardTotal": "15"
+      },
+      "Scores": "DNC 6 | 3 | - | DNC 6 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 5,
+      "Name": "CompTL",
+      "SailNumber": "TL",
+      "Total": "15",
+      "TotalIncludingDiscards": "15",
+      "Columns": {
+        "preDiscardTotal": "15"
+      },
+      "Scores": "DNC 6 | DNC 6 | - | 3 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 8,
+      "Name": "CompJG",
+      "SailNumber": "JG",
+      "Total": "16",
+      "TotalIncludingDiscards": "16",
+      "Columns": {
+        "preDiscardTotal": "16"
+      },
+      "Scores": "DNC 6 | 4 | - | DNC 6 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 8,
+      "Name": "CompSC",
+      "SailNumber": "SC",
+      "Total": "16",
+      "TotalIncludingDiscards": "16",
+      "Columns": {
+        "preDiscardTotal": "16"
+      },
+      "Scores": "DNC 6 | RET 6 | - | 4 | - | - | - | - | - | -"
+    }
+  ],
+  "CodesUsed": {
+    "DNC": "Boats entitled to race; not excludable: Did not come to the starting area",
+    "DNF": "Boats entitled to race; not excludable: Did not finish",
+    "RCD": "Boats entitled to race; not excludable: Did not come to the starting area",
+    "RET": "Boats entitled to race; not excludable: Retired; boats behind a boat retired after finishing move up"
+  }
+}

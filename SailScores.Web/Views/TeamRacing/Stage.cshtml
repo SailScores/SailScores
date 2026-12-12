@@ -1,0 +1,147 @@
+@model TeamStageSettingsViewModel
+
+@{
+    ViewData["Title"] = Model.IsNew ? "New stage" : "Stage settings";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var error = TempData[SailScores.Web.Controllers.TeamRacingController.ErrorKey] as string;
+    var message = TempData[SailScores.Web.Controllers.TeamRacingController.MessageKey] as string;
+}
+
+<div class="team-stage">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+        <h1 class="h3 mb-0">@(Model.IsNew ? "New stage" : Model.StageName)</h1>
+        @if (!Model.IsNew)
+        {
+            <a href="@Model.StagePath" class="small">Results</a>
+        }
+        <a href="@Model.RegattaPath" class="small"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@Model.RegattaName</a>
+        <a asp-action="Index" asp-route-regattaId="@Model.RegattaId" class="small">Team Racing</a>
+        <partial name="_HelpLink" model='("/Help/TeamRacing", "Scoring team racing")' />
+    </div>
+
+    @if (!String.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    <partial name="_ToastMessage" model="message" />
+
+    <form asp-action="@(Model.IsNew ? "AddStage" : "Stage")" method="post" class="card mb-3">
+        <div class="card-body">
+            <input type="hidden" asp-for="RegattaId" />
+            @if (!Model.IsNew)
+            {
+                <input type="hidden" asp-for="SeriesId" />
+            }
+            <div class="mb-3">
+                <label class="form-label small mb-0" asp-for="Name"></label>
+                <input class="form-control" asp-for="Name" required autofocus="@Model.IsNew"
+                       placeholder="@(Model.CarryOptions.Count > 0 || !Model.IsNew ? "Final four" : "Round Robin 1")"
+                       maxlength="@SailScores.Core.Services.TeamService.MaxStageNameLength" />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+            @if (!Model.IsNew)
+            {
+                <div class="form-check mb-1">
+                    <input class="form-check-input" asp-for="IsCompleted" />
+                    <label class="form-check-label" asp-for="IsCompleted"></label>
+                </div>
+                <p class="small text-muted">
+                    Once completed, round robins at least 80% sailed count (RRS D4.3(b)).
+                </p>
+            }
+
+            <label class="form-label small mb-0" asp-for="CarryForwardFromSeriesId"></label>
+            <select class="form-select" asp-for="CarryForwardFromSeriesId">
+                <option value="">Nothing: this stage's own races only</option>
+                @foreach (var option in Model.CarryOptions)
+                {
+                    <option value="@option.Id" selected="@option.Selected">@option.Name</option>
+                }
+            </select>
+            <p class="small text-muted mt-1">
+                Races between these teams in an earlier stage count here too.
+            </p>
+
+            <div class="col-6 col-sm-3 col-md-2">
+                <label class="form-label small mb-0" asp-for="DisplayOrder"></label>
+                <input class="form-control" asp-for="DisplayOrder" type="number" min="1"
+                       max="@SailScores.Core.Services.TeamService.MaxDisplayOrder" />
+            </div>
+            <span asp-validation-for="DisplayOrder" class="text-danger small"></span>
+            <p class="small text-muted mt-1">
+                1 is listed first. Unnumbered stages follow, the most recent first.
+            </p>
+            <button type="submit" class="btn btn-primary">@(Model.IsNew ? "Add the stage" : "Save")</button>
+        </div>
+    </form>
+    @if (Model.IsNew)
+    {
+        return;
+    }
+
+    <h2 class="h5">Race wins deducted</h2>
+    <p class="small text-muted">
+        Deducted by a protest committee (RRS D3.3(a)).
+    </p>
+    @if (Model.Penalties.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="table table-sm w-auto">
+                <thead>
+                    <tr>
+                        <th scope="col">Team</th>
+                        <th scope="col" class="text-end">Wins</th>
+                        <th scope="col">Race and reason</th>
+                        <th scope="col"><span class="visually-hidden">Remove</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var penalty in Model.Penalties)
+                    {
+                        <tr>
+                            <td>@penalty.TeamName</td>
+                            <td class="text-end">@penalty.WinsDeducted.ToString("0.##")</td>
+                            <td>@penalty.Reason</td>
+                            <td>
+                                <form asp-action="DeletePenalty" method="post"
+                                      onsubmit="return confirm('Remove this penalty?');">
+                                    <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+                                    <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+                                    <input type="hidden" name="penaltyId" value="@penalty.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <form asp-action="AddPenalty" method="post" class="row g-2 align-items-end mb-3">
+        <input type="hidden" asp-for="RegattaId" />
+        <input type="hidden" asp-for="SeriesId" />
+        <div class="col-12 col-sm-4 col-md-3">
+            <label class="form-label small mb-0" asp-for="NewPenaltyTeamId"></label>
+            <select class="form-select" asp-for="NewPenaltyTeamId" required>
+                <option value="">Choose a team</option>
+                @foreach (var team in Model.Teams)
+                {
+                    <option value="@team.Id">@team.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-sm-2">
+            <label class="form-label small mb-0" asp-for="NewPenaltyWins"></label>
+            <input class="form-control" asp-for="NewPenaltyWins" type="number" step="0.5" min="0.5"
+                   max="@SailScores.Core.Services.TeamService.MaxWinsDeducted" value="1" required />
+        </div>
+        <div class="col-12 col-sm-6 col-md-5">
+            <label class="form-label small mb-0" asp-for="NewPenaltyReason"></label>
+            <input class="form-control" asp-for="NewPenaltyReason" placeholder="Race 3.2: rule 14, damage"
+                   maxlength="@SailScores.Core.Services.TeamService.MaxPenaltyReasonLength" />
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">Deduct</button>
+        </div>
+    </form>
+</div>

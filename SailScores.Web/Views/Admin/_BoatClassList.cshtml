@@ -1,48 +1,15 @@
 @model IEnumerable<SailScores.Web.Models.SailScores.BoatClassDeleteViewModel>
 
 <div id="classesdiv">
-    <div class="row">
-        <div class="col-2 col-sm-4">
-            <a class="btn btn-primary"
-                asp-action="Create"
-                asp-controller="BoatClass">
-                <span class="fas fa-plus"></span>
-                <span class="d-none d-sm-inline">
-                    New Class
-                </span>
-            </a>
-        </div>
+    <div class="admin-list-toolbar">
+        <partial name="_CreateButton" model="@(new AdminCreateButton("BoatClass", "New Class"))" />
     </div>
     @foreach (var item in Model)
     {
         <div class="row border-bottom mt-1 mb-1 pt-1 pb-1 ms-md-2">
-            <div class="col-12 col-md-6 col-lg-4">
-                @if(!item.IsDeletable)
-				{
-                    <span data-bs-toggle="tooltip" title="Cannot be deleted: @item.PreventDeleteReason">
-					<button class="btn btn-sm btn-outline-danger disabled"
-				       disabled="disabled"
-                       type="button">
-			         <span class="fas fa-trash"></span>
-                        </button>
-                    </span>
-				} else {
-				    <a class="btn btn-sm btn-outline-danger"
-				       asp-action="Delete"
-				       asp-controller="BoatClass"
-				       asp-route-id="@item.Id"
-					    title = "Delete">
-			        <span class="fas fa-trash"></span>
-			        </a>
-				}&nbsp;
-                <a class="btn btn-sm btn-outline-primary"
-                    asp-action="Edit"
-                    asp-controller="BoatClass"
-                    asp-route-id="@item.Id"
-                    title="Edit">
-                    <span class="fas fa-pen"></span>
-                </a> &nbsp;
-                @Html.DisplayFor(modelItem => item.Name)
+            <div class="col-12 col-md-6 col-lg-4 admin-list-name">
+                <partial name="_RowActions" model="@(new AdminRowActions("BoatClass", item.Id, item.Name) { CanDelete = item.IsDeletable, CannotDeleteReason = item.PreventDeleteReason })" />
+                <span>@item.Name</span>
             </div>
             <div class="col-12 col-md-6 col-lg-8">
                 @Html.DisplayFor(modelItem => item.Description)

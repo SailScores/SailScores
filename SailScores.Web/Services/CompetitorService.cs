@@ -206,10 +206,14 @@ public class CompetitorService : ICompetitorService
     }
 
 
-    public async Task<IList<CompetitorIndexViewModel>> GetCompetitorsWithDeletableInfoAsync(String clubInitials, bool includeInactive)
+    public async Task<IList<CompetitorIndexViewModel>> GetCompetitorsWithDeletableInfoAsync(String clubInitials,
+        bool includeInactive, Guid? fleetId = null)
     {
         var clubId = await _coreClubService.GetClubId(clubInitials);
-        var list = await GetCompetitorsAsync(clubId, includeInactive);
+        var list = fleetId == null
+            ? await GetCompetitorsAsync(clubId, includeInactive)
+            : (await GetCompetitorsForFleetAsync(clubId, fleetId.Value, includeInactive))
+                .SelectMany(kvp => kvp.Value).ToList();
         var vmList = _mapper.Map<IList<CompetitorIndexViewModel>>(list);
         if (includeInactive)
         {

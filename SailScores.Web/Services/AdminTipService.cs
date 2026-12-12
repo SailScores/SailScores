@@ -1,4 +1,4 @@
-﻿using SailScores.Web.Models.SailScores;
+using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
 
 namespace SailScores.Web.Services;
@@ -24,40 +24,49 @@ public class AdminTipService : IAdminTipService
             return;
         }
 
+        // Some steps depend on earlier ones; those are shown grayed out
+        // until their predecessor is done.
+        var hasClasses = viewModel.BoatClasses.Any();
+        var hasSeason = viewModel.Seasons.Any();
+
         viewModel.Tips = new List<AdminToDoViewModel>
         {
             new()
             {
                 Title = "Add location to club",
-                Details = "Not required, but SailScores will get current weather automatically if a location is provided.",
+                Details = "Not required, but SailScores will get the current weather " +
+                "automatically if one is provided.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Edit",
-                    Controller = "Admin"
+                    Controller = "Admin",
+                    Fragment = "weather"
                 },
                 Completed = viewModel.Latitude.HasValue
             },
             new()
             {
                 Title = "Add classes of boats",
-                Details = "Even if the club sails a single type of boat, set up a class to use SailScores.",
+                Details = "Even if the club sails a single type of boat, set up a class to use " +
+                "SailScores.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Create",
                     Controller = "BoatClass"
                 },
-                Completed = viewModel.BoatClasses.Any()
+                Completed = hasClasses
             },
             new()
             {
                 Title = "Add a season",
-                Details = "Usually a year long, seasons are required. Each series will be associated with a season.",
+                Details = "Usually a year long, seasons are required. Each series will be " +
+                "associated with a season.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Create",
                     Controller = "Season"
                 },
-                Completed = viewModel.Seasons.Any()
+                Completed = hasSeason
             },
             new()
             {
@@ -68,7 +77,8 @@ public class AdminTipService : IAdminTipService
                     Action = "Create",
                     Controller = "Series"
                 },
-                Completed = viewModel.Series.Any()
+                Completed = viewModel.Series.Any(),
+                BlockedReason = hasSeason ? null : "Add a season first."
             },
             new()
             {
@@ -79,7 +89,8 @@ public class AdminTipService : IAdminTipService
                     Action = "CreateMultiple",
                     Controller = "Competitor"
                 },
-                Completed = viewModel.HasCompetitors
+                Completed = viewModel.HasCompetitors,
+                BlockedReason = hasClasses ? null : "Add a class first."
             },
 
             new()
@@ -91,7 +102,8 @@ public class AdminTipService : IAdminTipService
                     Action = "Create",
                     Controller = "Race"
                 },
-                Completed = viewModel.HasRaces
+                Completed = viewModel.HasRaces,
+                BlockedReason = hasSeason ? null : "Add a season first."
             },
         };
 
@@ -110,7 +122,8 @@ public class AdminTipService : IAdminTipService
         return new AdminToDoViewModel
         {
             Title = "Add the next season",
-            Details = "No season covers today's date or starts later. Each series belongs to a season, so add one before creating new series.",
+            Details = "No season covers today's date or starts later. Each series belongs to a" +
+            " season, so add one before creating new series.",
             Link = new ToDoLinkViewModel
             {
                 Action = "Create",
@@ -131,7 +144,8 @@ public class AdminTipService : IAdminTipService
             race.Tips = new List<AdminToDoViewModel> { new()
             {
                 Title = "Add a series",
-                Details = "If you want to score races together, add a series and a season covering this date.",
+                Details = "If you want to score races together, add a series and a season covering" +
+                " this date.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Create",
@@ -155,7 +169,8 @@ public class AdminTipService : IAdminTipService
             returnList.Add(new AdminToDoViewModel
             {
                 Title = "Add a class of boat",
-                Details = "Even if the club only sails one type of boat, you need to set up a class to use SailScores. A fleet for each class will be automatically set up.",
+                Details = "Even if the club only sails one type of boat, you need to set up a " +
+                "class to use SailScores. A fleet for each class will be automatically set up.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Create",
@@ -164,7 +179,8 @@ public class AdminTipService : IAdminTipService
                 Completed = false,
             });
         }
-        if (!race.ClubHasCompetitors && (race.CompetitorOptions == null || race.CompetitorOptions.Count == 0))
+        if (!race.ClubHasCompetitors && (race.CompetitorOptions == null
+            || race.CompetitorOptions.Count == 0))
         {
             returnList.Add(new AdminToDoViewModel
             {
@@ -238,7 +254,8 @@ public class AdminTipService : IAdminTipService
             returnList.Add(new AdminToDoViewModel
             {
                 Title = "Add a class",
-                Details = "Before creating a competitor, add the types of boats that are sailed by your club.",
+                Details = "Before creating a competitor, add the types of boats that are sailed by " +
+                "your club.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Create",
@@ -264,7 +281,8 @@ public class AdminTipService : IAdminTipService
             returnList.Add(new AdminToDoViewModel
             {
                 Title = "Add a class",
-                Details = "Before creating a competitor, add the types of boats that are sailed by your club.",
+                Details = "Before creating a competitor, add the types of boats that are sailed " +
+                "by your club.",
                 Link = new ToDoLinkViewModel
                 {
                     Action = "Create",

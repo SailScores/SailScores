@@ -420,6 +420,29 @@ namespace SailScores.Test.Unit.Core.Services
         }
 
         [Fact]
+        public async Task UpdateClub_LinkPreviewSettingTurnedOff_SavesIt()
+        {
+            var club = _mapper.Map<Club>(_context.Clubs.First(c => c.Id == _clubId));
+            Assert.True(club.ShowResultsInLinkPreviews);
+            club.ShowResultsInLinkPreviews = false;
+
+            await _service.UpdateClub(club);
+
+            Assert.False(_context.Clubs.First(c => c.Id == _clubId).ShowResultsInLinkPreviews);
+        }
+
+        [Fact]
+        public void AdminEditMaps_LinkPreviewSettingOff_CarriesItThroughTheForm()
+        {
+            var vm = _mapper.Map<SailScores.Web.Models.SailScores.AdminViewModel>(
+                new Club { ShowResultsInLinkPreviews = false });
+            var editVm = _mapper.Map<SailScores.Web.Models.SailScores.AdminEditViewModel>(vm);
+
+            Assert.False(editVm.ShowResultsInLinkPreviews);
+            Assert.False(_mapper.Map<Club>(editVm).ShowResultsInLinkPreviews);
+        }
+
+        [Fact]
         public async Task SaveNewClub_DefaultScoringSystemIdsAreGenerated()
         {
             // Arrange

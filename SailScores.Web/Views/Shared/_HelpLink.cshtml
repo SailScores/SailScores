@@ -1,0 +1,4 @@
+@model (string Page, string Text)
+@* A help page link for a working page's header row: quiet text and the help icon, pushed right.
+   Opens in a new tab so the scorekeeper keeps their place. *@
+<a class="help-link ms-auto small" href="@Url.Page(Model.Page)" target="_blank" rel="noopener">@Model.Text <span class="far fa-question-circle" aria-hidden="true"></span><span class="visually-hidden"> (opens in a new tab)</span></a>

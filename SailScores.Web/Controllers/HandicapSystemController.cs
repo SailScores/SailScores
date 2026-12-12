@@ -62,7 +62,7 @@ public class HandicapSystemController : Controller
 
         await _webHandicapSystemService.CreateClubSystemAsync(model);
 
-        return RedirectToAction("Index", "Admin");
+        return RedirectToAction("Edit", "Admin", null, "handicapsystems");
     }
 
     [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
@@ -106,7 +106,7 @@ public class HandicapSystemController : Controller
             Description = model.Description
         });
 
-        return RedirectToAction("Index", "Admin");
+        return RedirectToAction("Edit", "Admin", null, "handicapsystems");
     }
 
     [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
@@ -142,6 +142,6 @@ public class HandicapSystemController : Controller
             return Unauthorized();
 
         await _handicapService.DeleteHandicapSystemAsync(id);
-        return RedirectToAction("Index", "Admin");
+        return RedirectToAction("Edit", "Admin", null, "handicapsystems");
     }
 }

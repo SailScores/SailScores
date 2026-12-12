@@ -34,7 +34,9 @@
     <link rel="canonical" href="@settingsService.GetPreferredUri(HttpContextAccessor.HttpContext.Request)" />
 
 
-    <title>@ViewData["Title"]</title>
+    @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+    @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+    <title>@DatabaseLocation.TitlePrefixFor(HostEnvironment, Configuration)@ViewData["Title"]</title>
     @if (!String.IsNullOrWhiteSpace((String)ViewData["MetaDescription"]))
     {
         <meta name="description" content="@ViewData["MetaDescription"]" />
@@ -52,16 +54,7 @@
     </environment>
     <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.5.0/css/all.css" integrity="sha384-B4dIYHKNBt8Bc12p+WXckhzcICo0wtJAoU8YZTY5qE0Id1GSseTk6S+L3BlXeVIU" crossorigin="anonymous">
 
-    @inject OpenTelemetryJavaScriptService OpenTelemetryService
-    @if (SignInManager.IsSignedIn(User))
-    {
-        var user = await UserManager.GetUserAsync(User);
-        @if (user?.EnableAppInsights == true)
-        {
-            <!-- OpenTelemetry client-side telemetry for opt-in users -->
-            @Html.Raw(OpenTelemetryService.GetInitializationScript())
-        }
-    }
+    <partial name="_BrowserAnalytics" />
 </head>
 <body>
     @{ 
@@ -112,6 +105,7 @@
 
     <div class="container-lg body-content">
         <main class="col-12 bd-content" role="main">
+            <partial name="_NewExternalAccountNotice" />
             @RenderBody()
         </main>
         <hr />
@@ -138,5 +132,6 @@
     </environment>
 
     @RenderSection("Scripts", required: false)
+    <partial name="_EnvironmentBadge" />
 </body>
 </html>

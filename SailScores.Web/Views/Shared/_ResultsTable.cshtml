@@ -33,6 +33,7 @@
         _ => null
     };
     var showRepeatedColumn = repeatedColumn != RepeatedCompetitorColumn.None;
+    string previousGroup = null;
 }
 
 @using System.Collections.Generic
@@ -120,6 +121,10 @@
                                     if(race.IsSeries ?? false)
                                     {
                                         <a href="~/@ViewContext.RouteData.Values["ClubInitials"]/@race.seriesUrlName">@localizer.GetShortName(race, Model.DefaultDateFormat)</a>
+                                    } else if (race.RaceSetId != null) {
+                                        @Html.ActionLink(
+                                                 @localizer.GetShortName(race, Model.DefaultDateFormat)
+                                                 , "Details", "RaceSet", new { id = race.RaceSetId })
                                     } else {
                                     @Html.ActionLink(
                                                  @localizer.GetShortName(race, Model.DefaultDateFormat)
@@ -160,6 +165,13 @@
                                     if (race.IsSeries ?? false)
                                     {
                                         <a href="~/@ViewContext.RouteData.Values["ClubInitials"]/@race.seriesUrlName">@localizer.GetShortName(race, Model.DefaultDateFormat)</a>
+                                    }
+                                    else if (race.RaceSetId != null)
+                                    {
+                                        @* A RaceSet (HMS race): its page shows each heat. *@
+                                        @Html.ActionLink(
+                                        @localizer.GetShortName(race, Model.DefaultDateFormat)
+                                        , "Details", "RaceSet", new { id = race.RaceSetId })
                                     }
                                     else
                                     {
@@ -213,6 +225,14 @@
                 {
                     colCount = 0;
                     var compScore = Model.Results.GetScore(comp);
+                    @* Groups (SHRS finals fleets): a heading row where the group changes. *@
+                    if (!String.IsNullOrEmpty(compScore?.Group) && compScore.Group != previousGroup)
+                    {
+                        <tr class="results-group">
+                            <th scope="rowgroup" colspan="100" class="pt-2 border-bottom">@compScore.Group</th>
+                        </tr>
+                    }
+                    previousGroup = compScore?.Group;
                     <tr>
                         <th scope="row">@compScore?.Rank</th>
                     @if (Model.ShowTrend && !Model.ShowTrendOnAllDevices)
@@ -293,6 +313,7 @@
                     }
                     <td scope="row" class="text-center">
                         <strong>
+                            @{ var total = Model.GetTotalDisplay(compScore); }
                             @if (Model.Results.IsPercentSystem)
                             {
                                 var tooltipText = new StringBuilder();
@@ -314,23 +335,17 @@
                                 }
                                 <span data-bs-toggle="tooltip" data-bs-trigger="manual focus hover"
                                   tabindex="0" title="@Html.Raw(tooltipText.ToString())">
-                                        @if(compScore?.TotalScore != null)
+                                        @if (total.IsMuted)
                                         {
-                                            @(String.Format("{0:0.###}", compScore.TotalScore))
+                                            <span class="text-muted">@total.Text</span>
                                         }
-                                        else if (Model.Results.UnrankedShowsPoints && compScore?.PointsEarned != null)
+                                        else
                                         {
-                                          <span class="text-muted">@(String.Format("{0:0.###}", compScore.PointsEarned))</span>
+                                            @total.Text
                                         }
-                                        else if (compScore?.Average != null)
-                                        {
-                                          <span class="text-muted">@(String.Format("{0:0.###}", compScore.Average))</span>
-                                        } else {
-                                            @Html.Raw("&mdash;")
-                                        }
-</span>
+                                </span>
                             } else {
-                                    @String.Format("{0:0.###}", compScore?.TotalScore)
+                                    @total.Text
                             }
                         </strong>
                     </td>
@@ -435,20 +450,28 @@
             <div class="col-md-3 text-end">
                 @if (Model.ShowExportButtons)
                 {
-                    <a class="btn btn-outline-secondary btn-sm"
-                       asp-action="ExportHtml"
-                       asp-controller="Series"
-                       asp-route-id="@Model.SeriesId"
-                       title="Export as HTML">
-                        <span class="fas fa-2x fa-file-code"></span>
-                    </a>
-                    <a class="btn btn-outline-secondary btn-sm"
-                       asp-action="ExportCsv"
-                       asp-controller="Series"
-                       asp-route-id="@Model.SeriesId"
-                       title="Export as CSV">
-                        <span class="fas fa-2x fa-file-csv"></span>
-                    </a>
+                    @* A flex gap, not the whitespace between the buttons: minifying the HTML
+                       drops the space after the share button's div. *@
+                    <div class="d-inline-flex gap-1">
+                        @if (Model.Share != null)
+                        {
+                            <partial name="_SeriesShareButton" model="Model.Share" />
+                        }
+                        <a class="btn btn-outline-secondary btn-sm"
+                           asp-action="ExportHtml"
+                           asp-controller="Series"
+                           asp-route-id="@Model.SeriesId"
+                           title="Export as HTML">
+                            <span class="fas fa-2x fa-file-code"></span>
+                        </a>
+                        <a class="btn btn-outline-secondary btn-sm"
+                           asp-action="ExportCsv"
+                           asp-controller="Series"
+                           asp-route-id="@Model.SeriesId"
+                           title="Export as CSV">
+                            <span class="fas fa-2x fa-file-csv"></span>
+                        </a>
+                    </div>
                 }
             </div>
         </div>

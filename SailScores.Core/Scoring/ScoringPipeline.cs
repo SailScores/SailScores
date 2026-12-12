@@ -1,6 +1,7 @@
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring.Formulas;
+using SailScores.Core.Scoring.RaceSets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,6 +10,9 @@ namespace SailScores.Core.Scoring
 {
     // Scores a series with a ScoringRecipe. Every scoring system scores through this class;
     // what differs between systems is in its recipe (Scoring/Systems/).
+    //
+    // When the recipe scores RaceSets, each RaceSet's heats first become one column of the
+    // series (RaceSetCombining); everything below then scores the columns as races.
     //
     // Each run first copies the series' scores into its workspace, then applies any input
     // steps (handicap time correction) to the copies, and clears the place of each code that
@@ -87,6 +91,7 @@ namespace SailScores.Core.Scoring
 
         public SeriesResults CalculateResults(Series series)
         {
+            series = CombineRaceSets(series);
             SeriesResults returnResults = GetResults(series);
             AddCodesUsed(returnResults);
             AddTrend(returnResults, series);
@@ -155,6 +160,7 @@ namespace SailScores.Core.Scoring
         // as one of them. Null when the scoring system gives such a competitor no score.
         public decimal? CalculateAbsentCompetitorScore(Series series)
         {
+            series = CombineRaceSets(series);
             StartRun(series);
             var results = GatherInitialResults(series);
             var scores = GetScoresForCalculation(series).ToList();
@@ -215,6 +221,18 @@ namespace SailScores.Core.Scoring
                     score.ScoreValue = preset;
                 }
             }
+        }
+
+        // The series with each RaceSet as one column, when the recipe scores RaceSets or the
+        // series is a summary of its child series' races.
+        private Series CombineRaceSets(Series series)
+        {
+            _scoreCodeCache.Clear();
+            var combining = Recipe.RaceSets
+                ?? (series.Type == SeriesType.Summary && series.SummaryRollupMode == SummaryRollupMode.ChildRaces
+                    ? RaceSetCombining.ForSummary
+                    : null);
+            return combining?.Combine(series, this) ?? series;
         }
 
         // The method used for the series being scored.
@@ -952,7 +970,8 @@ namespace SailScores.Core.Scoring
             {
                 Name = codeDef.Name,
                 Description = codeDef.Description,
-                Formula = Recipe.Glossary.Formula(Workspace, codeDef)
+                Formula = Recipe.Glossary.Formula(Workspace, codeDef),
+                NotInScoringSystem = !ScoreCodeDefinitions.IsDefined(ScoringSystem, code)
             };
         }
 
@@ -980,6 +999,10 @@ namespace SailScores.Core.Scoring
                     && Workspace.CodesBeforeOverage.TryGetValue(score.RawScore, out var entered)
                     ? entered
                     : score.RawScore?.Code;
+                if (score.RawScore?.Race is RaceSetColumn column)
+                {
+                    score.StartName = column.StartNameFor(score.RawScore.CompetitorId);
+                }
             }
         }
 
@@ -1224,7 +1247,8 @@ namespace SailScores.Core.Scoring
                 Code = scoreCode,
                 Race = race,
                 Series = seriesResults,
-                Competitor = compResults
+                Competitor = compResults,
+                Heat = (race as RaceSetColumn)?.CountsFor(score?.RawScore?.CompetitorId ?? Guid.Empty)
             });
         }
 

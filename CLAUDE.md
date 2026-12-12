@@ -8,7 +8,7 @@ The primary agent reference is **`.github/copilot-instructions.md`**. Read it fi
 
 | Step | Command |
 |------|---------|
-| Build | `dotnet build SailScores.sln --configuration Release` |
+| Build | `dotnet build SailScores.slnx --configuration Release` |
 | Unit tests | `dotnet test --project SailScores.Test.Unit/SailScores.Test.Unit.csproj` |
 | Import/export tests | `dotnet test --project SailScores.ImportExport.Test/SailScores.ImportExport.Test.csproj` |
 | Add EF migration | `dotnet ef migrations add <Name> --project SailScores.Database --startup-project SailScores.Web --context SailScoresContext` |

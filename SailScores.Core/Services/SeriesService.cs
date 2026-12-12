@@ -6,10 +6,14 @@ using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using SailScores.Api.Enumerations;
 using SailScores.Core.FlatModel;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring;
+using SailScores.Core.Scoring.RaceSets;
+using SailScores.Core.Scoring.Systems;
+using SailScores.Core.Scoring.TeamRacing;
 using SailScores.Core.Utility;
 using SailScores.Database;
 using dbObj = SailScores.Database.Entities;
@@ -30,6 +34,7 @@ namespace SailScores.Core.Services
         private readonly IMemoryCache _cache;
         private readonly IMapper _mapper;
         private readonly IIndexNowService _indexNowService;
+        private readonly ILogger<SeriesService> _logger;
 
         public SeriesService(
             IScoringCalculatorFactory scoringCalculatorFactory,
@@ -41,7 +46,8 @@ namespace SailScores.Core.Services
             ISailScoresContext dbContext,
             IMemoryCache cache,
             IMapper mapper,
-            IIndexNowService indexNowService)
+            IIndexNowService indexNowService,
+            ILogger<SeriesService> logger = null)
         {
             _scoringCalculatorFactory = scoringCalculatorFactory;
             _scoringService = scoringService;
@@ -53,6 +59,7 @@ namespace SailScores.Core.Services
             _cache = cache;
             _mapper = mapper;
             _indexNowService = indexNowService;
+            _logger = logger;
         }
 
         public async Task<IList<Series>> GetAllSeriesAsync(
@@ -245,16 +252,36 @@ namespace SailScores.Core.Services
             await PopulateSummaryValues(dbSeries);
             var fullSeries = _mapper.Map<Series>(dbSeries);
             fullSeries.UpdatedBy = updatedBy;
-            await CalculateScoresAsync(fullSeries)
-                .ConfigureAwait(false);
+            try
+            {
+                await CalculateScoresAsync(fullSeries)
+                    .ConfigureAwait(false);
+            }
+            catch (UnsupportedScoringCalculatorException ex)
+            {
+                // The scoring system comes from a newer build sharing this database. Keep the
+                // results it saved rather than replacing them with something wrong.
+                _logger?.LogWarning(ex,
+                    "Series {SeriesId} not recalculated: its scoring system's calculator is unsupported.",
+                    seriesId);
+                return;
+            }
             dbSeries.UpdatedDate = DateTime.UtcNow;
+            SetRaceSetPlaces(dbSeries, fullSeries);
 
-
-            await SaveHistoricalResults(fullSeries)
+            var teamSetup = await GetTeamSetupAsync(fullSeries)
+                .ConfigureAwait(false);
+            await SaveHistoricalResults(fullSeries, teamSetup)
                 .ConfigureAwait(false);
 
             await SaveChartData(fullSeries)
                 .ConfigureAwait(false);
+
+            if (teamSetup != null)
+            {
+                await UpdateStagesCarryingForward(seriesId, updatedBy)
+                    .ConfigureAwait(false);
+            }
 
             // Notify search engines about the series update
             await NotifyIndexNow(dbSeries.ClubId, seriesId)
@@ -462,11 +489,78 @@ namespace SailScores.Core.Services
             }
             await PopulateCompetitorsAsync(fullSeries)
                 .ConfigureAwait(false);
+            await PopulateRaceSetsAsync(fullSeries)
+                .ConfigureAwait(false);
 
             var results = calculator.CalculateResults(fullSeries);
             fullSeries.Results = results;
 
             // saw one instance when results weren't sorted. Having trouble reproducing that.
+        }
+
+        // Stores each boat's RaceSet place on the score it was scored on, for competitor stats,
+        // in the heats of this series' own RaceSets (a summary's RaceSets belong to its child
+        // series, which write them). A boat scored by place in its RaceSet's column gets its
+        // RaceSet place; a calculator that scores heats as races gives each heat place. Every
+        // other heat score is cleared: a promoted boat's lower heat, codes and redress.
+        private static void SetRaceSetPlaces(dbObj.Series dbSeries, Series series)
+        {
+            var ownRaceSetIds = (series.RaceSets ?? [])
+                .Where(rs => rs.SeriesId == dbSeries.Id)
+                .Select(rs => rs.Id)
+                .ToHashSet();
+            if (ownRaceSetIds.Count == 0)
+            {
+                return;
+            }
+            var columns = (series.Results?.Races ?? [])
+                .OfType<RaceSetColumn>()
+                .ToDictionary(c => c.RaceSetId.Value);
+            var placesByScoreId = columns.Values
+                .SelectMany(c => c.Scores)
+                .Where(s => s.PresetScoreValue.HasValue && s.Place > 0)
+                .ToDictionary(s => s.Id, s => s.Place);
+
+            foreach (var race in dbSeries.RaceSeries.Select(rs => rs.Race))
+            {
+                if (race?.RaceSetId is not Guid raceSetId || !ownRaceSetIds.Contains(raceSetId))
+                {
+                    continue;
+                }
+                foreach (var score in race.Scores ?? [])
+                {
+                    var place = columns.ContainsKey(raceSetId)
+                        ? placesByScoreId.GetValueOrDefault(score.Id)
+                        : String.IsNullOrWhiteSpace(score.Code) && score.Place > 0 ? score.Place : null;
+                    if (score.RaceSetPlace != place)
+                    {
+                        score.RaceSetPlace = place;
+                    }
+                }
+            }
+        }
+
+        // The RaceSets of the series' races (a summary's come from its child series), so
+        // scoring knows how each RaceSet's heats are scored.
+        private async Task PopulateRaceSetsAsync(Series series)
+        {
+            var raceSetIds = (series.Races ?? new List<Race>())
+                .Where(r => r?.RaceSetId != null)
+                .Select(r => r.RaceSetId.Value)
+                .Distinct()
+                .ToList();
+            if (raceSetIds.Count == 0)
+            {
+                series.RaceSets = new List<RaceSet>();
+                return;
+            }
+            var dbRaceSets = await _dbContext.RaceSets
+                .Where(rs => raceSetIds.Contains(rs.Id))
+                .OrderBy(rs => rs.Number)
+                .AsNoTracking()
+                .ToListAsync()
+                .ConfigureAwait(false);
+            series.RaceSets = dbRaceSets.Select(RaceSetService.ToModelWithoutRaces).ToList();
         }
 
         private async Task AddChildSeriesAsSeries(Series fullSeries)
@@ -685,6 +779,8 @@ namespace SailScores.Core.Services
             fullSeries.Races = fullSeries.Races.Where(r => r != null).ToList();
             await PopulateCompetitorsAsync(fullSeries)
                 .ConfigureAwait(false);
+            await PopulateRaceSetsAsync(fullSeries)
+                .ConfigureAwait(false);
 
             var results = calculator.CalculateResults(fullSeries);
             fullSeries.Results = results;
@@ -775,10 +871,152 @@ namespace SailScores.Core.Services
             }
         }
 
-        private async Task SaveHistoricalResults(Series series)
+        // The team racing stages being rescored because a stage they carry results from
+        // changed, so a loop of stages carrying from each other stops.
+        private readonly HashSet<Guid> _rescoringCarried = new();
+
+        // Team racing: a stage whose results carry forward into later stages rescores them.
+        private async Task UpdateStagesCarryingForward(Guid seriesId, string updatedBy)
+        {
+            var carrying = await _dbContext.TeamStages
+                .Where(s => s.CarryForwardFromSeriesId == seriesId && s.SeriesId != seriesId)
+                .Select(s => s.SeriesId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _rescoringCarried.Add(seriesId);
+            try
+            {
+                foreach (var stageId in carrying.Where(id => !_rescoringCarried.Contains(id)))
+                {
+                    await UpdateSeriesResults(stageId, updatedBy).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _rescoringCarried.Remove(seriesId);
+            }
+        }
+
+        // Team racing: the teams, each race's sides and flight, and the boats with a result in
+        // each race, for the team step. Null for a system that doesn't score matches.
+        private async Task<TeamSetup> GetTeamSetupAsync(Series series)
+        {
+            if (ScoringCalculatorRegistry.Get(series.ScoringSystem?.CalculatorType).RaceStructure
+                != RaceStructure.Matches)
+            {
+                return null;
+            }
+            var races = (series.Races ?? []).Where(r => r != null).ToList();
+            var raceIds = races.Select(r => r.Id).ToList();
+            var raceTeams = await _dbContext.RaceTeams
+                .Where(rt => raceIds.Contains(rt.RaceId))
+                .AsNoTracking()
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var flights = await _dbContext.Races
+                .Where(r => raceIds.Contains(r.Id))
+                .Select(r => new { r.Id, r.Flight })
+                .ToDictionaryAsync(r => r.Id, r => r.Flight)
+                .ConfigureAwait(false);
+
+            var regattaIds = await _dbContext.RegattaSeries
+                .Where(rs => rs.SeriesId == series.Id)
+                .Select(rs => rs.RegattaId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var sideTeamIds = raceTeams.Select(rt => rt.TeamId).Distinct().ToList();
+            var teams = await _dbContext.Teams
+                .Where(t => regattaIds.Contains(t.RegattaId) || sideTeamIds.Contains(t.Id))
+                .Include(t => t.Members)
+                .AsNoTracking()
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            // The stage's settings, penalties, and the earlier stage's saved races when results
+            // carry forward.
+            var stage = await _dbContext.TeamStages
+                .AsNoTracking()
+                .SingleOrDefaultAsync(s => s.SeriesId == series.Id)
+                .ConfigureAwait(false);
+            var penalties = await _dbContext.TeamPenalties
+                .Where(p => p.SeriesId == series.Id)
+                .AsNoTracking()
+                .ToListAsync()
+                .ConfigureAwait(false);
+            Guid? carriedFromId = null;
+            string carriedFromName = null;
+            IReadOnlyList<FlatTeamRace> carriedRaces = [];
+            if (stage?.CarryForwardFromSeriesId is Guid sourceId && sourceId != series.Id)
+            {
+                carriedFromId = sourceId;
+                carriedFromName = await _dbContext.Series
+                    .Where(s => s.Id == sourceId)
+                    .Select(s => s.Name)
+                    .SingleOrDefaultAsync()
+                    .ConfigureAwait(false);
+                var saved = await _dbContext.HistoricalResults
+                    .Where(r => r.SeriesId == sourceId && r.IsCurrent)
+                    .Select(r => r.Results)
+                    .FirstOrDefaultAsync()
+                    .ConfigureAwait(false);
+                if (!String.IsNullOrWhiteSpace(saved))
+                {
+                    carriedRaces = Newtonsoft.Json.JsonConvert.DeserializeObject<FlatResults>(saved)?
+                        .Teams?.Races?.ToList() ?? [];
+                }
+            }
+
+            var sides = new Dictionary<Guid, RaceSides>();
+            foreach (var group in raceTeams.GroupBy(rt => rt.RaceId))
+            {
+                sides[group.Key] = new RaceSides(
+                    group.FirstOrDefault(rt => rt.Side == TeamSide.Port)?.TeamId,
+                    group.FirstOrDefault(rt => rt.Side == TeamSide.Starboard)?.TeamId,
+                    flights.GetValueOrDefault(group.Key));
+            }
+
+            return new TeamSetup
+            {
+                Teams = teams.Select(t => new Team
+                {
+                    Id = t.Id,
+                    ClubId = t.ClubId,
+                    RegattaId = t.RegattaId,
+                    Name = t.Name,
+                    ShortName = t.ShortName,
+                    Order = t.Order,
+                    MemberIds = (t.Members ?? []).Select(m => m.CompetitorId).ToList()
+                }).ToList(),
+                Sides = sides,
+                Entries = races.ToDictionary(
+                    r => r.Id,
+                    r => (IReadOnlyCollection<Guid>)(r.Scores ?? [])
+                        .Select(s => s.CompetitorId)
+                        .Distinct()
+                        .ToList()),
+                BoatsPerTeam = TeamRacingAppendixD.BoatsPerTeam(series.ScoringSystem),
+                IsCompleted = stage?.IsCompleted ?? false,
+                DisplayOrder = stage?.DisplayOrder,
+                Penalties = penalties.Select(p => new FlatTeamPenalty
+                {
+                    TeamId = p.TeamId,
+                    WinsDeducted = p.WinsDeducted,
+                    Reason = p.Reason
+                }).ToList(),
+                CarriedFromSeriesId = carriedFromId,
+                CarriedFromName = carriedFromName,
+                CarriedRaces = carriedRaces
+            };
+        }
+
+        private async Task SaveHistoricalResults(Series series, TeamSetup teamSetup = null)
         {
             DateTime currentDate = DateTime.Today;
             FlatModel.FlatResults results = FlattenResults(series);
+            if (teamSetup != null)
+            {
+                results.Teams = TeamResultsBuilder.Build(results, teamSetup);
+            }
 
             var oldResults = await _dbContext
                 .HistoricalResults
@@ -886,7 +1124,8 @@ namespace SailScores.Core.Services
                         ? new Dictionary<string, ScoringColumnValue>(kvp.Value.ColumnValues)
                         : null,
                     Scores = FlattenScores(kvp.Value),
-                    Trend = kvp.Value.Trend
+                    Trend = kvp.Value.Trend,
+                    Group = kvp.Value.Group
                 }).ToList();
         }
 
@@ -898,6 +1137,7 @@ namespace SailScores.Core.Services
                     RaceId = s.Key.Id,
                     Place = s.Value.Place,
                     Code = s.Value.Code,
+                    StartName = s.Value.StartName,
                     ScoreValue = s.Value.ScoreValue,
                     PerfectScoreValue = s.Value.PerfectScoreValue,
                     Discard = s.Value.Discard,
@@ -905,10 +1145,14 @@ namespace SailScores.Core.Services
                 });
         }
 
-        private List<FlatRace> FlattenRaces(Series series)
+        // columns: the races to list, by default the results' columns.
+        private List<FlatRace> FlattenRaces(Series series, IEnumerable<Race> columns = null)
         {
             var flatRaces = new List<FlatRace>();
-            foreach (var r in series.Races
+            // The results' columns: the series' races, with a RaceSet's heats as one column.
+            var raceSetLabel = ScoringCalculatorRegistry.Get(series.ScoringSystem?.CalculatorType).RaceSetLabel
+                ?? "Race";
+            foreach (var r in (columns ?? series.Results?.Races ?? series.Races)
                 .OrderBy(r => r.Date)
                 .ThenBy(r => r.Order))
             {
@@ -937,6 +1181,22 @@ namespace SailScores.Core.Services
                     flatRace.EndDate = seriesAsRace.EndDate?.ToDateOnly();
                     flatRace.TotalChildRaceCount = seriesAsRace.TotalChildRaceCount;
                     flatRace.seriesUrlName = seriesAsRace.SeriesUrl;
+                }
+                if (r is RaceSetColumn column)
+                {
+                    flatRace.RaceSetId = column.Id;
+                    flatRace.RaceSetNumber = column.Number;
+                    flatRace.Stage = column.RaceSet?.Settings?.Stage?.ToString();
+                    flatRace.Name = column.Name ?? $"{raceSetLabel} {column.Number}";
+                    flatRace.Starts = column.AllHeats
+                        .Select(h => new FlatRaceStart
+                        {
+                            Id = h.Id,
+                            StartName = h.StartName,
+                            StartRank = h.StartRank,
+                            State = h.State
+                        })
+                        .ToList();
                 }
                 flatRaces.Add(flatRace);
             }
@@ -1477,10 +1737,52 @@ namespace SailScores.Core.Services
                 dbSeries.ParentLinks.Remove(link);
             }
 
+            // The series' races are kept, so its RaceSets' starts become ordinary races.
+            var raceSets = await _dbContext.RaceSets
+                .Include(rs => rs.Races)
+                .Where(rs => rs.SeriesId == seriesId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var race in raceSets.SelectMany(rs => rs.Races ?? new List<dbObj.Race>()))
+            {
+                RaceSetService.ClearStart(race);
+            }
+            _dbContext.RaceSets.RemoveRange(raceSets);
+
+            // Team racing: the stage's settings and penalties go with it, and a stage carrying
+            // its results forward no longer does.
+            _dbContext.TeamStages.RemoveRange(await _dbContext.TeamStages
+                .Where(s => s.SeriesId == seriesId)
+                .ToListAsync()
+                .ConfigureAwait(false));
+            _dbContext.TeamPenalties.RemoveRange(await _dbContext.TeamPenalties
+                .Where(p => p.SeriesId == seriesId)
+                .ToListAsync()
+                .ConfigureAwait(false));
+            var carryingStages = await _dbContext.TeamStages
+                .Where(s => s.CarryForwardFromSeriesId == seriesId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var carrying in carryingStages)
+            {
+                carrying.CarryForwardFromSeriesId = null;
+            }
+
             _dbContext.Series.Remove(dbSeries);
 
             await _dbContext.SaveChangesAsync()
                 .ConfigureAwait(false);
+
+            // Their saved results still show the races they carried; score them again.
+            foreach (var carrying in carryingStages)
+            {
+                var updatedBy = await _dbContext.Series
+                    .Where(s => s.Id == carrying.SeriesId)
+                    .Select(s => s.UpdatedBy)
+                    .SingleOrDefaultAsync()
+                    .ConfigureAwait(false);
+                await UpdateSeriesResults(carrying.SeriesId, updatedBy).ConfigureAwait(false);
+            }
         }
 
         private async Task SaveChartData(Series fullSeries)
@@ -1520,6 +1822,15 @@ namespace SailScores.Core.Services
         {
             var entries = new List<FlatChartPoint>();
             var lastRaceId = fullSeries.Races.OrderByDescending(r => r.Date).ThenByDescending(r => r.Order).FirstOrDefault()?.Id;
+            // The results' columns: races, or RaceSets (HMS) whose heats are removed together.
+            var columns = (fullSeries.Results?.Races ?? fullSeries.Races).ToList();
+            var combined = columns.OfType<RaceSetColumn>().Any();
+            var lastColumnId = columns.OrderByDescending(r => r.Date).ThenByDescending(r => r.Order).FirstOrDefault()?.Id;
+            var chartColumns = columns
+                .Where(r => r.State == null || r.State == RaceState.Raced
+                    || r.State == RaceState.Preliminary
+                    || r.Id == lastColumnId)
+                .ToList();
             entries.AddRange(GetChartDataPoints(fullSeries));
             fullSeries.Races = fullSeries.Races
                 .Where(r => r.State == null || r.State == Api.Enumerations.RaceState.Raced
@@ -1529,13 +1840,20 @@ namespace SailScores.Core.Services
             var copyOfRaces = fullSeries.Races.ToList();
             var copyOfCompetitors = fullSeries.Competitors.ToList();
 
-            var racesToRemove = fullSeries.Races.OrderByDescending(r => r.Date).ThenByDescending(r => r.Order)
+            Guid ColumnOf(Race race) => combined && race.RaceSetId != null ? race.RaceSetId.Value : race.Id;
+            var racesToRemove = fullSeries.Races
+                .GroupBy(ColumnOf)
+                .OrderByDescending(g => g.Max(r => r.Date))
+                .ThenByDescending(g => g.Max(r => r.Order))
                 .ToList();
-            foreach (var race in racesToRemove)
+            foreach (var column in racesToRemove)
             {
-                if (race != racesToRemove.Last())
+                if (column != racesToRemove.Last())
                 {
-                    fullSeries.Races.Remove(race);
+                    foreach (var race in column)
+                    {
+                        fullSeries.Races.Remove(race);
+                    }
                     if (fullSeries.Races.Count > 0)
                     {
                         await CalculateScoresAsync(fullSeries, false)
@@ -1551,7 +1869,7 @@ namespace SailScores.Core.Services
 
             return new FlatChartData
             {
-                Races = FlattenRaces(fullSeries),
+                Races = FlattenRaces(fullSeries, chartColumns),
                 Competitors = FlattenCompetitors(fullSeries),
                 IsLowPoints = isLowPoint,
                 Entries = entries
@@ -1560,7 +1878,8 @@ namespace SailScores.Core.Services
 
         private IEnumerable<FlatChartPoint> GetChartDataPoints(Series fullSeries)
         {
-            var lastRaceId = fullSeries.Races.OrderByDescending(r => r.Date).ThenByDescending(r => r.Order).FirstOrDefault()?.Id;
+            var lastRaceId = (fullSeries.Results?.Races ?? fullSeries.Races)
+                .OrderByDescending(r => r.Date).ThenByDescending(r => r.Order).FirstOrDefault()?.Id;
             if (lastRaceId == null)
             {
                 yield break;

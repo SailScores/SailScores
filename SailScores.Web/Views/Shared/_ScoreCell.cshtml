@@ -1,5 +1,6 @@
 @using Humanizer
 @using SailScores.Api.Enumerations
+@using SailScores.Web.Extensions
 
 @model SailScores.Web.Models.SailScores.ScoreCellViewModel
 @{
@@ -94,7 +95,8 @@
                    && Model.ScoreCodesUsed.ContainsKey(Model.Result.Code))
                 {
                     var muteText = isUncountedDnc ? "discardmuted" : "";
-                    @Html.Raw($"<span title=\"{Model.ScoreCodesUsed[Model.Result.Code].Description}\" class=\"{muteText}\">")
+                    var codeTitle = System.Net.WebUtility.HtmlEncode(Model.ScoreCodesUsed[Model.Result.Code].DisplayDescription());
+                    @Html.Raw($"<span title=\"{codeTitle}\" class=\"{muteText}\">")
                 }
                 @Model.Result.Code 
                 @if (Model.Result.Code != null
@@ -113,6 +115,11 @@
                     <span data-bs-html="true" title="@Html.Raw(tooltipText)">@((Model.Result.ScoreValue ?? Model.Result.Place)?.ToString("0.##"))</span>
                 } else if (showPoints) {
                     @((Model.Result.ScoreValue ?? Model.Result.Place)?.ToString("0.##"))
+                }
+                @* A RaceSet column: the heat the boat was scored in. *@
+                @if (!String.IsNullOrEmpty(Model.Result.StartName))
+                {
+                    <small class="text-muted start-name">@Model.Result.StartName</small>
                 }
                 @if (parenDiscard)
                 {

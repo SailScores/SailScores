@@ -281,6 +281,7 @@ SailScores.Web/appsettings.Development.json
 SailScores.Web/appsettings.ApplicationInsights.json
 SailScores.Database/appsettings.Development.json
 SailScores.Database/appsettings.*.json
+SailScores.Test.Playwright/appSettings.Local.json
 
 # TypeScript compiled output
 SailScores.Web/wwwroot/js/**/*.js
@@ -321,3 +322,9 @@ SailScores.Web/appsettings.Development.json
 
 # Snapshot test output awaiting review
 *.received.json
+
+# MYA HMS source documents: copyright MYA, kept local for reference only
+docs/ScoringSystems/HMS/mya-source/
+
+# Anzam SHRS source documents: copyright CSF - RSD, kept local for reference only
+docs/ScoringSystems/SHRS/source/

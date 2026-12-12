@@ -15,6 +15,9 @@ public class FleetBackup
     public string NickName { get; set; }
     public string Description { get; set; }
     public bool? IsActive { get; set; }
+
+    // Null in backups made before it was backed up: restored as shown.
+    public bool? IsHidden { get; set; }
     public FleetType FleetType { get; set; }
     
     /// <summary>

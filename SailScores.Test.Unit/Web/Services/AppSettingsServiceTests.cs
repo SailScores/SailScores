@@ -68,4 +68,47 @@ public class AppSettingsServiceTests
 
         Assert.Null(result);
     }
+
+    [Theory]
+    [InlineData("https://sailscores.azurewebsites.net/LHYC/Race", true)]
+    [InlineData("http://sailscores.azurewebsites.net/LHYC/Race", true)]
+    [InlineData("https://SAILSCORES.azurewebsites.net/LHYC", true)]
+    [InlineData("https://www.sailscores.com/LHYC", true)]
+    [InlineData("https://elsewhere.example/", false)]
+    [InlineData("https://www.sailscores.com.elsewhere.example/", false)]
+    [InlineData("https://www.sailscores.com@elsewhere.example/", false)]
+    [InlineData("https://www.sailscores.com:8443/LHYC", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("/LHYC/Race", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsSameHostUrl_Url_MatchesOnlyThisSite(string url, bool expected)
+    {
+        var request = MakeRequest("/LHYC/Race/Create", host: "sailscores.azurewebsites.net");
+
+        var result = MakeService("www.sailscores.com").IsSameHostUrl(request, url);
+
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void IsSameHostUrl_NoPreferredHost_MatchesRequestHostOnly()
+    {
+        var service = MakeService();
+        var request = MakeRequest("/LHYC/Race/Create");
+
+        Assert.True(service.IsSameHostUrl(request, "https://www.sailscores.com/LHYC"));
+        Assert.False(service.IsSameHostUrl(request, "https://elsewhere.example/"));
+    }
+
+    [Fact]
+    public void IsSameHostUrl_GetPreferredUriResult_ReturnsTrue()
+    {
+        var service = MakeService("www.sailscores.com");
+        var request = MakeRequest("/LHYC/Race", host: "sailscores.azurewebsites.net");
+
+        var url = service.GetPreferredUri(request);
+
+        Assert.True(service.IsSameHostUrl(request, url));
+    }
 }

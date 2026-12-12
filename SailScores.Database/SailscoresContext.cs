@@ -25,6 +25,13 @@ public class SailScoresContext : DbContext, ISailScoresContext
     public DbSet<Season> Seasons { get; set; }
     public DbSet<Series> Series { get; set; }
     public DbSet<Race> Races { get; set; }
+    public DbSet<RaceSet> RaceSets { get; set; }
+    public DbSet<RaceEntry> RaceEntries { get; set; }
+    public DbSet<Team> Teams { get; set; }
+    public DbSet<TeamMember> TeamMembers { get; set; }
+    public DbSet<RaceTeam> RaceTeams { get; set; }
+    public DbSet<TeamStage> TeamStages { get; set; }
+    public DbSet<TeamPenalty> TeamPenalties { get; set; }
     public DbSet<Score> Scores { get; set; }
     public DbSet<Regatta> Regattas { get; set; }
     public DbSet<Announcement> Announcements { get; set; }
@@ -319,6 +326,126 @@ public class SailScoresContext : DbContext, ISailScoresContext
             .HasOne(s => s.Season)
             .WithMany(s => s.Series)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Deleting a series deletes its RaceSets. A RaceSet's races aren't deleted with it:
+        // clear Race.RaceSetId first (SeriesService.Delete, RaceSetService.DeleteAsync).
+        modelBuilder.Entity<RaceSet>()
+            .HasOne(rs => rs.Series)
+            .WithMany(s => s.RaceSets)
+            .HasForeignKey(rs => rs.SeriesId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Race>()
+            .HasOne(r => r.RaceSet)
+            .WithMany(rs => rs.Races)
+            .HasForeignKey(r => r.RaceSetId)
+            .OnDelete(DeleteBehavior.ClientSetNull);
+
+        // A heat's entries go with it. A competitor with entries isn't deleted by the database:
+        // CompetitorService and MergeService remove or move them first.
+        modelBuilder.Entity<RaceEntry>()
+            .HasOne(e => e.Race)
+            .WithMany()
+            .HasForeignKey(e => e.RaceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RaceEntry>()
+            .HasOne(e => e.Competitor)
+            .WithMany()
+            .HasForeignKey(e => e.CompetitorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<RaceEntry>()
+            .HasIndex(e => new { e.RaceId, e.CompetitorId })
+            .IsUnique();
+
+        modelBuilder.Entity<RaceEntry>()
+            .Property(e => e.Reason)
+            .HasConversion(
+                v => v.ToString(),
+                v => (RaceEntryReason)Enum.Parse(typeof(RaceEntryReason), v));
+
+        // Team racing. A regatta's teams and their members go with it. A team in a race isn't
+        // deleted by the database (two cascade paths from Clubs): RegattaService and the club
+        // reset remove RaceTeams first, leaving the races as ordinary races. A competitor in a
+        // team isn't deleted by the database either: CompetitorService and MergeService remove
+        // or move the membership first.
+        modelBuilder.Entity<Team>()
+            .HasOne(t => t.Regatta)
+            .WithMany(r => r.Teams)
+            .HasForeignKey(t => t.RegattaId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TeamMember>()
+            .HasOne(m => m.Team)
+            .WithMany(t => t.Members)
+            .HasForeignKey(m => m.TeamId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TeamMember>()
+            .HasOne(m => m.Competitor)
+            .WithMany()
+            .HasForeignKey(m => m.CompetitorId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TeamMember>()
+            .HasIndex(m => new { m.TeamId, m.CompetitorId })
+            .IsUnique();
+
+        modelBuilder.Entity<RaceTeam>()
+            .HasOne(rt => rt.Race)
+            .WithMany()
+            .HasForeignKey(rt => rt.RaceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RaceTeam>()
+            .HasOne(rt => rt.Team)
+            .WithMany()
+            .HasForeignKey(rt => rt.TeamId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // One team on each side of a race.
+        modelBuilder.Entity<RaceTeam>()
+            .HasIndex(rt => new { rt.RaceId, rt.Side })
+            .IsUnique();
+
+        modelBuilder.Entity<RaceTeam>()
+            .HasIndex(rt => new { rt.RaceId, rt.TeamId })
+            .IsUnique();
+
+        // A stage's settings and penalties go with its series. A penalty's team isn't deleted
+        // by the database (two cascade paths from Clubs): TeamService, RegattaService and the
+        // club reset remove the team's penalties first.
+        modelBuilder.Entity<TeamStage>()
+            .HasKey(s => s.SeriesId);
+
+        modelBuilder.Entity<TeamStage>()
+            .HasOne(s => s.Series)
+            .WithOne()
+            .HasForeignKey<TeamStage>(s => s.SeriesId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TeamPenalty>()
+            .HasOne(p => p.Series)
+            .WithMany()
+            .HasForeignKey(p => p.SeriesId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TeamPenalty>()
+            .HasOne(p => p.Team)
+            .WithMany()
+            .HasForeignKey(p => p.TeamId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<TeamPenalty>()
+            .Property(p => p.WinsDeducted)
+            .HasColumnType("decimal(6, 2)");
+
+        modelBuilder.Entity<RaceTeam>()
+            .Property(rt => rt.Side)
+            .HasConversion(
+                v => v.ToString(),
+                v => (TeamSide)Enum.Parse(typeof(TeamSide), v));
 
         modelBuilder.Entity<Series>()
             .Property(e => e.UpdatedDate)

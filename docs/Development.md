@@ -23,7 +23,7 @@ To run the database in a Docker container:
 ## Running the Code
 
 Clone the project from [GitHub](https://github.com/SailScores/SailScores/)
-Open Visual Studio, "Open a project or solution" and select the SailScores.sln file.
+Open Visual Studio, "Open a project or solution" and select the SailScores.slnx file.
 In the Solution Explorer window in Visual Studio, expand the "SailScores.Web" project and then double click on appsetttings.json to open that file. Make sure the DefaultConnection under ConnectionStrings points at the database server you will use for development. For a Docker container, something like this should work:
 
     "DefaultConnection": "Server=localhost;Database=sailscores;User Id=sa;password=P@ssw0rd;MultipleActiveResultSets=true"

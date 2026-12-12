@@ -12,6 +12,8 @@ public class ClubSummaryViewModel
 
     public bool CanEdit { get; set; }
 
+    public bool IsClubAdmin { get; set; }
+
     [Required]
     [StringLength(200)]
     public String Name { get; set; }

@@ -11,6 +11,8 @@ public class FleetService : IFleetService
     private readonly Core.Services.IFleetService _coreFleetService;
     private readonly Core.Services.ICompetitorService _coreCompetitorService;
     private readonly IRegattaService _regattaService;
+    private readonly ITeamPageService _teamPageService;
+    private readonly Core.Services.IScoringService _scoringService;
     private readonly IMapper _mapper;
 
     public FleetService(
@@ -18,8 +20,12 @@ public class FleetService : IFleetService
         Core.Services.IFleetService coreFleetService,
         Core.Services.ICompetitorService coreCompetitorService,
         IRegattaService regattaService,
+        ITeamPageService teamPageService,
+        Core.Services.IScoringService scoringService,
         IMapper mapper)
     {
+        _teamPageService = teamPageService;
+        _scoringService = scoringService;
         _coreClubService = clubService;
         _coreFleetService = coreFleetService;
         _coreCompetitorService = coreCompetitorService;
@@ -50,6 +56,10 @@ public class FleetService : IFleetService
     public async Task<Fleet> GetFleet(Guid fleetId)
     {
         var coreObject = await _coreFleetService.Get(fleetId);
+        if (coreObject == null)
+        {
+            return null;
+        }
         var regatta = await _regattaService.GetRegattaForFleet(fleetId);
 
         coreObject.Regatta = regatta;
@@ -62,6 +72,9 @@ public class FleetService : IFleetService
     {
         await _coreFleetService.Delete(fleetId);
     }
+
+    public async Task<bool> IsClubRegattaAsync(Guid clubId, Guid regattaId) =>
+        (await _regattaService.GetRegattaAsync(regattaId))?.ClubId == clubId;
 
     public async Task SaveNew(FleetWithOptionsViewModel fleet)
     {
@@ -130,6 +143,9 @@ public class FleetService : IFleetService
         vm.CompetitorBoatClassOptions = vm.BoatClassOptions.OrderBy(c => c.Name);
         vm.CompetitorOptions =
             await _coreCompetitorService.GetCompetitorsAsync(clubId, null, true);
+        vm.FleetFilterOptions = GetFleetFilterOptions(
+            await _coreClubService.GetAllFleets(clubId),
+            vm.CompetitorOptions);
 
         vm.RegattaId = regattaId;
         vm.IsActive = true;
@@ -138,9 +154,69 @@ public class FleetService : IFleetService
         {
             var regatta = await _regattaService.GetRegattaAsync(regattaId.Value);
             vm.Regatta = _mapper.Map<RegattaSummaryViewModel>(regatta);
-            vm.SuggestedFullName = $"{regatta.Season.Name} {regatta.Name} <Class Name>";
+            vm.IsTeamRacing = await _teamPageService.IsTeamRacingAsync(regattaId.Value);
+            // A team event is one fleet of every team's boats, not a fleet per class.
+            vm.SuggestedFullName = vm.IsTeamRacing
+                ? $"{regatta.Season.Name} {regatta.Name} Teams"
+                : $"{regatta.Season.Name} {regatta.Name} <Class Name>";
+            if (vm.IsTeamRacing)
+            {
+                vm.FleetType = Api.Enumerations.FleetType.SelectedBoats;
+                vm.NickName = TeamPageService.TeamFleetNickName;
+            }
+            vm.IsShrs = await IsShrsAsync(regatta);
         }
         return vm;
+    }
+
+    // Whether the regatta is scored by SHRS: its own scoring system, else the club's or season's
+    // default.
+    private async Task<bool> IsShrsAsync(Regatta regatta)
+    {
+        var systemId = regatta.ScoringSystemId is Guid id && id != Guid.Empty
+            ? id
+            : await _scoringService.GetDefaultScoringSystemIdAsync(regatta.ClubId, regatta.Season?.Id);
+        var system = systemId.HasValue ? await _scoringService.GetScoringSystemAsync(systemId.Value) : null;
+        return system != null
+            && (Core.Scoring.ScoringCalculatorRegistry.Get(system.CalculatorType)?.ShrsHeatDivision ?? false);
+    }
+
+    // Fleets that name their boats, directly or by class, with the competitors in each. A
+    // whole-club fleet would match everyone, so it isn't offered. Active fleets come first.
+    public static IList<FleetFilterOption> GetFleetFilterOptions(
+        IEnumerable<Fleet> fleets,
+        IEnumerable<Competitor> competitors)
+    {
+        var competitorList = competitors?.ToList() ?? new List<Competitor>();
+        var options = new List<FleetFilterOption>();
+        foreach (var fleet in fleets ?? Enumerable.Empty<Fleet>())
+        {
+            IEnumerable<Guid> ids;
+            if (fleet.FleetType == Api.Enumerations.FleetType.SelectedBoats)
+            {
+                ids = (fleet.Competitors ?? new List<Competitor>()).Select(c => c.Id);
+            }
+            else if (fleet.FleetType == Api.Enumerations.FleetType.SelectedClasses)
+            {
+                var classIds = (fleet.BoatClasses ?? new List<BoatClass>()).Select(c => c.Id).ToHashSet();
+                ids = competitorList.Where(c => classIds.Contains(c.BoatClassId)).Select(c => c.Id);
+            }
+            else
+            {
+                continue;
+            }
+            options.Add(new FleetFilterOption
+            {
+                Id = fleet.Id,
+                Name = fleet.Name,
+                IsActive = fleet.IsActive,
+                CompetitorIds = ids.Distinct().ToList()
+            });
+        }
+        return options
+            .OrderByDescending(o => o.IsActive)
+            .ThenBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     public async Task<FleetManagementViewModel> GetFleetManagementViewModel(string clubInitials)

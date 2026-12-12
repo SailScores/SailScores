@@ -38,6 +38,12 @@ namespace SailScores.Api.Enumerations
         [Display(Name = "Wawasee 2026")]
         Wawasee2026 = 17,
         [Display(Name = "Appendix B Windsurfing")]
-        AppendixBWindsurfing = 18
+        AppendixBWindsurfing = 18,
+        [Display(Name = "HMS 2022")]
+        Hms2022 = 19,
+        [Display(Name = "Team Racing (Appendix D)")]
+        TeamRacingAppendixD = 20,
+        [Display(Name = "SHRS 2026")]
+        Shrs2026 = 21
     }
 }

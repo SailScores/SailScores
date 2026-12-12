@@ -5,6 +5,7 @@ using SailScores.Core.Scoring.Eligibility;
 using SailScores.Core.Scoring.Formulas;
 using SailScores.Core.Scoring.Glossary;
 using SailScores.Core.Scoring.RacePoints;
+using SailScores.Core.Scoring.RaceSets;
 using SailScores.Core.Scoring.Tiebreaks;
 using SailScores.Core.Scoring.Totals;
 
@@ -14,6 +15,7 @@ namespace SailScores.Core.Scoring;
 // recipe is built in Scoring/Systems/ and registered in ScoringCalculatorRegistry.
 //
 // The steps, in the order they run for each competitor, then for the series:
+//   RaceSets     each RaceSet's heats become one column (null: heats score as races)
 //   RacePoints   points for each finish
 //   (code limits, missing results scored as DefaultCode: the same for every system)
 //   Formulas     score code formulas (FIX, PLC%, AVE...)
@@ -26,6 +28,10 @@ public sealed class ScoringRecipe
 {
     // Shown in tests and diagnostics, e.g. "Appendix A, First = 0".
     public required string Name { get; init; }
+
+    // Scores each RaceSet as one column of the series (HMS). Null: a RaceSet's heats are
+    // scored as ordinary races.
+    public RaceSetCombining RaceSets { get; init; }
 
     public required IRacePointsRule RacePoints { get; init; }
 

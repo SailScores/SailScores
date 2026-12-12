@@ -1,0 +1,61 @@
+@model FleetBoardViewModel
+
+@{
+    ViewData["Title"] = $"Fleet board - {Model.SeriesName}";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var contentUrl = Url.Action("BoardContent", new { clubInitials = Model.ClubInitials, id = Model.SeriesId, display = Model.Display ? true : (bool?)null });
+    var boardUrl = Url.Action("Board", new { clubInitials = Model.ClubInitials, id = Model.SeriesId });
+    var displayUrl = Url.Action("Board", new { clubInitials = Model.ClubInitials, id = Model.SeriesId, display = true });
+    if (Model.Display)
+    {
+        // A shared screen: the full width, without the site's header and footer (scss/_fleet-board.scss).
+        ViewData["WideLayout"] = true;
+    }
+}
+
+<div id="fleetBoard" class="fleet-board @(Model.Display ? "fleet-board-display" : "")"
+     data-content-url="@contentUrl"
+     data-refresh-seconds="@Model.RefreshSeconds"
+     data-display="@(Model.Display ? "true" : "false")"
+     data-etag="&quot;@Model.Version&quot;">
+    @if (Model.Display)
+    {
+        <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1 fleet-board-display-head">
+            <h1 class="mb-0">@Model.SeriesName</h1>
+            <span id="fleetBoardStatus" role="status" aria-live="polite">Updates every @Model.RefreshSeconds seconds.</span>
+            <span class="ms-auto d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-fullscreen hidden>
+                    <span class="fas fa-expand me-1" aria-hidden="true"></span>Full screen
+                </button>
+                <a class="btn btn-sm btn-link" href="@boardUrl">Exit display</a>
+            </span>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+            <h1 class="h3 mb-0">Fleet board</h1>
+            <a href="@Model.SeriesPath">@Model.SeriesName</a>
+            <a class="btn btn-sm btn-outline-primary ms-auto" href="@displayUrl"
+               title="Large type for a screen on shore: the @Model.RaceLabel.ToLowerInvariant() sailing and the one after">
+                <span class="fas fa-tv me-1" aria-hidden="true"></span>Show on a screen
+            </a>
+        </div>
+        <p class="small text-muted mb-2">
+            <span id="fleetBoardStatus" role="status" aria-live="polite">Updates every @Model.RefreshSeconds seconds.</span>
+            <span aria-hidden="true">·</span>
+            @(Model.IsShrs
+                ? Model.IsFinal
+                    ? "Each finals fleet sails its own races."
+                    : $"{Model.RaceLabel}s move by the heat movement table after each race."
+                : $"{Model.RaceLabel}s sail from the lowest up; the first boats in each move up to the next.")
+        </p>
+    }
+    <div id="fleetBoardContent">
+        <partial name="_FleetBoardContent" model="Model" />
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/fleetBoard.min.js" asp-append-version="true"></script>
+}

@@ -85,22 +85,8 @@ public class CompetitorController : Controller
         var canEdit = await _authService.CanUserEditRaces(User, clubInitials);
         var clubId = await _clubService.GetClubId(clubInitials);
         
-        IList<CompetitorIndexViewModel> competitors;
-        
-        if (fleetId.HasValue)
-        {
-            var fleetCompetitors = await _competitorService.GetCompetitorsForFleetAsync(
-                clubId, 
-                fleetId.Value, 
-                canEdit);
-            var competitorList = fleetCompetitors.SelectMany(kvp => kvp.Value).ToList();
-            competitors = _mapper.Map<IList<CompetitorIndexViewModel>>(competitorList);
-        }
-        else
-        {
-            competitors = await _competitorService
-                .GetCompetitorsWithDeletableInfoAsync(clubInitials, canEdit);
-        }
+        var competitors = await _competitorService
+            .GetCompetitorsWithDeletableInfoAsync(clubInitials, canEdit, fleetId);
         
         var fleets = (await _clubService.GetAllFleets(clubId))
             .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats 
@@ -297,11 +283,7 @@ public class CompetitorController : Controller
                 await SaveCustomFieldValuesAsync(competitor.Id, competitor);
             }
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Competitor");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Competitor");
         }
         catch
         {
@@ -404,11 +386,7 @@ public class CompetitorController : Controller
             string username = await GetUserStringAsync();
             await _competitorService.SaveAsync(competitorsVm, clubId, username);
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Competitor");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Competitor");
         }
         catch
         {

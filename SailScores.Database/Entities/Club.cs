@@ -17,6 +17,8 @@ public class Club
     public Guid? LogoFileId { get; set; }
     public bool IsHidden { get; set; }
     public bool? ShowClubInResults { get; set; }
+    // Off keeps sailor names out of link previews and turns off generated results images.
+    public bool ShowResultsInLinkPreviews { get; set; } = true;
 
     [StringLength(150)]
     public String Url { get; set; }
@@ -27,7 +29,10 @@ public class Club
     public String DefaultDateFormat { get; set; }
 
     public bool? UseAdvancedFeatures { get; set; }
-    public bool? UseExperimentalFeatures { get; set; }
+    // Features being piloted with this club: ClubFeature keys, comma-separated
+    // (SailScores.Core/Model/ClubFeature.cs). Set by a site admin; unknown keys are ignored.
+    [StringLength(400)]
+    public String Features { get; set; }
     public DateTime? AdvancedFeaturesEnabledDate { get; set; }
     [StringLength(20)]
     public String SubscriptionType { get; set; }

@@ -78,7 +78,7 @@ function getCompetitors(clubId: string) {
 }
 
 function addMissingToCompetitorList() {
-    const oldIds = $("#CompetitorIds>option").toArray().map((e) => (e as HTMLOptionElement).value);
+    const oldIds = $("#competitorIds>option").toArray().map((e) => (e as HTMLOptionElement).value);
     const missing = allCompetitors.filter(c => $.inArray('' + c.id, oldIds)=== -1);
 
     var compSelect = document.getElementById("competitorIds") as HTMLSelectElement;
@@ -95,7 +95,13 @@ function addMissingToCompetitorList() {
                 break;
             }
         }
-        compSelect.options.add(new Option(newText, "" + missing[j].id), compSelect.options[beforeIndex]);
+        const option = new Option(newText, "" + missing[j].id);
+        // The competitor filter (fleetCompetitorFilterPage.ts) reads these.
+        option.dataset.classId = missing[j].boatClassId ?? "";
+        option.dataset.active = missing[j].isActive === false ? "False" : "True";
+        option.dataset.sailNumber = missing[j].sailNumber ?? "";
+        option.dataset.altSailNumber = missing[j].alternativeSailNumber ?? "";
+        compSelect.options.add(option, compSelect.options[beforeIndex]);
     }
     //$("#CompetitorIds").selectpicker("refresh");
     var modal = $("#createCompetitor");

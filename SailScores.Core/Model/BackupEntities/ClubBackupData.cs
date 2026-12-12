@@ -20,12 +20,16 @@ public class ClubBackupData
     public string HomePageDescription { get; set; }
     public bool IsHidden { get; set; }
     public bool? ShowClubInResults { get; set; }
+    // Null in backups made before this setting existed; those restore as on.
+    public bool? ShowResultsInLinkPreviews { get; set; }
     public bool? ShowCalendarInNav { get; set; }
     public string Url { get; set; }
     public string Locale { get; set; }
     public string DefaultDateFormat { get; set; }
     public bool? UseAdvancedFeatures { get; set; }
-    public bool? UseExperimentalFeatures { get; set; }
+    // Site admin settings, like UseAdvancedFeatures: kept here so backups cover every club field,
+    // but neither written nor restored, so a backup can't turn a feature on.
+    public string Features { get; set; }
     public DateTime? AdvancedFeaturesEnabledDate { get; set; }
     public string SubscriptionType { get; set; }
     public int? DefaultRaceDateOffset { get; set; }
@@ -50,8 +54,11 @@ public class ClubBackupData
     public IList<HandicapSystemBackup> HandicapSystems { get; set; }
     public IList<CompetitorHandicapBackup> CompetitorHandicaps { get; set; }
     public IList<SeriesBackup> Series { get; set; }
+    public IList<RaceSetBackup> RaceSets { get; set; }
     public IList<RaceBackup> Races { get; set; }
     public IList<RegattaBackup> Regattas { get; set; }
+    public IList<TeamBackup> Teams { get; set; }
+    public IList<TeamStageBackup> TeamStages { get; set; }
     public IList<AnnouncementBackup> Announcements { get; set; }
     public IList<DocumentBackup> Documents { get; set; }
     public IList<ClubSequenceBackup> ClubSequences { get; set; }
@@ -63,6 +70,13 @@ public class ClubBackupData
     public IList<HistoricalResultsBackup> HistoricalResults { get; set; }
     public IList<ChangeTypeBackup> ChangeTypes { get; set; }
     public IList<CompetitorChangeBackup> CompetitorChanges { get; set; }
+
+    // Null in a backup made before these were backed up. Restoring one then leaves the club's
+    // custom field definitions and results templates as they are.
+    public IList<ClassHandicapBackup> ClassHandicaps { get; set; }
+    public IList<CompetitorFieldDefinitionBackup> CompetitorFieldDefinitions { get; set; }
+    public IList<CompetitorFieldValueBackup> CompetitorFieldValues { get; set; }
+    public IList<SeriesResultsTemplateBackup> SeriesResultsTemplates { get; set; }
 
     // Default scoring system name for reference
     public string DefaultScoringSystemName { get; set; }

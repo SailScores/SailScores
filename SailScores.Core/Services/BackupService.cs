@@ -41,6 +41,7 @@ public class BackupService : IBackupService
         public string HomePageDescription { get; set; }
         public bool IsHidden { get; set; }
         public bool? ShowClubInResults { get; set; }
+        public bool? ShowResultsInLinkPreviews { get; set; }
         public bool? ShowCalendarInNav { get; set; }
         public string Url { get; set; }
         public string Locale { get; set; }
@@ -154,6 +155,7 @@ public class BackupService : IBackupService
             HomePageDescription = club.HomePageDescription,
             IsHidden = club.IsHidden,
             ShowClubInResults = club.ShowClubInResults,
+            ShowResultsInLinkPreviews = club.ShowResultsInLinkPreviews,
             ShowCalendarInNav = club.ShowCalendarInNav,
             Url = club.Url,
             Locale = club.Locale,
@@ -325,6 +327,7 @@ public class BackupService : IBackupService
             NickName = f.NickName,
             Description = f.Description,
             IsActive = f.IsActive,
+            IsHidden = f.IsHidden,
             FleetType = f.FleetType,
             BoatClassIds = f.FleetBoatClasses?.Select(fbc => fbc.BoatClassId).ToList() ?? new List<Guid>(),
             DefaultHandicapSystemName = f.DefaultHandicapSystem?.Name
@@ -393,8 +396,25 @@ public class BackupService : IBackupService
             StartDate = s.StartDate,
             EndDate = s.EndDate,
             SeasonId = s.Season?.Id,
+            SeriesResultsTemplateId = s.SeriesResultsTemplateId,
             ChildrenSeriesIds = s.ChildLinks?.Select(cl => cl.ChildSeriesId).ToList() ?? new List<Guid>(),
             ParentSeriesIds = s.ParentLinks?.Select(pl => pl.ParentSeriesId).ToList() ?? new List<Guid>()
+        }).ToList();
+
+        var raceSets = await _dbContext.RaceSets
+            .Where(rs => rs.ClubId == clubId)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        backup.RaceSets = raceSets.Select(rs => new RaceSetBackup
+        {
+            Id = rs.Id,
+            SeriesId = rs.SeriesId,
+            Number = rs.Number,
+            Name = rs.Name,
+            Settings = rs.Settings,
+            UpdatedDate = rs.UpdatedDate,
+            UpdatedBy = rs.UpdatedBy
         }).ToList();
 
         // Races with scores, weather, and series associations (batched to limit DTU usage)
@@ -429,6 +449,22 @@ public class BackupService : IBackupService
 
             _logger.LogDebug("Race batch {BatchNumber} loaded {Count} races in {ElapsedMs}ms", batchNumber, raceBatch.Count, batchStopwatch.ElapsedMilliseconds);
 
+            var entriesByRace = (await _dbContext.RaceEntries
+                .Where(e => batch.Contains(e.RaceId))
+                .AsNoTracking()
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+                .GroupBy(e => e.RaceId)
+                .ToDictionary(g => g.Key, g => g.OrderBy(e => e.Order).ToList());
+
+            var teamsByRace = (await _dbContext.RaceTeams
+                .Where(rt => batch.Contains(rt.RaceId))
+                .AsNoTracking()
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+                .GroupBy(rt => rt.RaceId)
+                .ToDictionary(g => g.Key, g => g.OrderBy(rt => rt.Side).ToList());
+
             allRaceBackups.AddRange(raceBatch.Select(r => new RaceBackup
             {
                 Id = r.Id,
@@ -442,6 +478,11 @@ public class BackupService : IBackupService
                 UpdatedBy = r.UpdatedBy,
                 StartTime = r.StartTime,
                 TrackTimes = r.TrackTimes,
+                CourseDistance = r.CourseDistance,
+                RaceSetId = r.RaceSetId,
+                StartName = r.StartName,
+                StartRank = r.StartRank,
+                Flight = r.Flight,
                 FleetId = r.Fleet?.Id,
                 Weather = r.Weather != null ? new WeatherBackup
                 {
@@ -468,13 +509,79 @@ public class BackupService : IBackupService
                     Place = sc.Place,
                     Code = sc.Code,
                     CodePoints = sc.CodePoints,
+                    RaceSetPlace = sc.RaceSetPlace,
                     FinishTime = sc.FinishTime,
                     ElapsedTime = sc.ElapsedTime
                 }).ToList() ?? new List<ScoreBackup>(),
+                Entries = entriesByRace.TryGetValue(r.Id, out var entries)
+                    ? entries.Select(e => new RaceEntryBackup
+                    {
+                        CompetitorId = e.CompetitorId,
+                        Order = e.Order,
+                        Reason = e.Reason
+                    }).ToList()
+                    : null,
+                Teams = teamsByRace.TryGetValue(r.Id, out var raceTeams)
+                    ? raceTeams.Select(rt => new RaceTeamBackup
+                    {
+                        TeamId = rt.TeamId,
+                        Side = rt.Side
+                    }).ToList()
+                    : null,
                 SeriesIds = r.SeriesRaces?.Select(sr => sr.SeriesId).ToList() ?? new List<Guid>()
             }));
         }
         backup.Races = allRaceBackups;
+
+        // Team racing: each regatta's teams, with their boats.
+        var teams = await _dbContext.Teams
+            .Where(t => t.ClubId == clubId)
+            .Include(t => t.Members)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var penaltiesByTeam = (await _dbContext.TeamPenalties
+            .Where(p => p.Team.ClubId == clubId)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false))
+            .GroupBy(p => p.TeamId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        backup.Teams = teams.Count == 0
+            ? null
+            : teams.OrderBy(t => t.Order).Select(t => new TeamBackup
+            {
+                Id = t.Id,
+                RegattaId = t.RegattaId,
+                Name = t.Name,
+                ShortName = t.ShortName,
+                Order = t.Order,
+                MemberCompetitorIds = (t.Members ?? []).Select(m => m.CompetitorId).ToList(),
+                Penalties = penaltiesByTeam.TryGetValue(t.Id, out var penalties)
+                    ? penalties.Select(p => new TeamPenaltyBackup
+                    {
+                        SeriesId = p.SeriesId,
+                        WinsDeducted = p.WinsDeducted,
+                        Reason = p.Reason
+                    }).ToList()
+                    : null
+            }).ToList();
+
+        // Team racing stages' settings.
+        var teamStages = await _dbContext.TeamStages
+            .Where(s => s.Series.ClubId == clubId)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        backup.TeamStages = teamStages.Count == 0
+            ? null
+            : teamStages.Select(s => new TeamStageBackup
+            {
+                SeriesId = s.SeriesId,
+                IsCompleted = s.IsCompleted,
+                CarryForwardFromSeriesId = s.CarryForwardFromSeriesId,
+                DisplayOrder = s.DisplayOrder
+            }).ToList();
 
         // Regattas
         var regattas = await _dbContext.Regattas
@@ -687,6 +794,107 @@ public class BackupService : IBackupService
             ChangeTimeStamp = cc.ChangeTimeStamp,
             NewValue = cc.NewValue,
             Summary = cc.Summary
+        }).ToList();
+
+        // Class handicaps (the club's boat classes, in any handicap system)
+        var boatClassIds = boatClasses.Select(bc => bc.Id).ToList();
+        var classHandicaps = await _dbContext.ClassHandicaps
+            .Where(ch => boatClassIds.Contains(ch.BoatClassId))
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        backup.ClassHandicaps = classHandicaps.Select(ch => new ClassHandicapBackup
+        {
+            Id = ch.Id,
+            BoatClassId = ch.BoatClassId,
+            HandicapSystemId = ch.HandicapSystemId,
+            Value = ch.Value,
+            EffectiveFrom = ch.EffectiveFrom,
+            EffectiveTo = ch.EffectiveTo,
+            Notes = ch.Notes
+        }).ToList();
+
+        // Custom competitor fields and their values
+        var fieldDefinitions = await _dbContext.CompetitorFieldDefinitions
+            .Where(d => d.ClubId == clubId)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        backup.CompetitorFieldDefinitions = fieldDefinitions.Select(d => new CompetitorFieldDefinitionBackup
+        {
+            Id = d.Id,
+            Name = d.Name,
+            DisplayHeader = d.DisplayHeader,
+            DataType = d.DataType,
+            DisplayOrder = d.DisplayOrder,
+            IsActive = d.IsActive,
+            HighlyVisible = d.HighlyVisible
+        }).ToList();
+        var fieldValues = await _dbContext.CompetitorFieldValues
+            .Where(v => competitorIds.Contains(v.CompetitorId))
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        backup.CompetitorFieldValues = fieldValues.Select(v => new CompetitorFieldValueBackup
+        {
+            Id = v.Id,
+            CompetitorId = v.CompetitorId,
+            FieldDefinitionId = v.FieldDefinitionId,
+            Value = v.Value,
+            EffectiveFrom = v.EffectiveFrom,
+            EffectiveTo = v.EffectiveTo,
+            Notes = v.Notes
+        }).ToList();
+
+        // Series results templates
+        var templates = await _dbContext.SeriesResultsTemplates
+            .Where(t => t.ClubId == clubId)
+            .Include(t => t.CustomFields)
+            .Include(t => t.ScoreCodes)
+            .AsNoTracking()
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        backup.SeriesResultsTemplates = templates.Select(t => new SeriesResultsTemplateBackup
+        {
+            Id = t.Id,
+            Name = t.Name,
+            SailNumberVisibility = t.SailNumberVisibility,
+            SailNumberHeader = t.SailNumberHeader,
+            AlternativeSailNumberVisibility = t.AlternativeSailNumberVisibility,
+            AlternativeSailNumberHeader = t.AlternativeSailNumberHeader,
+            CompetitorNameVisibility = t.CompetitorNameVisibility,
+            CompetitorNameHeader = t.CompetitorNameHeader,
+            BoatNameVisibility = t.BoatNameVisibility,
+            BoatNameHeader = t.BoatNameHeader,
+            CompetitorClubVisibility = t.CompetitorClubVisibility,
+            CompetitorClubHeader = t.CompetitorClubHeader,
+            TotalHeader = t.TotalHeader,
+            ShowPreDiscardTotal = t.ShowPreDiscardTotal,
+            ShowClubLogo = t.ShowClubLogo,
+            PreDiscardTotalVisibility = t.PreDiscardTotalVisibility,
+            ParticipationVisibility = t.ParticipationVisibility,
+            HighlightTopThree = t.HighlightTopThree,
+            ColumnSeparators = t.ColumnSeparators,
+            RaceColumnsVisibility = t.RaceColumnsVisibility,
+            TotalsSeparator = t.TotalsSeparator,
+            ShowWeather = t.ShowWeather,
+            DiscardStrikethrough = t.DiscardStrikethrough,
+            DiscardFaded = t.DiscardFaded,
+            CustomFields = (t.CustomFields ?? []).Select(f => new SeriesResultsTemplateCustomFieldBackup
+            {
+                Id = f.Id,
+                FieldDefinitionId = f.FieldDefinitionId,
+                Visibility = f.Visibility,
+                DisplayOrder = f.DisplayOrder
+            }).ToList(),
+            ScoreCodes = (t.ScoreCodes ?? []).Select(c => new SeriesResultsTemplateScoreCodeBackup
+            {
+                Id = c.Id,
+                Code = c.Code,
+                Display = c.Display,
+                Faded = c.Faded
+            }).ToList()
         }).ToList();
 
         // Populate entity counts for validation
@@ -967,8 +1175,12 @@ public class BackupService : IBackupService
         var isRelational = _dbContext.Database.ProviderName?.Contains("InMemory") != true;
         IDbContextTransaction transaction = null;
 
+        int? originalTimeout = null;
         if (isRelational)
         {
+            // A large club's deletes and inserts can take longer than the default 30 seconds.
+            originalTimeout = _dbContext.Database.GetCommandTimeout();
+            _dbContext.Database.SetCommandTimeout(BackupCommandTimeout);
             transaction = await _dbContext.Database
                 .BeginTransactionAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -987,7 +1199,7 @@ public class BackupService : IBackupService
             }
 
             _logger.LogDebug("Deleting existing data for club {TargetClubId}", targetClubId);
-            await DeleteExistingClubDataAsync(targetClubId, cancellationToken).ConfigureAwait(false);
+            await DeleteExistingClubDataAsync(targetClubId, ReplacesClubSetup(backup), cancellationToken).ConfigureAwait(false);
 
             RestoreBoatClasses(backup, targetClubId);
             RestoreSeasons(backup, targetClubId);
@@ -996,6 +1208,9 @@ public class BackupService : IBackupService
             RestoreFleets(backup, targetClubId);
             RestoreCompetitors(backup, targetClubId);
             RestoreCompetitorHandicaps(backup);
+            RestoreClassHandicaps(backup);
+            RestoreCompetitorFields(backup, targetClubId);
+            RestoreSeriesResultsTemplates(backup, targetClubId);
 
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -1016,8 +1231,10 @@ public class BackupService : IBackupService
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
             RestoreSeriesLinks(backup);
+            RestoreRaceSets(backup, targetClubId);
             await RestoreRacesAsync(backup, targetClubId, cancellationToken).ConfigureAwait(false);
             await RestoreRegattasAsync(backup, targetClubId, cancellationToken).ConfigureAwait(false);
+            RestoreTeams(backup, targetClubId);
 
             RestoreAnnouncements(backup, targetClubId);
             RestoreDocuments(backup, targetClubId);
@@ -1025,7 +1242,7 @@ public class BackupService : IBackupService
             RestoreClubSequences(backup, targetClubId);
             RestoreForwarders(backup);
             RestoreSeriesResults(backup);
-            RestoreChangeTypes(backup);
+            await RestoreChangeTypesAsync(backup, cancellationToken).ConfigureAwait(false);
             RestoreCompetitorChanges(backup);
 
             await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -1062,6 +1279,10 @@ public class BackupService : IBackupService
             if (transaction != null)
             {
                 await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+            if (isRelational)
+            {
+                _dbContext.Database.SetCommandTimeout(originalTimeout);
             }
         }
     }
@@ -1124,7 +1345,7 @@ public class BackupService : IBackupService
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static void ApplyClubSettingsToEntity(
+    private void ApplyClubSettingsToEntity(
         ClubBackupData backup,
         Db.Club club,
         bool preserveClubName,
@@ -1139,8 +1360,10 @@ public class BackupService : IBackupService
         club.Url = backup.Url;
         club.Description = backup.Description;
         club.HomePageDescription = backup.HomePageDescription;
-        club.IsHidden = backup.IsHidden;
+        // A hidden club stays hidden: restoring a visible club's backup doesn't publish it.
+        club.IsHidden = club.IsHidden || backup.IsHidden;
         club.ShowClubInResults = backup.ShowClubInResults;
+        club.ShowResultsInLinkPreviews = backup.ShowResultsInLinkPreviews ?? true;
         club.ShowCalendarInNav = backup.ShowCalendarInNav;
         club.Locale = backup.Locale;
         club.DefaultDateFormat = backup.DefaultDateFormat;
@@ -1150,9 +1373,9 @@ public class BackupService : IBackupService
         club.DefaultScoringSystemId = defaultScoringSystemId;
         club.DefaultHandicapSystemId = defaultHandicapSystemId;
         club.EnableAlternativeSailNumbers = backup.EnableAlternativeSailNumbers;
-        club.DefaultSeriesResultsTemplateId = backup.DefaultSeriesResultsTemplateId;
-        club.DefaultRegattaSeriesResultsTemplateId = backup.DefaultRegattaSeriesResultsTemplateId;
-        club.DefaultSummarySeriesResultsTemplateId = backup.DefaultSummarySeriesResultsTemplateId;
+        club.DefaultSeriesResultsTemplateId = MapTemplateId(backup, backup.DefaultSeriesResultsTemplateId);
+        club.DefaultRegattaSeriesResultsTemplateId = MapTemplateId(backup, backup.DefaultRegattaSeriesResultsTemplateId);
+        club.DefaultSummarySeriesResultsTemplateId = MapTemplateId(backup, backup.DefaultSummarySeriesResultsTemplateId);
     }
 
     private static void AddBasicClubSettingsAssignments(
@@ -1171,7 +1394,9 @@ public class BackupService : IBackupService
             backup.Description ?? (object)DBNull.Value);
         AddAssignment(assignments, parameters, "HomePageDescription = @homePageDescription",
             "@homePageDescription", backup.HomePageDescription ?? (object)DBNull.Value);
-        AddAssignment(assignments, parameters, "IsHidden = @isHidden", "@isHidden", backup.IsHidden);
+        // A hidden club stays hidden: restoring a visible club's backup doesn't publish it.
+        AddAssignment(assignments, parameters, "IsHidden = CASE WHEN IsHidden = 1 THEN 1 ELSE @isHidden END",
+            "@isHidden", backup.IsHidden);
         AddAssignment(assignments, parameters, "Locale = @locale", "@locale",
             backup.Locale ?? (object)DBNull.Value);
         AddAssignment(assignments, parameters, "StatisticsDescription = @statisticsDescription",
@@ -1202,6 +1427,15 @@ public class BackupService : IBackupService
             "ShowClubInResults = @showClubInResults",
             "@showClubInResults",
             backup.ShowClubInResults ?? (object)DBNull.Value,
+            cancellationToken).ConfigureAwait(false);
+
+        await AddAssignmentIfColumnExistsAsync(
+            assignments,
+            parameters,
+            "ShowResultsInLinkPreviews",
+            "ShowResultsInLinkPreviews = @showResultsInLinkPreviews",
+            "@showResultsInLinkPreviews",
+            backup.ShowResultsInLinkPreviews ?? true,
             cancellationToken).ConfigureAwait(false);
 
         await AddAssignmentIfColumnExistsAsync(
@@ -1273,7 +1507,7 @@ public class BackupService : IBackupService
             "DefaultSeriesResultsTemplateId",
             "DefaultSeriesResultsTemplateId = @defaultSeriesResultsTemplateId",
             "@defaultSeriesResultsTemplateId",
-            backup.DefaultSeriesResultsTemplateId ?? (object)DBNull.Value,
+            MapTemplateId(backup, backup.DefaultSeriesResultsTemplateId) ?? (object)DBNull.Value,
             cancellationToken).ConfigureAwait(false);
 
         await AddAssignmentIfColumnExistsAsync(
@@ -1282,7 +1516,7 @@ public class BackupService : IBackupService
             "DefaultRegattaSeriesResultsTemplateId",
             "DefaultRegattaSeriesResultsTemplateId = @defaultRegattaSeriesResultsTemplateId",
             "@defaultRegattaSeriesResultsTemplateId",
-            backup.DefaultRegattaSeriesResultsTemplateId ?? (object)DBNull.Value,
+            MapTemplateId(backup, backup.DefaultRegattaSeriesResultsTemplateId) ?? (object)DBNull.Value,
             cancellationToken).ConfigureAwait(false);
 
         await AddAssignmentIfColumnExistsAsync(
@@ -1291,7 +1525,7 @@ public class BackupService : IBackupService
             "DefaultSummarySeriesResultsTemplateId",
             "DefaultSummarySeriesResultsTemplateId = @defaultSummarySeriesResultsTemplateId",
             "@defaultSummarySeriesResultsTemplateId",
-            backup.DefaultSummarySeriesResultsTemplateId ?? (object)DBNull.Value,
+            MapTemplateId(backup, backup.DefaultSummarySeriesResultsTemplateId) ?? (object)DBNull.Value,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -1390,6 +1624,7 @@ public class BackupService : IBackupService
             HomePageDescription = club.HomePageDescription,
             IsHidden = club.IsHidden,
             ShowClubInResults = club.ShowClubInResults,
+            ShowResultsInLinkPreviews = club.ShowResultsInLinkPreviews,
             ShowCalendarInNav = club.ShowCalendarInNav,
             Url = club.Url,
             Locale = club.Locale,
@@ -1425,6 +1660,7 @@ public class BackupService : IBackupService
 
         await AddClubBackupSnapshotColumnIfExistsAsync(requestedColumns, "DefaultDateFormat", cancellationToken).ConfigureAwait(false);
         await AddClubBackupSnapshotColumnIfExistsAsync(requestedColumns, "ShowClubInResults", cancellationToken).ConfigureAwait(false);
+        await AddClubBackupSnapshotColumnIfExistsAsync(requestedColumns, "ShowResultsInLinkPreviews", cancellationToken).ConfigureAwait(false);
         await AddClubBackupSnapshotColumnIfExistsAsync(requestedColumns, "ShowCalendarInNav", cancellationToken).ConfigureAwait(false);
         await AddClubBackupSnapshotColumnIfExistsAsync(requestedColumns, "DefaultRaceDateOffset", cancellationToken).ConfigureAwait(false);
         await AddClubBackupSnapshotColumnIfExistsAsync(requestedColumns, "EnableHandicapScoring", cancellationToken).ConfigureAwait(false);
@@ -1487,6 +1723,13 @@ public class BackupService : IBackupService
             reader,
             "ShowClubInResults",
             (s, value) => s.ShowClubInResults = value,
+            ReadOptionalBoolean);
+        ApplyOptionalSnapshotValue(
+            snapshot,
+            requestedColumns,
+            reader,
+            "ShowResultsInLinkPreviews",
+            (s, value) => s.ShowResultsInLinkPreviews = value,
             ReadOptionalBoolean);
         ApplyOptionalSnapshotValue(
             snapshot,
@@ -1643,6 +1886,141 @@ public class BackupService : IBackupService
         command.Parameters.Add(CreateDbParameter(command, "@clubId", clubId));
         command.Parameters.Add(CreateDbParameter(command, "@logoFileId", logoFileId));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // A handicap system is the club's own (restored, so mapped) or shared (its id stands).
+    private void RestoreClassHandicaps(ClubBackupData backup)
+    {
+        foreach (var handicap in backup.ClassHandicaps ?? Enumerable.Empty<ClassHandicapBackup>())
+        {
+            var boatClassId = GetNewGuidIfExists(handicap.BoatClassId);
+            if (!boatClassId.HasValue)
+            {
+                continue;
+            }
+            _dbContext.ClassHandicaps.Add(new Db.ClassHandicap
+            {
+                Id = GetNewGuid(handicap.Id),
+                BoatClassId = boatClassId.Value,
+                HandicapSystemId = GetNewOrOldGuid(handicap.HandicapSystemId).Value,
+                Value = handicap.Value,
+                EffectiveFrom = handicap.EffectiveFrom,
+                EffectiveTo = handicap.EffectiveTo,
+                Notes = handicap.Notes
+            });
+        }
+    }
+
+    private void RestoreCompetitorFields(ClubBackupData backup, Guid targetClubId)
+    {
+        if (!ReplacesClubSetup(backup))
+        {
+            return;
+        }
+        foreach (var definition in backup.CompetitorFieldDefinitions)
+        {
+            _dbContext.CompetitorFieldDefinitions.Add(new Db.CompetitorFieldDefinition
+            {
+                Id = GetNewGuid(definition.Id),
+                ClubId = targetClubId,
+                Name = definition.Name,
+                DisplayHeader = definition.DisplayHeader,
+                DataType = definition.DataType,
+                DisplayOrder = definition.DisplayOrder,
+                IsActive = definition.IsActive,
+                HighlyVisible = definition.HighlyVisible
+            });
+        }
+
+        // A value whose competitor or field definition isn't in the backup is skipped.
+        foreach (var value in backup.CompetitorFieldValues ?? Enumerable.Empty<CompetitorFieldValueBackup>())
+        {
+            var competitorId = GetNewGuidIfExists(value.CompetitorId);
+            var definitionId = GetNewGuidIfExists(value.FieldDefinitionId);
+            if (!competitorId.HasValue || !definitionId.HasValue)
+            {
+                continue;
+            }
+            _dbContext.CompetitorFieldValues.Add(new Db.CompetitorFieldValue
+            {
+                Id = GetNewGuid(value.Id),
+                CompetitorId = competitorId.Value,
+                FieldDefinitionId = definitionId.Value,
+                Value = value.Value,
+                EffectiveFrom = value.EffectiveFrom,
+                EffectiveTo = value.EffectiveTo,
+                Notes = value.Notes
+            });
+        }
+    }
+
+    private void RestoreSeriesResultsTemplates(ClubBackupData backup, Guid targetClubId)
+    {
+        if (!ReplacesClubSetup(backup))
+        {
+            return;
+        }
+        foreach (var template in backup.SeriesResultsTemplates)
+        {
+            var dbTemplate = new Db.SeriesResultsTemplate
+            {
+                Id = GetNewGuid(template.Id),
+                ClubId = targetClubId,
+                Name = template.Name,
+                SailNumberVisibility = template.SailNumberVisibility,
+                SailNumberHeader = template.SailNumberHeader,
+                AlternativeSailNumberVisibility = template.AlternativeSailNumberVisibility,
+                AlternativeSailNumberHeader = template.AlternativeSailNumberHeader,
+                CompetitorNameVisibility = template.CompetitorNameVisibility,
+                CompetitorNameHeader = template.CompetitorNameHeader,
+                BoatNameVisibility = template.BoatNameVisibility,
+                BoatNameHeader = template.BoatNameHeader,
+                CompetitorClubVisibility = template.CompetitorClubVisibility,
+                CompetitorClubHeader = template.CompetitorClubHeader,
+                TotalHeader = template.TotalHeader,
+                ShowPreDiscardTotal = template.ShowPreDiscardTotal,
+                ShowClubLogo = template.ShowClubLogo,
+                PreDiscardTotalVisibility = template.PreDiscardTotalVisibility,
+                ParticipationVisibility = template.ParticipationVisibility,
+                HighlightTopThree = template.HighlightTopThree,
+                ColumnSeparators = template.ColumnSeparators,
+                RaceColumnsVisibility = template.RaceColumnsVisibility,
+                TotalsSeparator = template.TotalsSeparator,
+                ShowWeather = template.ShowWeather,
+                DiscardStrikethrough = template.DiscardStrikethrough,
+                DiscardFaded = template.DiscardFaded,
+                CustomFields = [],
+                ScoreCodes = []
+            };
+            foreach (var field in template.CustomFields ?? [])
+            {
+                var definitionId = GetNewGuidIfExists(field.FieldDefinitionId);
+                if (!definitionId.HasValue)
+                {
+                    continue;
+                }
+                dbTemplate.CustomFields.Add(new Db.SeriesResultsTemplateCustomField
+                {
+                    Id = GetNewGuid(field.Id),
+                    SeriesResultsTemplateId = dbTemplate.Id,
+                    FieldDefinitionId = definitionId.Value,
+                    Visibility = field.Visibility,
+                    DisplayOrder = field.DisplayOrder
+                });
+            }
+            foreach (var code in template.ScoreCodes ?? [])
+            {
+                dbTemplate.ScoreCodes.Add(new Db.SeriesResultsTemplateScoreCode
+                {
+                    Id = GetNewGuid(code.Id),
+                    SeriesResultsTemplateId = dbTemplate.Id,
+                    Code = code.Code,
+                    Display = code.Display,
+                    Faded = code.Faded
+                });
+            }
+            _dbContext.SeriesResultsTemplates.Add(dbTemplate);
+        }
     }
 
     private void RestoreBoatClasses(ClubBackupData backup, Guid targetClubId)
@@ -1850,7 +2228,7 @@ public class BackupService : IBackupService
                 ShortName = fleet.ShortName,
                 NickName = fleet.NickName,
                 Description = fleet.Description,
-                IsHidden = false,
+                IsHidden = fleet.IsHidden ?? false,
                 IsActive = fleet.IsActive,
                 FleetType = fleet.FleetType
             };
@@ -1983,7 +2361,8 @@ public class BackupService : IBackupService
                 EnforcedStartDate = series.EnforcedStartDate,
                 EnforcedEndDate = series.EnforcedEndDate,
                 StartDate = series.StartDate,
-                EndDate = series.EndDate
+                EndDate = series.EndDate,
+                SeriesResultsTemplateId = MapTemplateId(backup, series.SeriesResultsTemplateId)
             };
 
             if (newSeasonId.HasValue)
@@ -2019,6 +2398,27 @@ public class BackupService : IBackupService
         }
     }
 
+    private void RestoreRaceSets(ClubBackupData backup, Guid targetClubId)
+    {
+        foreach (var raceSet in backup.RaceSets ?? Enumerable.Empty<RaceSetBackup>())
+        {
+            var newSeriesId = GetNewGuidIfExists(raceSet.SeriesId);
+            if (!newSeriesId.HasValue) continue;
+
+            _dbContext.RaceSets.Add(new Db.RaceSet
+            {
+                Id = GetNewGuid(raceSet.Id),
+                ClubId = targetClubId,
+                SeriesId = newSeriesId.Value,
+                Number = raceSet.Number,
+                Name = raceSet.Name,
+                Settings = raceSet.Settings,
+                UpdatedDate = raceSet.UpdatedDate,
+                UpdatedBy = raceSet.UpdatedBy
+            });
+        }
+    }
+
     private async Task RestoreRacesAsync(ClubBackupData backup, Guid targetClubId, CancellationToken cancellationToken = default)
     {
         foreach (var race in backup.Races ?? Enumerable.Empty<RaceBackup>())
@@ -2026,6 +2426,7 @@ public class BackupService : IBackupService
             var dbRace = await CreateRaceEntityAsync(race, targetClubId, cancellationToken).ConfigureAwait(false);
             _dbContext.Races.Add(dbRace);
             RestoreScores(race, dbRace.Id);
+            RestoreEntries(race, dbRace.Id);
             RestoreSeriesRaceLinks(race, dbRace.Id);
         }
     }
@@ -2047,8 +2448,19 @@ public class BackupService : IBackupService
             UpdatedDate = race.UpdatedDate,
             UpdatedBy = race.UpdatedBy,
             StartTime = race.StartTime,
-            TrackTimes = race.TrackTimes
+            TrackTimes = race.TrackTimes,
+            CourseDistance = race.CourseDistance
         };
+
+        // A start whose RaceSet isn't in the backup restores as an ordinary race.
+        var newRaceSetId = race.RaceSetId.HasValue ? GetNewGuidIfExists(race.RaceSetId.Value) : null;
+        if (newRaceSetId.HasValue)
+        {
+            dbRace.RaceSetId = newRaceSetId;
+            dbRace.StartName = race.StartName;
+            dbRace.StartRank = race.StartRank;
+        }
+        dbRace.Flight = race.Flight;
 
         if (newFleetId.HasValue)
         {
@@ -2100,10 +2512,111 @@ public class BackupService : IBackupService
                 Place = score.Place,
                 Code = score.Code,
                 CodePoints = score.CodePoints,
+                RaceSetPlace = score.RaceSetPlace,
                 FinishTime = score.FinishTime,
                 ElapsedTime = score.ElapsedTime
             };
             _dbContext.Scores.Add(dbScore);
+        }
+    }
+
+    private void RestoreEntries(RaceBackup race, Guid raceId)
+    {
+        foreach (var entry in race.Entries ?? Enumerable.Empty<RaceEntryBackup>())
+        {
+            var newCompId = GetNewGuidIfExists(entry.CompetitorId);
+            if (!newCompId.HasValue) continue;
+
+            _dbContext.RaceEntries.Add(new Db.RaceEntry
+            {
+                Id = Guid.NewGuid(),
+                RaceId = raceId,
+                CompetitorId = newCompId.Value,
+                Order = entry.Order,
+                Reason = entry.Reason
+            });
+        }
+    }
+
+    // Team racing, after races, regattas and competitors have their new ids: each regatta's
+    // teams with the boats in the backup, then each race's teams. A team whose regatta isn't
+    // in the backup is left out, and so are its races' sides.
+    private void RestoreTeams(ClubBackupData backup, Guid targetClubId)
+    {
+        var restored = new HashSet<Guid>();
+        foreach (var team in backup.Teams ?? Enumerable.Empty<TeamBackup>())
+        {
+            var newRegattaId = GetNewGuidIfExists(team.RegattaId);
+            if (!newRegattaId.HasValue) continue;
+
+            var newTeamId = GetNewGuid(team.Id);
+            restored.Add(newTeamId);
+            _dbContext.Teams.Add(new Db.Team
+            {
+                Id = newTeamId,
+                ClubId = targetClubId,
+                RegattaId = newRegattaId.Value,
+                Name = team.Name,
+                ShortName = team.ShortName,
+                Order = team.Order
+            });
+            foreach (var competitorId in (team.MemberCompetitorIds ?? Enumerable.Empty<Guid>()).Distinct())
+            {
+                var newCompetitorId = GetNewGuidIfExists(competitorId);
+                if (!newCompetitorId.HasValue) continue;
+                _dbContext.TeamMembers.Add(new Db.TeamMember
+                {
+                    Id = Guid.NewGuid(),
+                    TeamId = newTeamId,
+                    CompetitorId = newCompetitorId.Value
+                });
+            }
+            foreach (var penalty in team.Penalties ?? Enumerable.Empty<TeamPenaltyBackup>())
+            {
+                var newSeriesId = GetNewGuidIfExists(penalty.SeriesId);
+                if (!newSeriesId.HasValue) continue;
+                _dbContext.TeamPenalties.Add(new Db.TeamPenalty
+                {
+                    Id = Guid.NewGuid(),
+                    SeriesId = newSeriesId.Value,
+                    TeamId = newTeamId,
+                    WinsDeducted = penalty.WinsDeducted,
+                    Reason = penalty.Reason
+                });
+            }
+        }
+
+        foreach (var stage in backup.TeamStages ?? Enumerable.Empty<TeamStageBackup>())
+        {
+            var newSeriesId = GetNewGuidIfExists(stage.SeriesId);
+            if (!newSeriesId.HasValue) continue;
+            _dbContext.TeamStages.Add(new Db.TeamStage
+            {
+                SeriesId = newSeriesId.Value,
+                IsCompleted = stage.IsCompleted,
+                CarryForwardFromSeriesId = stage.CarryForwardFromSeriesId.HasValue
+                    ? GetNewGuidIfExists(stage.CarryForwardFromSeriesId.Value)
+                    : null,
+                DisplayOrder = stage.DisplayOrder
+            });
+        }
+
+        foreach (var race in backup.Races ?? Enumerable.Empty<RaceBackup>())
+        {
+            var newRaceId = GetNewGuidIfExists(race.Id);
+            if (!newRaceId.HasValue) continue;
+            foreach (var raceTeam in race.Teams ?? Enumerable.Empty<RaceTeamBackup>())
+            {
+                var newTeamId = GetNewGuidIfExists(raceTeam.TeamId);
+                if (!newTeamId.HasValue || !restored.Contains(newTeamId.Value)) continue;
+                _dbContext.RaceTeams.Add(new Db.RaceTeam
+                {
+                    Id = Guid.NewGuid(),
+                    RaceId = newRaceId.Value,
+                    TeamId = newTeamId.Value,
+                    Side = raceTeam.Side
+                });
+            }
         }
     }
 
@@ -2542,16 +3055,27 @@ public class BackupService : IBackupService
         }
     }
 
-     private void RestoreChangeTypes(ClubBackupData backup)
+     // Change types are sitewide: a backup's type maps to the existing one with its id, else one
+     // with its name. Only a type the site doesn't have is added, keeping its id.
+     private async Task RestoreChangeTypesAsync(ClubBackupData backup, CancellationToken cancellationToken)
      {
+         var existing = await _dbContext.ChangeTypes
+             .AsNoTracking()
+             .ToListAsync(cancellationToken)
+             .ConfigureAwait(false);
          foreach (var changeType in backup.ChangeTypes ?? Enumerable.Empty<ChangeTypeBackup>())
          {
-             var dbChangeType = new Db.ChangeType
+             var match = existing.FirstOrDefault(ct => ct.Id == changeType.Id)
+                 ?? existing.FirstOrDefault(ct => String.Equals(ct.Name, changeType.Name, StringComparison.OrdinalIgnoreCase));
+             if (match != null)
              {
-                 Id = GetNewGuid(changeType.Id),
-                 Name = changeType.Name
-             };
-             _dbContext.ChangeTypes.Add(dbChangeType);
+                 _guidMap[changeType.Id] = match.Id;
+                 continue;
+             }
+             _guidMap[changeType.Id] = changeType.Id;
+             var added = new Db.ChangeType { Id = changeType.Id, Name = changeType.Name };
+             _dbContext.ChangeTypes.Add(added);
+             existing.Add(added);
          }
      }
 
@@ -2579,7 +3103,19 @@ public class BackupService : IBackupService
          }
      }
 
-    private async Task DeleteExistingClubDataAsync(Guid clubId, CancellationToken cancellationToken = default)
+    // A backup made before custom field definitions and results templates were backed up
+    // (they're null in it) leaves the club's as they are.
+    private static bool ReplacesClubSetup(ClubBackupData backup) =>
+        backup.CompetitorFieldDefinitions != null && backup.SeriesResultsTemplates != null;
+
+    // A results template id in the backup, mapped to the restored template. From a backup without
+    // templates, the id stands: the club's templates weren't replaced.
+    private Guid? MapTemplateId(ClubBackupData backup, Guid? templateId) =>
+        templateId == null ? null
+        : !ReplacesClubSetup(backup) ? templateId
+        : GetNewGuidIfExists(templateId.Value);
+
+    private async Task DeleteExistingClubDataAsync(Guid clubId, bool replaceClubSetup, CancellationToken cancellationToken = default)
     {
         // Delete in reverse dependency order using ExecuteDeleteAsync() for relational providers.
         // For InMemory/other providers that don't support ExecuteDeleteAsync, fall back to load-then-remove.
@@ -2592,15 +3128,15 @@ public class BackupService : IBackupService
 
         if (isRelational)
         {
-            await DeleteExistingClubDataUsingExecuteDeleteAsync(clubId, cancellationToken).ConfigureAwait(false);
+            await DeleteExistingClubDataUsingExecuteDeleteAsync(clubId, replaceClubSetup, cancellationToken).ConfigureAwait(false);
         }
         else
         {
-            await DeleteExistingClubDataUsingLoadAndRemove(clubId, cancellationToken).ConfigureAwait(false);
+            await DeleteExistingClubDataUsingLoadAndRemove(clubId, replaceClubSetup, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task DeleteExistingClubDataUsingExecuteDeleteAsync(Guid clubId, CancellationToken cancellationToken = default)
+    private async Task DeleteExistingClubDataUsingExecuteDeleteAsync(Guid clubId, bool replaceClubSetup, CancellationToken cancellationToken = default)
     {
         // Direct SQL delete operations - no entity loading, avoiding concurrency token issues
 
@@ -2640,10 +3176,8 @@ public class BackupService : IBackupService
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Change Types
-        await _dbContext.ChangeTypes
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
+        // Change Types are sitewide, with ids the code uses (ChangeType.CreatedId and so on), and
+        // every club's competitor changes cascade from them: they're never deleted here.
 
         // Documents (can be club-owned or regatta-owned)
         await _dbContext.Documents
@@ -2666,6 +3200,35 @@ public class BackupService : IBackupService
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        // Heat entries (depend on races and competitors)
+        await _dbContext.RaceEntries
+            .Where(e => _dbContext.Races.Where(r => r.ClubId == clubId).Select(r => r.Id).Contains(e.RaceId))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // Team racing: races' teams, then teams' members and the teams (depend on races,
+        // regattas and competitors)
+        await _dbContext.RaceTeams
+            .Where(rt => _dbContext.Races.Where(r => r.ClubId == clubId).Select(r => r.Id).Contains(rt.RaceId))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await _dbContext.TeamMembers
+            .Where(m => _dbContext.Teams.Where(t => t.ClubId == clubId).Select(t => t.Id).Contains(m.TeamId))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await _dbContext.TeamPenalties
+            .Where(p => _dbContext.Teams.Where(t => t.ClubId == clubId).Select(t => t.Id).Contains(p.TeamId))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await _dbContext.TeamStages
+            .Where(s => _dbContext.Series.Where(x => x.ClubId == clubId).Select(x => x.Id).Contains(s.SeriesId))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+        await _dbContext.Teams
+            .Where(t => t.ClubId == clubId)
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+
         // SeriesRace links
         await _dbContext.SeriesRaces
             .Where(sr => _dbContext.Series.Where(s => s.ClubId == clubId).Select(s => s.Id).Contains(sr.SeriesId))
@@ -2678,29 +3241,19 @@ public class BackupService : IBackupService
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Orphaned Weather entities (not referenced by any race after race deletion)
-        // Need to still load IDs since we can't easily express "not referenced" in a single query
-        var referencedWeatherIds = await _dbContext.Races
-            .Where(r => r.Weather != null)
-            .Select(r => r.Weather.Id)
-            .ToListAsync(cancellationToken)
+        // RaceSets (after their races; deleting series would cascade, but be explicit)
+        await _dbContext.RaceSets
+            .Where(rs => rs.ClubId == clubId)
+            .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (referencedWeatherIds.Count == 0)
-        {
-            // All weather is orphaned, delete it all
-            await _dbContext.Weather
-                .ExecuteDeleteAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Delete only truly orphaned weather
-            await _dbContext.Weather
-                .Where(w => !referencedWeatherIds.Contains(w.Id))
-                .ExecuteDeleteAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
+        // Orphaned Weather entities (not referenced by any race after race deletion). NOT EXISTS
+        // on the server, using the index on Races.WeatherId: sending every race's weather id as a
+        // NOT IN list took minutes on a full database and timed out.
+        await _dbContext.Weather
+            .Where(w => !_dbContext.Races.Any(r => r.Weather.Id == w.Id))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         // RegattaSeries links
         await _dbContext.RegattaSeries
@@ -2742,6 +3295,12 @@ public class BackupService : IBackupService
         // Competitor handicaps (safety cleanup in case provider does not cascade)
         await _dbContext.CompetitorHandicaps
             .Where(ch => _dbContext.Competitors.Where(c => c.ClubId == clubId).Select(c => c.Id).Contains(ch.CompetitorId))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // Custom field values (their foreign key to competitors restricts deletes)
+        await _dbContext.CompetitorFieldValues
+            .Where(v => _dbContext.Competitors.Where(c => c.ClubId == clubId).Select(c => c.Id).Contains(v.CompetitorId))
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -2797,6 +3356,35 @@ public class BackupService : IBackupService
             .Where(s => s.ClubId == clubId && s.DefaultScoringSystemId != null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.DefaultScoringSystemId, (Guid?)null), cancellationToken)
             .ConfigureAwait(false);
+
+        if (replaceClubSetup)
+        {
+            // Results templates (after the series that use them; the club's defaults point at
+            // them), with their columns and score code display, then custom field definitions.
+            await _dbContext.Clubs
+                .Where(c => c.Id == clubId)
+                .ExecuteUpdateAsync(c => c
+                    .SetProperty(x => x.DefaultSeriesResultsTemplateId, (Guid?)null)
+                    .SetProperty(x => x.DefaultRegattaSeriesResultsTemplateId, (Guid?)null)
+                    .SetProperty(x => x.DefaultSummarySeriesResultsTemplateId, (Guid?)null), cancellationToken)
+                .ConfigureAwait(false);
+            await _dbContext.SeriesResultsTemplateCustomFields
+                .Where(f => _dbContext.SeriesResultsTemplates.Where(t => t.ClubId == clubId).Select(t => t.Id).Contains(f.SeriesResultsTemplateId))
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await _dbContext.SeriesResultsTemplateScoreCodes
+                .Where(c => _dbContext.SeriesResultsTemplates.Where(t => t.ClubId == clubId).Select(t => t.Id).Contains(c.SeriesResultsTemplateId))
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await _dbContext.SeriesResultsTemplates
+                .Where(t => t.ClubId == clubId)
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await _dbContext.CompetitorFieldDefinitions
+                .Where(d => d.ClubId == clubId)
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         // ScoringSystems
         await _dbContext.ScoringSystems
@@ -2908,7 +3496,7 @@ public class BackupService : IBackupService
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task DeleteExistingClubDataUsingLoadAndRemove(Guid clubId, CancellationToken cancellationToken = default)
+    private async Task DeleteExistingClubDataUsingLoadAndRemove(Guid clubId, bool replaceClubSetup, CancellationToken cancellationToken = default)
     {
         // Fallback for InMemory and other providers that don't support ExecuteDeleteAsync.
         // Uses the traditional load-then-remove pattern. Note: This may have concurrency issues
@@ -2943,9 +3531,7 @@ public class BackupService : IBackupService
         var competitorChanges = await _dbContext.CompetitorChanges.Where(cc => competitorIds.Contains(cc.CompetitorId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         _dbContext.CompetitorChanges.RemoveRange(competitorChanges);
 
-        // Change Types
-        var changeTypes = await _dbContext.ChangeTypes.ToListAsync(cancellationToken).ConfigureAwait(false);
-        _dbContext.ChangeTypes.RemoveRange(changeTypes);
+        // Change Types are sitewide: never deleted (see DeleteExistingClubDataUsingExecuteDeleteAsync).
 
         // Documents
         var documents = await _dbContext.Documents.Where(d => d.ClubId == clubId || (d.RegattaId.HasValue && regattaIds.Contains(d.RegattaId.Value))).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -2960,6 +3546,23 @@ public class BackupService : IBackupService
         var scores = await _dbContext.Scores.Where(s => raceIds.Contains(s.RaceId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         _dbContext.Scores.RemoveRange(scores);
 
+        // Heat entries (via races)
+        var entries = await _dbContext.RaceEntries.Where(e => raceIds.Contains(e.RaceId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.RaceEntries.RemoveRange(entries);
+
+        // Team racing: races' teams, then teams' members and the teams
+        var raceTeams = await _dbContext.RaceTeams.Where(rt => raceIds.Contains(rt.RaceId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.RaceTeams.RemoveRange(raceTeams);
+        var teams = await _dbContext.Teams.Where(t => t.ClubId == clubId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var teamIds = teams.Select(t => t.Id).ToList();
+        var teamMembers = await _dbContext.TeamMembers.Where(m => teamIds.Contains(m.TeamId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.TeamMembers.RemoveRange(teamMembers);
+        var teamPenalties = await _dbContext.TeamPenalties.Where(p => teamIds.Contains(p.TeamId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.TeamPenalties.RemoveRange(teamPenalties);
+        var teamStages = await _dbContext.TeamStages.Where(s => seriesIds.Contains(s.SeriesId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.TeamStages.RemoveRange(teamStages);
+        _dbContext.Teams.RemoveRange(teams);
+
         // SeriesRace links
         var seriesRaces = await _dbContext.SeriesRaces.Where(sr => seriesIds.Contains(sr.SeriesId)).ToListAsync(cancellationToken).ConfigureAwait(false);
         _dbContext.SeriesRaces.RemoveRange(seriesRaces);
@@ -2968,6 +3571,10 @@ public class BackupService : IBackupService
         var races = await _dbContext.Races.Where(r => r.ClubId == clubId).Include(r => r.Weather).ToListAsync(cancellationToken).ConfigureAwait(false);
         var weatherIds = races.Where(r => r.Weather != null).Select(r => r.Weather.Id).ToList();
         _dbContext.Races.RemoveRange(races);
+
+        // RaceSets (after their races)
+        var raceSets = await _dbContext.RaceSets.Where(rs => rs.ClubId == clubId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.RaceSets.RemoveRange(raceSets);
 
         // Delete orphaned Weather entities (those that were associated with the deleted races)
         if (weatherIds.Any())
@@ -3016,6 +3623,26 @@ public class BackupService : IBackupService
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         _dbContext.CompetitorHandicaps.RemoveRange(competitorHandicaps);
+
+        // Custom field values
+        var fieldValues = await _dbContext.CompetitorFieldValues.Where(v => competitorIds2.Contains(v.CompetitorId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        _dbContext.CompetitorFieldValues.RemoveRange(fieldValues);
+
+        if (replaceClubSetup)
+        {
+            var club = await _dbContext.Clubs.FirstOrDefaultAsync(c => c.Id == clubId, cancellationToken).ConfigureAwait(false);
+            if (club != null)
+            {
+                club.DefaultSeriesResultsTemplateId = null;
+                club.DefaultRegattaSeriesResultsTemplateId = null;
+                club.DefaultSummarySeriesResultsTemplateId = null;
+            }
+            var templateIds = await _dbContext.SeriesResultsTemplates.Where(t => t.ClubId == clubId).Select(t => t.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+            _dbContext.SeriesResultsTemplateCustomFields.RemoveRange(await _dbContext.SeriesResultsTemplateCustomFields.Where(f => templateIds.Contains(f.SeriesResultsTemplateId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+            _dbContext.SeriesResultsTemplateScoreCodes.RemoveRange(await _dbContext.SeriesResultsTemplateScoreCodes.Where(c => templateIds.Contains(c.SeriesResultsTemplateId)).ToListAsync(cancellationToken).ConfigureAwait(false));
+            _dbContext.SeriesResultsTemplates.RemoveRange(await _dbContext.SeriesResultsTemplates.Where(t => t.ClubId == clubId).ToListAsync(cancellationToken).ConfigureAwait(false));
+            _dbContext.CompetitorFieldDefinitions.RemoveRange(await _dbContext.CompetitorFieldDefinitions.Where(d => d.ClubId == clubId).ToListAsync(cancellationToken).ConfigureAwait(false));
+        }
 
         // Competitors
         var competitors = await _dbContext.Competitors.Where(c => c.ClubId == clubId).ToListAsync(cancellationToken).ConfigureAwait(false);

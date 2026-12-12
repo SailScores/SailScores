@@ -541,6 +541,159 @@ public class SeriesServiceTests
         Assert.Equal(child2.Id, saved.Races.Single(r => r.Id != child1RaceId).ChildSeriesId);
     }
 
+    // An HMS series: Race 1 in heats A and B. The saved results have one column for the RaceSet,
+    // with its heats, and each score says which heat the boat was scored in.
+    [Fact]
+    public async Task UpdateSeriesResults_HmsSeries_SavesOneColumnPerRaceSetWithItsHeats()
+    {
+        var clubId = _context.Clubs.First().Id;
+        var season = _context.Seasons.First();
+        var fleet = _context.Fleets.First();
+        var boatClass = _context.BoatClasses.First();
+        var competitors = Enumerable.Range(1, 4)
+            .Select(i => new Database.Entities.Competitor
+            {
+                Id = Guid.NewGuid(), ClubId = clubId, Name = $"Hms{i}", SailNumber = $"H{i}",
+                BoatClass = boatClass, IsActive = true
+            })
+            .ToList();
+        _context.Competitors.AddRange(competitors);
+
+        var series = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "HMS event", UrlName = "hms-event", Season = season,
+            Type = Database.Entities.SeriesType.Regatta,
+            RaceSeries = new List<Database.Entities.SeriesRace>(),
+            ChildLinks = new List<Database.Entities.SeriesToSeriesLink>(),
+            ParentLinks = new List<Database.Entities.SeriesToSeriesLink>()
+        };
+        var raceSet = new Database.Entities.RaceSet
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, SeriesId = series.Id, Number = 1,
+            Settings = "{\"HeatScoring\":\"Separately\"}"
+        };
+        Database.Entities.Race Heat(string name, int rank, params Database.Entities.Competitor[] finishers)
+        {
+            var race = new Database.Entities.Race
+            {
+                Id = Guid.NewGuid(), ClubId = clubId, Name = $"Race 1 Heat {name}", Fleet = fleet,
+                Date = new DateTime(2026, 6, 6), Order = 3 - rank,
+                RaceSetId = raceSet.Id, StartName = name, StartRank = rank,
+                Scores = finishers.Select((c, i) => new Database.Entities.Score
+                {
+                    Id = Guid.NewGuid(), CompetitorId = c.Id, Place = i + 1
+                }).ToList()
+            };
+            series.RaceSeries.Add(new Database.Entities.SeriesRace { Race = race, Series = series });
+            return race;
+        }
+        var heatA = Heat("A", 1, competitors[0], competitors[1]);
+        var heatB = Heat("B", 2, competitors[2], competitors[3]);
+        _context.Series.Add(series);
+        _context.RaceSets.Add(raceSet);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var hmsSystem = Scoring.Scenarios.SharedBaseSystems.Create(Api.Enumerations.ScoringCalculatorType.Hms2022);
+        _mockScoringService
+            .Setup(s => s.GetScoringSystemFromCacheAsync(It.IsAny<Series>()))
+            .ReturnsAsync(hmsSystem);
+        _mockScoringCalculatorFactory
+            .Setup(f => f.CreateScoringCalculatorAsync(It.IsAny<ScoringSystem>()))
+            .ReturnsAsync(ScoringCalculatorRegistry.CreateCalculator(
+                Api.Enumerations.ScoringCalculatorType.Hms2022, hmsSystem));
+
+        await _service.UpdateSeriesResults(series.Id, "test", calculateParents: false);
+
+        var saved = Newtonsoft.Json.JsonConvert.DeserializeObject<FlatResults>(
+            _context.HistoricalResults.Single(r => r.SeriesId == series.Id && r.IsCurrent).Results);
+        var column = Assert.Single(saved.Races);
+        Assert.Equal(raceSet.Id, column.Id);
+        Assert.Equal(raceSet.Id, column.RaceSetId);
+        Assert.Equal(1, column.RaceSetNumber);
+        Assert.Equal("Race 1", column.Name);
+        Assert.Equal(new[] { heatA.Id, heatB.Id }, column.Starts.Select(s => s.Id));
+        Assert.Equal(new[] { "A", "B" }, column.Starts.Select(s => s.StartName));
+        var heatBWinner = saved.CalculatedScores.Single(s => s.CompetitorId == competitors[2].Id).Scores.Single();
+        Assert.Equal(raceSet.Id, heatBWinner.RaceId);
+        Assert.Equal("B", heatBWinner.StartName);
+        Assert.Equal(1m, heatBWinner.ScoreValue);
+
+        var chart = Newtonsoft.Json.JsonConvert.DeserializeObject<FlatChartData>(
+            _context.SeriesChartResults.Single(r => r.SeriesId == series.Id && r.IsCurrent).Results);
+        Assert.Equal(raceSet.Id, Assert.Single(chart.Races).Id);
+        Assert.All(chart.Entries, e => Assert.Equal(raceSet.Id, e.RaceId));
+    }
+
+    // Competitor stats read Scores.RaceSetPlace for heats: the place in the RaceSet, on the score
+    // the boat was scored on. Heats run on: B1 is promoted, so its heat B finish has none.
+    [Fact]
+    public async Task UpdateSeriesResults_HmsSeries_StoresEachBoatsRaceSetPlaceOnItsScoredHeat()
+    {
+        var clubId = _context.Clubs.First().Id;
+        var season = _context.Seasons.First();
+        var fleet = _context.Fleets.First();
+        var boatClass = _context.BoatClasses.First();
+        var boats = new[] { "A1", "A2", "B1", "B2", "B3" }.ToDictionary(n => n, n => new Database.Entities.Competitor
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = n, SailNumber = n, BoatClass = boatClass, IsActive = true
+        });
+        _context.Competitors.AddRange(boats.Values);
+
+        var series = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "HMS places", UrlName = "hms-places", Season = season,
+            Type = Database.Entities.SeriesType.Regatta,
+            RaceSeries = new List<Database.Entities.SeriesRace>(),
+            ChildLinks = new List<Database.Entities.SeriesToSeriesLink>(),
+            ParentLinks = new List<Database.Entities.SeriesToSeriesLink>()
+        };
+        var raceSet = new Database.Entities.RaceSet
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, SeriesId = series.Id, Number = 2,
+            Settings = "{\"HeatScoring\":\"RunOn\"}"
+        };
+        var scores = new Dictionary<string, Database.Entities.Score>();
+        void Heat(string name, int rank, params (string Boat, int? Place, string Code)[] results)
+        {
+            var race = new Database.Entities.Race
+            {
+                Id = Guid.NewGuid(), ClubId = clubId, Name = $"Race 2 Heat {name}", Fleet = fleet,
+                Date = new DateTime(2026, 6, 6), Order = 3 - rank,
+                RaceSetId = raceSet.Id, StartName = name, StartRank = rank,
+                Scores = results.Select(r => scores[$"{r.Boat} in {name}"] = new Database.Entities.Score
+                {
+                    Id = Guid.NewGuid(), CompetitorId = boats[r.Boat].Id, Place = r.Place, Code = r.Code,
+                    RaceSetPlace = 99 // stale: every heat score is rewritten
+                }).ToList()
+            };
+            series.RaceSeries.Add(new Database.Entities.SeriesRace { Race = race, Series = series });
+        }
+        Heat("B", 2, ("B1", 1, null), ("B2", 2, null), ("B3", null, "DNF"));
+        Heat("A", 1, ("A1", 1, null), ("B1", 2, null), ("A2", 3, null));
+        _context.Series.Add(series);
+        _context.RaceSets.Add(raceSet);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var hmsSystem = Scoring.Scenarios.SharedBaseSystems.Create(Api.Enumerations.ScoringCalculatorType.Hms2022);
+        _mockScoringService
+            .Setup(s => s.GetScoringSystemFromCacheAsync(It.IsAny<Series>()))
+            .ReturnsAsync(hmsSystem);
+        _mockScoringCalculatorFactory
+            .Setup(f => f.CreateScoringCalculatorAsync(It.IsAny<ScoringSystem>()))
+            .ReturnsAsync(ScoringCalculatorRegistry.CreateCalculator(
+                Api.Enumerations.ScoringCalculatorType.Hms2022, hmsSystem));
+
+        await _service.UpdateSeriesResults(series.Id, "test", calculateParents: false);
+
+        int? Stored(string key) => _context.Scores.AsNoTracking().Single(s => s.Id == scores[key].Id).RaceSetPlace;
+        Assert.Equal(1, Stored("A1 in A"));
+        Assert.Equal(2, Stored("B1 in A"));
+        Assert.Equal(3, Stored("A2 in A"));
+        Assert.Null(Stored("B1 in B"));
+        Assert.Equal(4, Stored("B2 in B"));
+        Assert.Null(Stored("B3 in B"));
+    }
+
     [Fact]
     public async Task UpdateSeriesResults_SummaryUsingChildScores_AddsMissedEveryRaceScoreForAbsentCompetitors()
     {
@@ -670,5 +823,52 @@ public class SeriesServiceTests
         Assert.Equal("10", race.WindSpeed);
         Assert.Equal("16", race.WindGust);
         Assert.Equal("knots", race.WindSpeedUnits);
+    }
+
+    // A stage carrying results forward from the deleted one stops, and is scored again so its
+    // saved results drop the carried races.
+    [Fact]
+    public async Task Delete_StageOthersCarryFrom_ClearsTheirPointerAndRescoresThem()
+    {
+        var carrying = _context.Series.First(s => s.Id != _fakeSeries.Id);
+        _context.TeamStages.Add(new SailScores.Database.Entities.TeamStage
+        {
+            SeriesId = carrying.Id,
+            CarryForwardFromSeriesId = _fakeSeries.Id
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.Delete(_fakeSeries.Id);
+
+        Assert.Null((await _context.TeamStages.SingleAsync(s => s.SeriesId == carrying.Id,
+            TestContext.Current.CancellationToken)).CarryForwardFromSeriesId);
+        Assert.NotNull((await _context.Series.SingleAsync(s => s.Id == carrying.Id,
+            TestContext.Current.CancellationToken)).UpdatedDate);
+    }
+
+    [Fact]
+    public async Task Delete_SeriesWithRaceSet_DeletesRaceSetAndKeepsRaceAsOrdinary()
+    {
+        var race = _context.Races.Single(r => r.SeriesRaces.Any(sr => sr.SeriesId == _fakeSeries.Id));
+        var raceSet = new SailScores.Database.Entities.RaceSet
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _fakeSeries.ClubId,
+            SeriesId = _fakeSeries.Id,
+            Number = 1
+        };
+        _context.RaceSets.Add(raceSet);
+        race.RaceSetId = raceSet.Id;
+        race.StartName = "A";
+        race.StartRank = 1;
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.Delete(_fakeSeries.Id);
+
+        Assert.False(await _context.RaceSets.AnyAsync(rs => rs.Id == raceSet.Id, TestContext.Current.CancellationToken));
+        var kept = await _context.Races.SingleAsync(r => r.Id == race.Id, TestContext.Current.CancellationToken);
+        Assert.Null(kept.RaceSetId);
+        Assert.Null(kept.StartName);
+        Assert.Null(kept.StartRank);
     }
 }

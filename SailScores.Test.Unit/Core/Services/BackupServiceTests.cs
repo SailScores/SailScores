@@ -239,6 +239,298 @@ public class BackupServiceTests
     }
 
     [Fact]
+    public async Task RestoreBackupAsync_HiddenFleetAndCourseDistance_Restored()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var fleet = await _context.Fleets.FirstAsync(f => f.ClubId == _clubId, ct);
+        fleet.IsHidden = true;
+        var race = await _context.Races.FirstAsync(r => r.ClubId == _clubId, ct);
+        race.CourseDistance = 2.5m;
+        await _context.SaveChangesAsync(ct);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        Assert.True((await _context.Fleets.SingleAsync(f => f.ClubId == _clubId && f.Name == fleet.Name, ct)).IsHidden);
+        Assert.Equal(2.5m, (await _context.Races.SingleAsync(r => r.ClubId == _clubId && r.Name == race.Name, ct)).CourseDistance);
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public async Task RestoreBackupAsync_ClubVisibility_HiddenClubStaysHidden(
+        bool targetHidden, bool backupHidden, bool expectedHidden)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+        backup.IsHidden = backupHidden;
+        var club = await _context.Clubs.SingleAsync(c => c.Id == _clubId, ct);
+        club.IsHidden = targetHidden;
+        await _context.SaveChangesAsync(ct);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        Assert.Equal(expectedHidden, (await _context.Clubs.SingleAsync(c => c.Id == _clubId, ct)).IsHidden);
+    }
+
+    [Fact]
+    public async Task RestoreBackupAsync_ClassHandicaps_RestoredWithTheirBoatClass()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var boatClass = await _context.BoatClasses.FirstAsync(bc => bc.ClubId == _clubId, ct);
+        var shared = new Db.HandicapSystem { Id = Guid.NewGuid(), Name = "Shared PY" };
+        _context.HandicapSystems.Add(shared);
+        _context.ClassHandicaps.Add(new Db.ClassHandicap
+        {
+            Id = Guid.NewGuid(), BoatClassId = boatClass.Id, HandicapSystemId = shared.Id, Value = 1100m, Notes = "2026"
+        });
+        await _context.SaveChangesAsync(ct);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        var restoredClass = await _context.BoatClasses.SingleAsync(bc => bc.ClubId == _clubId && bc.Name == boatClass.Name, ct);
+        var handicap = await _context.ClassHandicaps.SingleAsync(ct);
+        Assert.Equal((restoredClass.Id, shared.Id, 1100m, "2026"),
+            (handicap.BoatClassId, handicap.HandicapSystemId, handicap.Value, handicap.Notes));
+    }
+
+    [Fact]
+    public async Task RestoreBackupAsync_CustomFieldsAndTemplates_RestoredAndLinked()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var club = await _context.Clubs.SingleAsync(c => c.Id == _clubId, ct);
+        var competitor = await _context.Competitors.FirstAsync(c => c.ClubId == _clubId, ct);
+        var series = await _context.Series.FirstAsync(s => s.ClubId == _clubId, ct);
+        var field = new Db.CompetitorFieldDefinition
+        {
+            Id = Guid.NewGuid(), ClubId = _clubId, Name = "Hull", DataType = Db.CustomFieldDataType.Text, DisplayOrder = 1
+        };
+        var template = new Db.SeriesResultsTemplate { Id = Guid.NewGuid(), ClubId = _clubId, Name = "Club results" };
+        template.CustomFields.Add(new Db.SeriesResultsTemplateCustomField
+        {
+            Id = Guid.NewGuid(), SeriesResultsTemplateId = template.Id, FieldDefinitionId = field.Id, DisplayOrder = 2
+        });
+        template.ScoreCodes.Add(new Db.SeriesResultsTemplateScoreCode
+        {
+            Id = Guid.NewGuid(), SeriesResultsTemplateId = template.Id, Code = "DNC", Faded = true
+        });
+        _context.CompetitorFieldDefinitions.Add(field);
+        _context.CompetitorFieldValues.Add(new Db.CompetitorFieldValue
+        {
+            Id = Guid.NewGuid(), CompetitorId = competitor.Id, FieldDefinitionId = field.Id, Value = "Blue"
+        });
+        _context.SeriesResultsTemplates.Add(template);
+        club.DefaultSeriesResultsTemplateId = template.Id;
+        series.SeriesResultsTemplateId = template.Id;
+        await _context.SaveChangesAsync(ct);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        var restoredField = await _context.CompetitorFieldDefinitions.SingleAsync(d => d.ClubId == _clubId, ct);
+        Assert.NotEqual(field.Id, restoredField.Id);
+        var restoredCompetitor = await _context.Competitors.SingleAsync(c => c.ClubId == _clubId && c.Name == competitor.Name, ct);
+        var value = await _context.CompetitorFieldValues.SingleAsync(ct);
+        Assert.Equal((restoredCompetitor.Id, restoredField.Id, "Blue"), (value.CompetitorId, value.FieldDefinitionId, value.Value));
+        var restoredTemplate = await _context.SeriesResultsTemplates
+            .Include(t => t.CustomFields).Include(t => t.ScoreCodes)
+            .SingleAsync(t => t.ClubId == _clubId, ct);
+        Assert.NotEqual(template.Id, restoredTemplate.Id);
+        Assert.Equal(restoredField.Id, Assert.Single(restoredTemplate.CustomFields).FieldDefinitionId);
+        Assert.True(Assert.Single(restoredTemplate.ScoreCodes).Faded);
+        var restoredClub = await _context.Clubs.SingleAsync(c => c.Id == _clubId, ct);
+        Assert.Equal(restoredTemplate.Id, restoredClub.DefaultSeriesResultsTemplateId);
+        var restoredSeries = await _context.Series.SingleAsync(s => s.ClubId == _clubId && s.Name == series.Name, ct);
+        Assert.Equal(restoredTemplate.Id, restoredSeries.SeriesResultsTemplateId);
+    }
+
+    // A backup made before templates and custom fields were backed up leaves the club's.
+    [Fact]
+    public async Task RestoreBackupAsync_OlderBackupWithoutTemplates_KeepsTheClubsTemplates()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var club = await _context.Clubs.SingleAsync(c => c.Id == _clubId, ct);
+        var template = new Db.SeriesResultsTemplate { Id = Guid.NewGuid(), ClubId = _clubId, Name = "Club results" };
+        _context.SeriesResultsTemplates.Add(template);
+        club.DefaultSeriesResultsTemplateId = template.Id;
+        await _context.SaveChangesAsync(ct);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+        backup.SeriesResultsTemplates = null;
+        backup.CompetitorFieldDefinitions = null;
+        backup.CompetitorFieldValues = null;
+        backup.ClassHandicaps = null;
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        Assert.Equal(template.Id, (await _context.SeriesResultsTemplates.SingleAsync(ct)).Id);
+        Assert.Equal(template.Id, (await _context.Clubs.SingleAsync(c => c.Id == _clubId, ct)).DefaultSeriesResultsTemplateId);
+    }
+
+    // Change types are sitewide with fixed ids, and other clubs' competitor changes depend on
+    // them: a restore keeps both.
+    [Fact]
+    public async Task RestoreBackupAsync_ChangeTypes_KeptWithTheirIdsAndOtherClubsChangesKept()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _context.ChangeTypes.Add(new Db.ChangeType { Id = Db.ChangeType.CreatedId, Name = "Created" });
+        var mine = await _context.Competitors.FirstAsync(c => c.ClubId == _clubId, ct);
+        var otherClub = new Db.Club { Id = Guid.NewGuid(), Name = "Other Club", Initials = "OTHER" };
+        var theirs = new Db.Competitor { Id = Guid.NewGuid(), ClubId = otherClub.Id, Name = "Theirs", SailNumber = "9" };
+        _context.Clubs.Add(otherClub);
+        _context.Competitors.Add(theirs);
+        _context.CompetitorChanges.Add(new Db.CompetitorChange
+        {
+            Id = Guid.NewGuid(), CompetitorId = mine.Id, ChangeTypeId = Db.ChangeType.CreatedId,
+            ChangeTimeStamp = DateTime.UtcNow, Summary = "Mine"
+        });
+        _context.CompetitorChanges.Add(new Db.CompetitorChange
+        {
+            Id = Guid.NewGuid(), CompetitorId = theirs.Id, ChangeTypeId = Db.ChangeType.CreatedId,
+            ChangeTimeStamp = DateTime.UtcNow, Summary = "Theirs"
+        });
+        await _context.SaveChangesAsync(ct);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        var type = Assert.Single(await _context.ChangeTypes.ToListAsync(ct));
+        Assert.Equal(Db.ChangeType.CreatedId, type.Id);
+        var changes = await _context.CompetitorChanges.ToListAsync(ct);
+        Assert.Contains(changes, c => c.CompetitorId == theirs.Id && c.Summary == "Theirs");
+        var restored = Assert.Single(changes, c => c.Summary == "Mine");
+        Assert.Equal(Db.ChangeType.CreatedId, restored.ChangeTypeId);
+        Assert.NotEqual(mine.Id, restored.CompetitorId);
+    }
+
+    [Fact]
+    public async Task RestoreBackupAsync_RaceSetWithStart_RestoresRaceSetAndStart()
+    {
+        // Arrange
+        var series = await _context.Series.SingleAsync(s => s.UrlName == "SeriesOne", TestContext.Current.CancellationToken);
+        var race = await _context.Races.SingleAsync(r => r.SeriesRaces.Any(sr => sr.SeriesId == series.Id), TestContext.Current.CancellationToken);
+        var raceSet = new Db.RaceSet
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            SeriesId = series.Id,
+            Number = 1,
+            Name = "Race 1",
+            Settings = "{\"PromoteCount\":4}"
+        };
+        _context.RaceSets.Add(raceSet);
+        race.RaceSetId = raceSet.Id;
+        race.StartName = "A";
+        race.StartRank = 1;
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+
+        // Act
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert
+        var restoredSet = await _context.RaceSets.SingleAsync(rs => rs.ClubId == _clubId, TestContext.Current.CancellationToken);
+        Assert.NotEqual(raceSet.Id, restoredSet.Id);
+        Assert.Equal("Race 1", restoredSet.Name);
+        Assert.Equal(1, restoredSet.Number);
+        Assert.Equal("{\"PromoteCount\":4}", restoredSet.Settings);
+        var restoredSeries = await _context.Series.SingleAsync(s => s.ClubId == _clubId && s.UrlName == "SeriesOne", TestContext.Current.CancellationToken);
+        Assert.Equal(restoredSeries.Id, restoredSet.SeriesId);
+        var restoredRace = await _context.Races.SingleAsync(r => r.RaceSetId == restoredSet.Id, TestContext.Current.CancellationToken);
+        Assert.Equal("A", restoredRace.StartName);
+        Assert.Equal(1, restoredRace.StartRank);
+    }
+
+    // Team racing: a regatta's teams with their boats, and a race's sides and flight.
+    [Fact]
+    public async Task RestoreBackupAsync_Teams_RestoresTeamsMembersAndRaceSides()
+    {
+        // Arrange
+        var regatta = await _context.Regattas.FirstAsync(r => r.ClubId == _clubId, TestContext.Current.CancellationToken);
+        var race = await _context.Races.FirstAsync(r => r.ClubId == _clubId, TestContext.Current.CancellationToken);
+        var competitor = await _context.Competitors.FirstAsync(c => c.ClubId == _clubId, TestContext.Current.CancellationToken);
+        var team = new Db.Team { Id = Guid.NewGuid(), ClubId = _clubId, RegattaId = regatta.Id, Name = "Red", ShortName = "R", Order = 2 };
+        _context.Teams.Add(team);
+        _context.TeamMembers.Add(new Db.TeamMember { Id = Guid.NewGuid(), TeamId = team.Id, CompetitorId = competitor.Id });
+        _context.RaceTeams.Add(new Db.RaceTeam { Id = Guid.NewGuid(), RaceId = race.Id, TeamId = team.Id, Side = SailScores.Api.Enumerations.TeamSide.Starboard });
+        race.Flight = 3;
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+
+        // Act
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert
+        var restoredTeam = await _context.Teams.SingleAsync(t => t.ClubId == _clubId, TestContext.Current.CancellationToken);
+        Assert.NotEqual(team.Id, restoredTeam.Id);
+        Assert.Equal("Red", restoredTeam.Name);
+        Assert.Equal("R", restoredTeam.ShortName);
+        Assert.Equal(2, restoredTeam.Order);
+        var restoredRegatta = await _context.Regattas.SingleAsync(r => r.ClubId == _clubId && r.UrlName == regatta.UrlName, TestContext.Current.CancellationToken);
+        Assert.Equal(restoredRegatta.Id, restoredTeam.RegattaId);
+        var member = await _context.TeamMembers.SingleAsync(m => m.TeamId == restoredTeam.Id, TestContext.Current.CancellationToken);
+        Assert.True(await _context.Competitors.AnyAsync(c => c.Id == member.CompetitorId && c.ClubId == _clubId, TestContext.Current.CancellationToken));
+        var side = await _context.RaceTeams.SingleAsync(rt => rt.TeamId == restoredTeam.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(SailScores.Api.Enumerations.TeamSide.Starboard, side.Side);
+        var restoredRace = await _context.Races.SingleAsync(r => r.Id == side.RaceId, TestContext.Current.CancellationToken);
+        Assert.Equal(3, restoredRace.Flight);
+    }
+
+    // Team racing: a stage's settings, and race wins deducted from a team in it.
+    [Fact]
+    public async Task RestoreBackupAsync_TeamStagesAndPenalties_Restored()
+    {
+        // Arrange
+        var regatta = await _context.Regattas.FirstAsync(r => r.ClubId == _clubId, TestContext.Current.CancellationToken);
+        var series = await _context.Series.Where(s => s.ClubId == _clubId).Take(2).ToListAsync(TestContext.Current.CancellationToken);
+        var team = new Db.Team { Id = Guid.NewGuid(), ClubId = _clubId, RegattaId = regatta.Id, Name = "Red", Order = 1 };
+        _context.Teams.Add(team);
+        _context.TeamStages.Add(new Db.TeamStage { SeriesId = series[0].Id, IsCompleted = true, CarryForwardFromSeriesId = series[1].Id, DisplayOrder = 2 });
+        _context.TeamPenalties.Add(new Db.TeamPenalty { Id = Guid.NewGuid(), SeriesId = series[0].Id, TeamId = team.Id, WinsDeducted = 0.5m, Reason = "Race 1.2: rule 2" });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+
+        // Act
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert
+        var restoredFirst = await _context.Series.SingleAsync(s => s.ClubId == _clubId && s.UrlName == series[0].UrlName, TestContext.Current.CancellationToken);
+        var restoredSecond = await _context.Series.SingleAsync(s => s.ClubId == _clubId && s.UrlName == series[1].UrlName, TestContext.Current.CancellationToken);
+        var stage = await _context.TeamStages.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(restoredFirst.Id, stage.SeriesId);
+        Assert.True(stage.IsCompleted);
+        Assert.Equal(restoredSecond.Id, stage.CarryForwardFromSeriesId);
+        Assert.Equal(2, stage.DisplayOrder);
+        var penalty = await _context.TeamPenalties.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(restoredFirst.Id, penalty.SeriesId);
+        Assert.Equal(0.5m, penalty.WinsDeducted);
+        Assert.Equal("Race 1.2: rule 2", penalty.Reason);
+        Assert.True(await _context.Teams.AnyAsync(t => t.Id == penalty.TeamId && t.ClubId == _clubId, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RestoreBackupAsync_StartWithoutItsRaceSet_RestoresOrdinaryRace()
+    {
+        // Arrange
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+        var race = backup.Races.First();
+        race.RaceSetId = Guid.NewGuid();
+        race.StartName = "A";
+        race.StartRank = 1;
+
+        // Act
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.False(await _context.Races.AnyAsync(r => r.ClubId == _clubId && (r.RaceSetId != null || r.StartName != null), TestContext.Current.CancellationToken));
+        Assert.Equal(backup.Races.Count, await _context.Races.CountAsync(r => r.ClubId == _clubId, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task RestoreBackupAsync_WithInvalidBackup_ThrowsException()
     {
         // Arrange
@@ -268,6 +560,38 @@ public class BackupServiceTests
         Assert.Equal(originalName, restoredClub.Name); // Name is preserved
         Assert.Equal("http://different.url", restoredClub.Url); // URL is always updated
         Assert.Equal(originalInitials, restoredClub.Initials); // Initials are always preserved
+    }
+
+    [Fact]
+    public async Task RestoreBackupAsync_LinkPreviewSettingOff_KeepsItOff()
+    {
+        var club = await _context.Clubs.FirstAsync(c => c.Id == _clubId, TestContext.Current.CancellationToken);
+        club.ShowResultsInLinkPreviews = false;
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+        club.ShowResultsInLinkPreviews = true;
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        var restoredClub = await _context.Clubs.FirstAsync(c => c.Id == _clubId, TestContext.Current.CancellationToken);
+        Assert.False(backup.ShowResultsInLinkPreviews);
+        Assert.False(restoredClub.ShowResultsInLinkPreviews);
+    }
+
+    [Fact]
+    public async Task RestoreBackupAsync_BackupWithoutLinkPreviewSetting_TurnsItOn()
+    {
+        var club = await _context.Clubs.FirstAsync(c => c.Id == _clubId, TestContext.Current.CancellationToken);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+        backup.ShowResultsInLinkPreviews = null;
+        club.ShowResultsInLinkPreviews = false;
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        var restoredClub = await _context.Clubs.FirstAsync(c => c.Id == _clubId, TestContext.Current.CancellationToken);
+        Assert.True(restoredClub.ShowResultsInLinkPreviews);
     }
 
     [Fact]
@@ -935,4 +1259,36 @@ public class BackupServiceTests
     }
 
     #endregion
+    [Fact]
+    public async Task RestoreBackupAsync_HeatEntries_RestoredWithTheirRaceAndCompetitor()
+    {
+        // Arrange
+        var race = await _context.Races.FirstAsync(r => r.ClubId == _clubId, TestContext.Current.CancellationToken);
+        var competitor = await _context.Competitors.FirstAsync(c => c.ClubId == _clubId, TestContext.Current.CancellationToken);
+        _context.RaceEntries.Add(new Db.RaceEntry
+        {
+            Id = Guid.NewGuid(),
+            RaceId = race.Id,
+            CompetitorId = competitor.Id,
+            Order = 3,
+            Reason = SailScores.Api.Enumerations.RaceEntryReason.Returned
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", TestContext.Current.CancellationToken);
+        var backedUp = Assert.Single(backup.Races.Single(r => r.Id == race.Id).Entries);
+        Assert.Equal(competitor.Id, backedUp.CompetitorId);
+
+        // Act
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert
+        var entry = await _context.RaceEntries.SingleAsync(TestContext.Current.CancellationToken);
+        Assert.NotEqual(race.Id, entry.RaceId);
+        Assert.NotEqual(competitor.Id, entry.CompetitorId);
+        Assert.Equal(3, entry.Order);
+        Assert.Equal(SailScores.Api.Enumerations.RaceEntryReason.Returned, entry.Reason);
+        var restoredRace = await _context.Races.SingleAsync(r => r.Id == entry.RaceId, TestContext.Current.CancellationToken);
+        Assert.Equal(_clubId, restoredRace.ClubId);
+    }
 }

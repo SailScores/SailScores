@@ -307,6 +307,115 @@ public class PublicApiServiceTests
         Assert.Equal("Race 3 (1/7)", result.Races[1].ShortName);
     }
 
+    // An HMS series: the column is a RaceSet. It has its heats, each with its own race links,
+    // and no race links of its own; competitor results say which heat the boat was scored in.
+    [Fact]
+    public async Task GetSeriesDetailAsync_RaceSetColumn_ListsItsStartsAndHasNoRaceUrl()
+    {
+        var clubId = Guid.NewGuid();
+        var club = new Club { Id = clubId, Initials = "MYC" };
+        var series = BuildSeries(clubId, Guid.NewGuid(), Guid.NewGuid(), "2025", "fall");
+        var column = series.FlatResults.Races.Single();
+        var raceSetId = column.Id;
+        var heatA = Guid.NewGuid();
+        var heatB = Guid.NewGuid();
+        column.RaceSetId = raceSetId;
+        column.RaceSetNumber = 1;
+        column.Starts =
+        [
+            new FlatRaceStart { Id = heatA, StartName = "A", StartRank = 1, State = SailScores.Api.Enumerations.RaceState.Raced },
+            new FlatRaceStart { Id = heatB, StartName = "B", StartRank = 2, State = SailScores.Api.Enumerations.RaceState.Raced }
+        ];
+        foreach (var score in series.FlatResults.CalculatedScores.SelectMany(s => s.Scores))
+        {
+            score.StartName = "B";
+        }
+
+        _coreClubServiceMock.Setup(s => s.GetClubId("MYC")).ReturnsAsync(clubId);
+        _coreClubServiceMock.Setup(s => s.GetMinimalClub(clubId)).ReturnsAsync(club);
+        _coreSeriesServiceMock.Setup(s => s.GetSeriesDetailsAsync("MYC", "2025", "fall")).ReturnsAsync(series);
+
+        var result = await _service.GetSeriesDetailAsync("MYC", "2025", "fall",
+            includeCompetitors: true, includeRaces: true);
+
+        var race = Assert.Single(result.Races);
+        Assert.Equal(raceSetId, race.RaceSetId);
+        Assert.Equal(1, race.RaceSetNumber);
+        Assert.Null(race.Url);
+        Assert.Null(race.HtmlUrl);
+        Assert.Equal(new[] { heatA, heatB }, race.Starts.Select(s => s.Id));
+        Assert.Equal(new[] { "A", "B" }, race.Starts.Select(s => s.StartName));
+        Assert.Equal("/MYC/Race/Details/" + heatB, race.Starts[1].HtmlUrl);
+        Assert.Equal("B", race.CompetitorResults[0].StartName);
+    }
+
+    // SHRS: a finals RaceSet column says its stage.
+    [Fact]
+    public async Task GetSeriesDetailAsync_ShrsFinalColumn_HasItsStage()
+    {
+        var clubId = Guid.NewGuid();
+        var club = new Club { Id = clubId, Initials = "MYC" };
+        var series = BuildSeries(clubId, Guid.NewGuid(), Guid.NewGuid(), "2025", "fall");
+        var column = series.FlatResults.Races.Single();
+        column.RaceSetId = column.Id;
+        column.RaceSetNumber = 3;
+        column.Name = "Final 1";
+        column.Stage = "Final";
+        _coreClubServiceMock.Setup(s => s.GetClubId("MYC")).ReturnsAsync(clubId);
+        _coreClubServiceMock.Setup(s => s.GetMinimalClub(clubId)).ReturnsAsync(club);
+        _coreSeriesServiceMock.Setup(s => s.GetSeriesDetailsAsync("MYC", "2025", "fall")).ReturnsAsync(series);
+
+        var result = await _service.GetSeriesDetailAsync("MYC", "2025", "fall",
+            includeCompetitors: true, includeRaces: true);
+
+        var race = Assert.Single(result.Races);
+        Assert.Equal("Final", race.Stage);
+        Assert.Equal("Final 1", race.Name);
+    }
+
+    [Fact]
+    public async Task GetSeriesDetailAsync_OrdinaryRace_NoRaceSetFields()
+    {
+        var clubId = Guid.NewGuid();
+        var series = BuildSeries(clubId, Guid.NewGuid(), Guid.NewGuid(), "2025", "fall");
+        _coreClubServiceMock.Setup(s => s.GetClubId("MYC")).ReturnsAsync(clubId);
+        _coreClubServiceMock.Setup(s => s.GetMinimalClub(clubId)).ReturnsAsync(new Club { Id = clubId, Initials = "MYC" });
+        _coreSeriesServiceMock.Setup(s => s.GetSeriesDetailsAsync("MYC", "2025", "fall")).ReturnsAsync(series);
+
+        var result = await _service.GetSeriesDetailAsync("MYC", "2025", "fall", includeRaces: true);
+
+        var race = Assert.Single(result.Races);
+        Assert.Null(race.RaceSetId);
+        Assert.Null(race.Starts);
+        Assert.NotNull(race.Url);
+    }
+
+    [Fact]
+    public async Task GetRaceDetailAsync_Heat_ReturnsItsRaceSetAndStart()
+    {
+        var clubId = Guid.NewGuid();
+        var raceId = Guid.NewGuid();
+        var raceSetId = Guid.NewGuid();
+        _coreClubServiceMock.Setup(s => s.GetClubId("MYC")).ReturnsAsync(clubId);
+        _coreClubServiceMock.Setup(s => s.GetMinimalClub(clubId)).ReturnsAsync(new Club { Id = clubId, Initials = "MYC" });
+        _coreRaceServiceMock.Setup(s => s.GetRaceAsync(raceId)).ReturnsAsync(new Race
+        {
+            Id = raceId,
+            ClubId = clubId,
+            Name = "Race 3 Heat B",
+            RaceSetId = raceSetId,
+            StartName = "B",
+            StartRank = 2,
+            Scores = []
+        });
+
+        var result = await _service.GetRaceDetailAsync("MYC", raceId);
+
+        Assert.Equal(raceSetId, result.RaceSetId);
+        Assert.Equal("B", result.StartName);
+        Assert.Equal(2, result.StartRank);
+    }
+
     [Fact]
     public async Task GetRaceDetailAsync_ValidClubAndRace_ReturnsRaceDetail()
     {

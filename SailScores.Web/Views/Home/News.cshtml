@@ -33,7 +33,7 @@
                     </div>
                     <div class="optionalParent row">
                         <div class="col-5">
-                            <input type="submit" name="subscribe" id="mc-embedded-subscribe" class="btn btn-primary btn-block m-0" value="Subscribe">
+                            <input type="submit" name="subscribe" id="mc-embedded-subscribe" class="btn btn-primary m-0" value="Subscribe">
                         </div>
                         <div class="col-6">
                             <a href="http://eepurl.com/iF-FK2" target="_blank"
@@ -54,784 +54,962 @@
         <script type="text/javascript">(function ($) { window.fnames = new Array(); window.ftypes = new Array(); fnames[0] = 'EMAIL'; ftypes[0] = 'email'; fnames[1] = 'FNAME'; ftypes[1] = 'text'; fnames[2] = 'LNAME'; ftypes[2] = 'text'; fnames[3] = 'ADDRESS'; ftypes[3] = 'address'; fnames[4] = 'PHONE'; ftypes[4] = 'phone'; fnames[5] = 'BIRTHDAY'; ftypes[5] = 'birthday'; fnames[6] = 'MMERGE6'; ftypes[6] = 'text'; }(jQuery)); var $mcj = jQuery.noConflict(true);</script>
     </div>
     <hr />
-    <h3>September 6th, 2026</h3>
-    <h5>&#x1F343; &#x1F342; Miscellaneous Updates</h5>
-    <p>
-        A new round of updates has gone live to make setup and scoring admin work easier.
-        Competitor custom fields with a new "highly visible" setting now show up in more places, with cleaner
-        handling for active date ranges and blank values.
-    </p>
-    <p>
-        Fleet setup is also smooother with a dedicated <strong>fleet management page</strong>: membership saves
-        immediately, and filters help scorekeepers quickly narrow selections by status, class, or fleet.
-        Clubs can now set a custom <strong>Default Date Format</strong> too, so series race column headers
-        match local preference.
-    </p>
-    <p>
-        On the scoring side, Appendix A now supports <strong>Required Participation percent</strong>, discard
-        patterns can be auto-generated with a built-in calculator/test flow, and new whole-number average
-        formulas (<strong>AVE W</strong>, <strong>AVE W ND</strong>, <strong>AVE W P</strong>) are available for clubs
-        that need integer rounding instead of one decimal place. We also deployed authentication improvements
-        to keep users signed in across deployments and restarts, plus a variety of other fixes.
-    </p>
-    <p>
-        Handicap scoring fixes are still in progress, and with winter coming up, there is plenty more
-        feature work on the way.
-    </p>
-
-    <br />
-    <h3>July 11th, 2026</h3>
-    <h5>&#x1F5BC; Series Results Templates</h5>
-    <p>
-        Results can now be customized with a new <strong>Series Results Template</strong> feature.
-        A template controls:
-        <ul>
-            <li>Whether the Sail Number, Competitor Name, Boat Name, and Competitor's Home Club columns are shown,
-                hidden, or only shown on larger screens. We suspect many clubs will choose to hide the "Boat" column.</li>
-            <li>Custom headers for the competitor and boat columns &mdash; "Helm" and "Boat" by default, but
-                rename them to whatever fits your club, such as "Skipper" or "Name."</li>
-            <li>An optional pre-discard total column, showing standings before discards are applied alongside the
-                final, discard-adjusted total. (Don't use this column. It only frustrates competitors when they see it
-                isn't used for Racing Rules of Sailing tiebreakers.)</li>
-            <li>Your club's logo, shown at the top of the results page, HTML exports, and printouts.</li>
-        </ul>
-        A template can be set as a club-wide default &mdash; with separate defaults for regular series and
-        regattas &mdash; and individual series can override that default with a template of their own.
-    </p>
-    <p>
-        We expect this is a "Set it and forget it" feature, so rather than clutter the usual series options, it's
-        tucked away: from your Club Admin page, look for "Edit result view templates" in the
-        "Result views" section to create and manage templates.
-    </p>
-    <p>
-        Also new: a series that belongs to a Summary Series now shows a "Part of:" link back to that summary
-        series, right below the series name, making it easier to navigate between the two.
-    </p>
-    <h5>&#x2696;&#xFE0F; Handicap Improvements</h5>
-    <p>
-        Handicap scoring keeps moving forward. <strong>D-PY</strong> has been added as a supported handicap
-        system, and boat classes can now be assigned a handicap directly, so competitors sailing a standard
-        class don't need an individual override. Class handicaps are shown on the competitor's page,
-        making it easy to confirm what value is in use. A number of smaller calculation and display fixes
-        went in as well, including how handicaps are handled in Summary Series and on competitor stats pages.
-        There's more on the way, but this update brings SailScores a good step closer to full handicap support.
-    </p>
-    <h5>&#x1F6E0;&#xFE0F; Regatta &amp; Summary Series Fixes</h5>
-    <p>
-        A batch of fixes went out for regattas and Summary Series: regatta races that weren't showing up on
-        the front page now do, several display issues within regattas were resolved, and Summary Series
-        scoring was tightened up, especially where handicaps are involved.
-    </p>
-    <h5>&#x2699;&#xFE0F; Performance &amp; Quality Improvements</h5>
-    <p>
-        Alternative Sail Number editing (added this spring) is now faster, with a few focus and dark-mode
-        display bugs fixed along the way. The public API's payloads were cleaned up to remove duplicated
-        data, and error messages around race and season dates are clearer. As always, a collection of
-        smaller bug fixes went out too, across the admin and scoring tools.
-    </p>
-    <br />
-    <h3>March 22nd, 2026</h3>
-    <h5>🌱 Spring Admin Changes and New Features</h5>
-    <p>
-        We gave the admin interface a spring cleanup. It’s tighter and easier to navigate,
-        especially for clubs juggling lots of seasons and series, while still staying friendly
-        for scorekeepers who are brand new to SailScores.
-    </p>
-    <p>
-        This one is a big deal: Series can now have an assigned fleet. That does two helpful things.
-        First, it sets a default fleet when a race is created from within that series. Second, if a race
-        in that series includes competitors outside the assigned fleet, those competitors are filtered out
-        for that series scoring. This makes category scoring much easier: create a fleet for single-handed
-        or youth boats, give them their own results, and still include the same race data in broader,
-        unfiltered series.
-    </p>
-    <p>
-        For clubs where sailors swap boats from day to day, we expanded access to each competitor’s
-        <strong>Alternative Sail Number</strong>. When adding race results, right-click a competitor button
-        to open a pop-up and set an alternative sail number for that boat. It works right away and stays
-        assigned until cleared. On phones, the same option is available with a long press (1.5 seconds).
-    </p>
-    <p>
-        Small feature additions:
-        <ul>
-            <li>Better export options for regattas</li>
-            <li>Charts added to the What-if feature</li>
-            <li>Inactive fleets are now hidden by default on the admin page</li>
-            <li>More options for assigning new series to a summary series</li>
-            <li>A new report for scorekeepers showing series participation</li>
-        </ul>
-    </p>
-
-    <br />
-    <h3>February 15th, 2026</h3>
-    <h5>New Permission Levels</h5>
-    <p>
-        SailScores has two new permission levels for users: <strong>Series Scorekeeper</strong> and <strong>Race Scorekeeper</strong> can be
-        assigned at the club level.
-        These new roles limit access to club management features but both can add and edit competitors and race results. Series Scorekeepers
-        can also create and edit series. The existing <strong>Club Administrator</strong> role still works, allowing full access to club
-        management.
-    </p>
-    <p>
-        Existing users kept the Club Admin level.
+    <section id="2026-11-16" class="mb-5">
+        <h3>November 24th, 2026</h3>
+        <h5>Club Settings and Scorekeeping</h5>
+        <p>
+            The old Club Admin page has been split in two. <strong>Scorekeeping</strong> is
+            where day-to-day tasks start: series, fleets, and regattas, each on its own tab, plus setup tips
+            for new clubs. <strong>Club Settings</strong> holds items changed less frequently: club
+            details, boat classes, seasons, scoring systems, handicap systems, scorekeepers and results
+            display. Both are a click away from the club home page and from regatta pages.
         </p>
-
-    <br />
-    <h3>January 1st, 2026</h3>
-    <h5>&#x1F389; Supporters &amp; Growth &#x1F389;</h5>
-    <p>
-        We’re excited to share a new way to support SailScores. The new
-        <a asp-controller="supporter" asp-action="index">Pricing page</a> connects directly
-        to Stripe and makes it easy for anyone to help cover the cost of running the service. We'll also highlight
-        supporters who choose to be acknowledged.
-    </p>
-    <p>
-        SailScores will <strong>continue to be free</strong> &mdash; that’s core to the project and isn’t changing.
-        Supporter contributions go toward the practical side of keeping the site fast and reliable as more clubs
-        join in: things like server capacity and hosting. Development
-        remains a volunteer effort, fueled by a love of sailing and a desire to make scoring easier for everyone.
-    </p>
-    <p>
-        You’ll also notice a new Help section, where we’re adding guides and
-        documentation. We aim to make SailScores intuitive, but sometimes a well‑written
-        page is the quickest way to get someone up to speed. We'll be adding to this section and refining it
-        over the next few months.
-    </p>
-    <p>
-        On the front page, you’ll now see a new layout that highlights clubs with recent activity
-        and gives space to show a burgee or small graphic plus a short public blurb.
-    </p>
-    <p>
-        SailScores has continues to grow &mdash; roughly doubling in usage over the past several years &mdash;
-        and we’re grateful
-        to everyone who’s been part of that journey.
-    </p>
-    <div class="text-center my-3">
-        <picture>
-            <source srcset="~/images/2025growth-chart-dark.png" media="(prefers-color-scheme: dark)">
-            <img src="~/images/2025growth-chart-light.png" alt="Chart showing 2x growth of SailScores" class="img-fluid" style="max-width: 100%; height: auto;">
-        </picture>
-    </div>
-    <p>
-      Some numbers:
-      <ul>
-            <li>47 clubs scored at least one race on the site</li>
-            <li>27 of those were new to SailScores in 2025</li>
-            <li>Over 5,250 races were scored in 599 different series</li>
-            <li>Over 48,600 individual results entered</li>
-            <li>2025's largest series had 119 races</li>
-      </ul>
-    </p>
-    <p>
-      Expected features for 2026 include:
-      <ul>
-        <li>Self-service backup and restore capability for scorekeepers.</li>
-        <li>Continued optimization for clubs with many races, series, competitors and
-          scores &mdash; including ways to show only the features you need, alongside the
-          current "all-the-things" Admin section.
-          </li>
-      </ul>
-    </p>
-
-    <br />
-    <h3>December 13th, 2025</h3>
-    <h5>Limitations</h5>
-    <p>
-        Every once in a while, limitations can be a good thing. Today's SailScores release adds a few limits that
-        should help scorekeepers:
-        <ul>
-          <li>Series can now have a restricted date range. This range can be a single day or more.</li>
-          <li>The list of Scoring Systems shown usually only includes Scoring Systems set up for the
-            club.
-          </li>
-        </ul>
-        Some more details on these:
-    </p>
-    <p>
-      Restricting the dates for a series shouldn't be necessary for most clubs. But if the list of
-      series when you create a race is getting too long, here's the answer. If the option to restrict
-      a series dates is selected, you must enter a start and end date for the series. After that, the
-      series will only appear as an option for races within that date range. And if a scorekeeper
-      uses the "New Race" button from the series, the race date will be set to the nearest date
-      that falls in the series date range. (Regatta Series will now default to these settings.)
-    </p>
-    <p>
-      Previously, the list of available scoring systems for a series included all the systems that a club
-      has set up as well as the base systems. But, especially with the addition of more scoring methods,
-      this list was getting ridiculously long and was not helpful. Going forward, the full list appears in
-      a few places, such as the "What if..." options. But for Series setup, the list only includes
-      Scoring Systems that have been chosen for the club. If you need an additional scoring system in the
-      Series settings, head towards the bottom of the club admin page where you can set up as many scoring
-      systems as you'd like.
-    </p>
-    <p>
-        These enhancements should help reduce options down to those that make sense for scorekeepers,
-        instead of "Every possible choice."
-    </p>
-    <br />
-    <h3>November 30th, 2025</h3>
-    <h5>Series on top of Series &#x1F983;</h5>
-    <p>
-        "Summary Series" have been added: A Summary Series contains other series,
-        but not races directly. This is useful for clubs that want to have a long-running
-        championship series that includes results from multiple shorter series.
-        For example, a club might have a Spring Series, Summer Series, and Fall Series,
-        and then have an Annual Championship Series. When setting up the Summary Series,
-        scorekeepers chose whether each series is scored as if it were a or should all of the
-        races be included in the summary separately.
-    </p>
-    <p>
-        Also, the services hosting SailScores have been updated: SailScores is now running on
-        .Net 10 and hosted on a webservice that should let us apply updates with no downtime.
-        (Deployment slots for the techies.)
-    </p>
-    <p>
-        Stay tuned in the next few weeks for more enhancements to help make series and race entry
-        even easier.
-    </p>
-    <br />
-    <h3>May 18th, 2025</h3>
-    <h5>Something feels different</h5>
-    <p>
-        A few changes went live today. The biggest of these is a refresh of the site&rsquo;s styling. The old styling was working
-        pretty well, so we&rsquo;ve tried to stay close to that. But the new version has been tidied up a bit and should
-        be easier to use on both small screens and large.
-        This update affects all corners of the site and we&rsquo;ve tested it thoroughly, but
-        please <a href="mailto:info@sailscores.com">let us know</a>
-        if you see anything that looks wrong.
-    </p>
-    <p>
-        The other changes should make scorekeepers&rsquo; jobs easier:
-        <ul>
-            <li>Competitors can now quickly be set to active or inactive from the competitor list.</li>
-            <li>Clubs now have a setting for "Default Race Date." If scores are usually entered a day after the races, this setting can keep SailScores
-                from trying to add the current date and weather conditions.</li>
-            <li>For a week before and after the event, regattas still show up on the front page of SailScores by default. But there is now
-                a new setting that will keep it out of the front page list. This
-                should help those testing out the regatta functionality.</li>
-        </ul>
+        <p>
+            We know this rearrangement may make familiar tasks harder to find at first, and we're sorry for the
+            disruption. We have new features in mind for the coming months, and the old page was already getting
+            crowded. Separating day-to-day scorekeeping from less-frequent settings gives us room
+            for those improvements. Nothing has been removed, and bookmarks to the old admin page still work and
+            open Scorekeeping. The <a asp-page="/Help/GettingStarted">Getting Started</a> guide and the
+            <a asp-page="/Help/FAQ">FAQ</a> are updated to match.
         </p>
-    <br />
-    <h3>February 12th, 2025</h3>
-    <h5>Formatting tweak</h5>
-    <p>
-        A few minor updates to display formatting. The biggest of these is that we now use the race name in more places, including
-        the header of series results. Race description still shows up when clicking through. When testing this, it looks like the
-        trade off of wider race score columns is worth it to get the extra info for the clubs that use race names.
-    </p>
-    <br />
-    <h3>January 23rd, 2025</h3>
-    <h5>Racing Rules of Sailing 2025-2028</h5>
-    <p>
-        In addition to some minor changes to a few scoring codes, RRS 2025-2028 also includes a change to how scoring
-        penalties are calculated. A Scoring Penalty should now be rounded to a single decimal place, like other calculated scores.
-        Previously, penalties were rounded to the nearest whole number. The default scoring system in SailScores has been updated
-        to comply with the new rules. There are also base systems added for those who need to use the pre-2025 scoring systems.
-    </p>
-    <br />
-    <h3>December 30th, 2024</h3>
-    <h5>&#129346; 2024 Year in Review & Winter updates &#x2746;</h5>
-    <h5><em>[Edited on January 23, 2025: no longer suggests two minimal changes were only RRS2025 scoring changes.]</em></h5>
-    <p>
-        SailScores continues to help plenty of sailing clubs and sailors. 2024 by the numbers:
+        <h5>&#x26A1; Faster Race Entry</h5>
+        <p>
+            Our favorite changes are the ones that make score entry easier and faster and we've got two:
+        </p>
         <ul>
-            <li>32 clubs scored at least one race on the site</li>
-            <li> 19 of those were new to SailScores this year</li>
-            <li>Over 1700 races were scored in 232 different series</li>
-            <li>Over 14,800 individual results were entered.</li>
             <li>
-                The year's
-                <a href="https://www.sailscores.com/D6BISF/2024/MondayNightRacing"
-                   target="_blank">largest series</a> had 62 races.
+                <strong>Create &amp; Add Another</strong> saves a race and opens the next one with the same
+                date, fleet, series and weather. Boats that sailed the previous race are marked, so the
+                likely finishers are easy to find.
             </li>
             <li>
-                SailScores continues
-                to be popular with radio control sailing fleets and other clubs that want
-                scores quickly for a single day of sailing; 149 of the series lasted a
-                single day. 33 of those had 10 or more races in a single day!
+                <strong>Paste a list of sail numbers</strong> into the Add result box, from a spreadsheet,
+                a text file or an email, and they're added in order. SailScores asks about any sail number it
+                can't match, and offers to add a new competitor. We expect this to help those adding historical
+                results from another system.
             </li>
         </ul>
-    </p>
-    <p>
-        The SailScores website had about three hours of slow or failing responses
-        during the year. Digging into the cause of those, we had outgrown our
-        cloud resources, so we added more server capacity in October. (Turns out
-        that calculating discards for Cox-Sprague takes more effort than
-        plain ol' Appendix A.)
-    </p>
-    <h5>Updates</h5>
-    <p>
-        We neglected to post updates for sites changes made during 2024. They 
-        were mostly small bug fixes, with a few obscure new features.
-        Today we're adding a few more small features and fixes, getting ready
-        for the new Rules (RRS), and setting the site up for other tweaks in 2025.
-    </p>
-    <p>
-        Two small changes bring SailScores closer to compliance with the
-        <a href="https://www.sailing.org/inside-world-sailing/rules-regulations/racingrules/"
-           target="_blank">Racing Rules of Sailing 2025-2028</a>. The description
-        of two Scoring Codes have been changed. The new descriptions (for existing codes) are:
-        <dl class="row">
-            <dt class="col-sm-2">SCP</dt>
-            <dd class="col-sm-10">Scoring Penalty imposed</dd>
+    </section>
 
-            <dt class="col-sm-2">NSC</dt>
-            <dd class="col-sm-10">Did not sail the course (other than DNC, DNS, OCS and
-                    DNF)
-            </dd>
-        </dl>
-    </p>
-    <p>
-        For scorekeepers, we've made competitor sorting more consistent through
-        the site by sorting as numbers and not alphabetically when possible.
-    </p>
-    <p> Also for scorekeepers, a couple of settings on the competitor list page
-        are now saved for future page loads: the sort order and showing
-        competitors that are set of "inactive." 
-    </p>
-    <p>Here's to a happy and successful 2025 filled with fair winds and speedy sailing!</p>
-    <br />
-    <h3>December 21st, 2023</h3>
-    <h5>&#x1F384; Making a list...</h5>
-    <p><i>[published in January 2024, but I wrote this a few weeks ago, and I like the theme too much to change it.]</i></p>
-    <p>
-        We've started a mailing list for SailScores users. Sign up using the form above
-        to receive an occasional email notification of new SailScores features
-        and updates as well as tips for using the site.
-        Emails won't be very frequent: averaging less than one a month.
-    </p>
-    <p>
-        We'll continue to update this page as significant updates are made as well.
-    </p>
-    <h5>&#x1F381; and checking it twice...</h5>
-    <p>
-        "What if we scored this series differently?" The biggest strength of SailScores
-        is the instant sharing of results when a race is saved. No messing about
-        with copying PDFs or changing file names. But previously, this came
-        with a downside: experimenting with different scoring systems might
-        change the public-facing results.
-    </p>
-    <p>
-        To address this we've added a new "What if?" feature. Accessible to scorekeepers
-        for their club's series, it's tucked in the optional Additional Settings section.
-        Instead of changing the series scoring system, use the <b>Try Different Scoring</b>
-        button to walk through options to change the scoring system or discards.
-        The results will be shown with an indicator to highlight any position changes from
-        the currently active scoring system.
-    </p>
-    <p>
-        While this feature won't be used much, it should give clubs
-        options and confidence that they are using a solid scoring system.
-    </p>
-    <p>
-        <em>
-            Note: to try a different system with club specific scoring codes, create
-            the system in your club admin page and then use the "Try Different Scoring"
-            button.
-        </em>
-    </p>
-    <h5>&#x1F385; Gonna find out who's naughty and nice</h5>
-    <p>
-        A big behind the scenes update: we've updated the code to .Net 8. If all goes
-        according to plan, the only noticeable change be a faster site. Please
-        <a href="mailto:info@sailscores.com">let us know</a> if you see any other issues.
-    </p>
-    <br />
-    <h3>November 18th, 2023</h3>
-    <h5>Cox-Sprague Scoring</h5>
-    <p>
-        <em>[edited to clarify comparison to High Point Percentage.]</em>
-        We've added Cox-Sprague scoring as a supported option. In this
-        variant of High Point Percentage scoring, results are given more
-        weight for top finishes. In addition, race weight is tweaked so that races
-        with small participant counts get smaller relative weight than they
-        would in straight High Point Percentage. The difference increases as the
-        fleet gets smaller: a three boat race contributes triple that of a two boat race.
-    </p><p>
-        Core to SailScores: races can belong to multiple series, even series that are scored
-        differently. With the addition
-        of Cox-Sprague, a long-running champ series based on Cox-Sprague can be compiled
-        easily at the same time as weekend series scored with Appendix A Low Point. The
-        race results need to be entered only once.
-    </p><p>
-        High Point Percentage systems let competitors miss races without the
-        penalty of receiving a low score. A competitor&rsquo;s percentage includes
-        only the races they participated in. Scoring can enforce minimum participation
-        before a competitor is ranked. SailScores
-        allows custom codes that count as participation but are not included in the
-        total score. Use this approach for volunteer non-sailing days, e.g., "RC - Race
-        Committee Duty".
-    </p><p>
-        Cox-Sprague discards can be surprising: with race weighting, discarding the
-        lowest score or lowest percentage does <em>not</em> always improve a Cox-Sprague percentage total more
-        than other potential discards. SailScores calculates the discard that will
-        maximize a competitor's total. This is different from some other scoring
-        calculators, which determine a less optimal discard.
-    </p>
-    <br />
-    <h3>November 11th, 2023</h3>
-    <p>
-        One feature added: after renaming a series, regatta, or competitor, urls based
-        on the old name will continue to work. Previously, series and regattas had a "urlName"
-        that kept the name of the first save: the url would not necessarily use the current
-        series name.
-    </p><p>
-        This should help with sharing links to the site:
-        urls will forward to the new name. If a replacement item is created with the same
-        name, the forwarding will stop, and the links will go to the new item.
-    </p>
-    <p>
-        Next up is support for Cox-Sprague scoring: a variant of High Point Percentage.
-    </p>
-    <br />
-    <h3>November 5th, 2023</h3>
-    <h5>&#129411;</h5>
-    <p>
-        A bunch of fixes and tweaks released today:
+    <section id="2026-10-31" class="mb-5">
+        <h3>October 31st, 2026</h3>
+        <h5>A New Scoring Engine</h5>
+        <p>
+            Behind the scenes, SailScores scoring has been rebuilt. Every existing scoring system still scores
+            the same way, checked against real club series before release. The new engine makes it
+            much easier to support club-specific rules, and the first club systems are already in use. If your
+            club scores in a way SailScores doesn't support yet, <a asp-controller="Home" asp-action="About">let us
+            know</a>.
+        </p>
+        <p>
+            Also new: <strong>Appendix B Windsurfing</strong> is available as a base scoring system.
+        </p>
+        <p>
+            A few rare cases were scored or displayed incorrectly in the old system, and are fixed. These
+            include a tie for first under "First = .75", percentage penalties with a series-based DNF,
+            and Cox-Sprague discards of codes that can't be discarded.
+        </p>
+        <p>
+            Scoring systems can now have <strong>Score Code Groups</strong>, which limit how many times a set of
+            codes can be used, such as race committee duty credit. After xx occurances, they are scored as a
+            specified code.
+        </p>
+        <h5>More Ways to Customize Result Display</h5>
+        <p>
+            Series Results Templates, introduced in July, are now <strong>Results Views</strong>, with many more
+            options. The settings are shared across a Club and the editor has a live preview of
+            a club's actual scores:
+        </p>
         <ul>
-            <li>
-                Encouraged by the request of a frostbiting club, a few fixes to High Point
-                Percentage scoring, that bring SailScores in line with RaceSail&rsquo;s calculations
-                for High Point Percentage.
+            <li>Show, hide or rename columns, including race columns, weather, alternative sail numbers,
+                participation and your club's custom competitor fields.</li>
+            <li>Set default views for standard series, summary series and regattas.</li>
+            <li>Column separators between races, race days or child series, and the option to diable colors for
+              the top three places.</li>
+        </ul>
+        <p>
+            The <a asp-page="/Help/CustomViews">Custom Views</a> help page covers the settings.
+        </p>
+        <h5>Other Improvements</h5>
+        <p>
+            The Races page has filters. The Series list has more sorting and grouping options, editing competitors
+            is easier from  various pages, such as a regatta's competitor list, and reminders are shown to scorekeepers if a new
+            season is needed.
+        </p>
+    </section>
+
+    <section id="2026-09-06" class="mb-5">
+        <h3>September 6th, 2026</h3>
+        <h5>&#x1F343; &#x1F342; Miscellaneous Updates</h5>
+        <p>
+            A new round of updates has gone live to make setup and scoring admin work easier.
+            Competitor custom fields with a new "highly visible" setting now show up in more places, with cleaner
+            handling for active date ranges and blank values.
+        </p>
+        <p>
+            Fleet setup is also smooother with a dedicated <strong>fleet management page</strong>: membership saves
+            immediately, and filters help scorekeepers quickly narrow selections by status, class, or fleet.
+            Clubs can now set a custom <strong>Default Date Format</strong> too, so series race column headers
+            match local preference.
+        </p>
+        <p>
+            On the scoring side, Appendix A now supports <strong>Required Participation percent</strong>, discard
+            patterns can be auto-generated with a built-in calculator/test flow, and new whole-number average
+            formulas (<strong>AVE W</strong>, <strong>AVE W ND</strong>, <strong>AVE W P</strong>) are available for clubs
+            that need integer rounding instead of one decimal place. We also deployed authentication improvements
+            to keep users signed in across deployments and restarts, plus a variety of other fixes.
+        </p>
+        <p>
+            Handicap scoring fixes are still in progress, and with winter coming up, there is plenty more
+            feature work on the way.
+        </p>
+    </section>
+
+    <section id="2026-07-11" class="mb-5">
+        <h3>July 11th, 2026</h3>
+        <h5>&#x1F5BC; Series Results Templates</h5>
+        <p>
+            Results can now be customized with a new <strong>Series Results Template</strong> feature.
+            A template controls:
+            <ul>
+                <li>Whether the Sail Number, Competitor Name, Boat Name, and Competitor's Home Club columns are shown,
+                    hidden, or only shown on larger screens. We suspect many clubs will choose to hide the "Boat" column.</li>
+                <li>Custom headers for the competitor and boat columns &mdash; "Helm" and "Boat" by default, but
+                    rename them to whatever fits your club, such as "Skipper" or "Name."</li>
+                <li>An optional pre-discard total column, showing standings before discards are applied alongside the
+                    final, discard-adjusted total. (Don't use this column. It only frustrates competitors when they see it
+                    isn't used for Racing Rules of Sailing tiebreakers.)</li>
+                <li>Your club's logo, shown at the top of the results page, HTML exports, and printouts.</li>
+            </ul>
+            A template can be set as a club-wide default &mdash; with separate defaults for regular series and
+            regattas &mdash; and individual series can override that default with a template of their own.
+        </p>
+        <p>
+            We expect this is a "Set it and forget it" feature, so rather than clutter the usual series options, it's
+            tucked away: from your Club Admin page, look for "Edit result view templates" in the
+            "Result views" section to create and manage templates.
+        </p>
+        <p>
+            Also new: a series that belongs to a Summary Series now shows a "Part of:" link back to that summary
+            series, right below the series name, making it easier to navigate between the two.
+        </p>
+        <h5>&#x2696;&#xFE0F; Handicap Improvements</h5>
+        <p>
+            Handicap scoring keeps moving forward. <strong>D-PY</strong> has been added as a supported handicap
+            system, and boat classes can now be assigned a handicap directly, so competitors sailing a standard
+            class don't need an individual override. Class handicaps are shown on the competitor's page,
+            making it easy to confirm what value is in use. A number of smaller calculation and display fixes
+            went in as well, including how handicaps are handled in Summary Series and on competitor stats pages.
+            There's more on the way, but this update brings SailScores a good step closer to full handicap support.
+        </p>
+        <h5>&#x1F6E0;&#xFE0F; Regatta &amp; Summary Series Fixes</h5>
+        <p>
+            A batch of fixes went out for regattas and Summary Series: regatta races that weren't showing up on
+            the front page now do, several display issues within regattas were resolved, and Summary Series
+            scoring was tightened up, especially where handicaps are involved.
+        </p>
+        <h5>&#x2699;&#xFE0F; Performance &amp; Quality Improvements</h5>
+        <p>
+            Alternative Sail Number editing (added this spring) is now faster, with a few focus and dark-mode
+            display bugs fixed along the way. The public API's payloads were cleaned up to remove duplicated
+            data, and error messages around race and season dates are clearer. As always, a collection of
+            smaller bug fixes went out too, across the admin and scoring tools.
+        </p>
+    </section>
+
+    <section id="2026-03-22" class="mb-5">
+        <h3>March 22nd, 2026</h3>
+        <h5>🌱 Spring Admin Changes and New Features</h5>
+        <p>
+            We gave the admin interface a spring cleanup. It’s tighter and easier to navigate,
+            especially for clubs juggling lots of seasons and series, while still staying friendly
+            for scorekeepers who are brand new to SailScores.
+        </p>
+        <p>
+            This one is a big deal: Series can now have an assigned fleet. That does two helpful things.
+            First, it sets a default fleet when a race is created from within that series. Second, if a race
+            in that series includes competitors outside the assigned fleet, those competitors are filtered out
+            for that series scoring. This makes category scoring much easier: create a fleet for single-handed
+            or youth boats, give them their own results, and still include the same race data in broader,
+            unfiltered series.
+        </p>
+        <p>
+            For clubs where sailors swap boats from day to day, we expanded access to each competitor’s
+            <strong>Alternative Sail Number</strong>. When adding race results, right-click a competitor button
+            to open a pop-up and set an alternative sail number for that boat. It works right away and stays
+            assigned until cleared. On phones, the same option is available with a long press (1.5 seconds).
+        </p>
+        <p>
+            Small feature additions:
+            <ul>
+                <li>Better export options for regattas</li>
+                <li>Charts added to the What-if feature</li>
+                <li>Inactive fleets are now hidden by default on the admin page</li>
+                <li>More options for assigning new series to a summary series</li>
+                <li>A new report for scorekeepers showing series participation</li>
+            </ul>
+        </p>
+    </section>
+
+    <h2 id="earlier-news" class="h3 mt-5">Old News</h2>
+    <nav aria-label="News by year" class="mb-3">
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2026">2026</a> &middot;
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2025">2025</a> &middot;
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2024">2024</a> &middot;
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2023">2023</a> &middot;
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2021">2021</a> &middot;
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2020">2020</a> &middot;
+        <a asp-controller="Home" asp-action="News" asp-fragment="news-2019">2019</a>
+    </nav>
+
+    <section id="news-2026" class="mb-4">
+        <h3 class="h4 mt-4">2026</h3>
+        <details id="2026-02-15" class="news-entry border-bottom py-2">
+            <summary><strong>February 15th, 2026</strong>: New Permission Levels</summary>
+            <div class="pt-2">
+                <h5>New Permission Levels</h5>
+                <p>
+                    SailScores has two new permission levels for users: <strong>Series Scorekeeper</strong> and <strong>Race Scorekeeper</strong> can be
+                    assigned at the club level.
+                    These new roles limit access to club management features but both can add and edit competitors and race results. Series Scorekeepers
+                    can also create and edit series. The existing <strong>Club Administrator</strong> role still works, allowing full access to club
+                    management.
+                </p>
+                <p>
+                    Existing users kept the Club Admin level.
+                    </p>
+            </div>
+        </details>
+        <details id="2026-01-01" class="news-entry border-bottom py-2">
+            <summary><strong>January 1st, 2026</strong>: &#x1F389; Supporters &amp; Growth &#x1F389;</summary>
+            <div class="pt-2">
+                <h5>&#x1F389; Supporters &amp; Growth &#x1F389;</h5>
+                <p>
+                    We’re excited to share a new way to support SailScores. The new
+                    <a asp-controller="supporter" asp-action="index">Pricing page</a> connects directly
+                    to Stripe and makes it easy for anyone to help cover the cost of running the service. We'll also highlight
+                    supporters who choose to be acknowledged.
+                </p>
+                <p>
+                    SailScores will <strong>continue to be free</strong> &mdash; that’s core to the project and isn’t changing.
+                    Supporter contributions go toward the practical side of keeping the site fast and reliable as more clubs
+                    join in: things like server capacity and hosting. Development
+                    remains a volunteer effort, fueled by a love of sailing and a desire to make scoring easier for everyone.
+                </p>
+                <p>
+                    You’ll also notice a new Help section, where we’re adding guides and
+                    documentation. We aim to make SailScores intuitive, but sometimes a well‑written
+                    page is the quickest way to get someone up to speed. We'll be adding to this section and refining it
+                    over the next few months.
+                </p>
+                <p>
+                    On the front page, you’ll now see a new layout that highlights clubs with recent activity
+                    and gives space to show a burgee or small graphic plus a short public blurb.
+                </p>
+                <p>
+                    SailScores has continues to grow &mdash; roughly doubling in usage over the past several years &mdash;
+                    and we’re grateful
+                    to everyone who’s been part of that journey.
+                </p>
+                <div class="text-center my-3">
+                    <picture>
+                        <source srcset="~/images/2025growth-chart-dark.png" media="(prefers-color-scheme: dark)">
+                        <img src="~/images/2025growth-chart-light.png" alt="Chart showing 2x growth of SailScores" class="img-fluid" style="max-width: 100%; height: auto;">
+                    </picture>
+                </div>
+                <p>
+                  Some numbers:
+                  <ul>
+                        <li>47 clubs scored at least one race on the site</li>
+                        <li>27 of those were new to SailScores in 2025</li>
+                        <li>Over 5,250 races were scored in 599 different series</li>
+                        <li>Over 48,600 individual results entered</li>
+                        <li>2025's largest series had 119 races</li>
+                  </ul>
+                </p>
+                <p>
+                  Expected features for 2026 include:
+                  <ul>
+                    <li>Self-service backup and restore capability for scorekeepers.</li>
+                    <li>Continued optimization for clubs with many races, series, competitors and
+                      scores &mdash; including ways to show only the features you need, alongside the
+                      current "all-the-things" Admin section.
+                      </li>
+                  </ul>
+                </p>
+            </div>
+        </details>
+    </section>
+
+    <section id="news-2025" class="mb-4">
+        <h3 class="h4 mt-4">2025</h3>
+        <details id="2025-12-13" class="news-entry border-bottom py-2">
+            <summary><strong>December 13th, 2025</strong>: Limitations</summary>
+            <div class="pt-2">
+                <h5>Limitations</h5>
+                <p>
+                    Every once in a while, limitations can be a good thing. Today's SailScores release adds a few limits that
+                    should help scorekeepers:
+                    <ul>
+                      <li>Series can now have a restricted date range. This range can be a single day or more.</li>
+                      <li>The list of Scoring Systems shown usually only includes Scoring Systems set up for the
+                        club.
+                      </li>
+                    </ul>
+                    Some more details on these:
+                </p>
+                <p>
+                  Restricting the dates for a series shouldn't be necessary for most clubs. But if the list of
+                  series when you create a race is getting too long, here's the answer. If the option to restrict
+                  a series dates is selected, you must enter a start and end date for the series. After that, the
+                  series will only appear as an option for races within that date range. And if a scorekeeper
+                  uses the "New Race" button from the series, the race date will be set to the nearest date
+                  that falls in the series date range. (Regatta Series will now default to these settings.)
+                </p>
+                <p>
+                  Previously, the list of available scoring systems for a series included all the systems that a club
+                  has set up as well as the base systems. But, especially with the addition of more scoring methods,
+                  this list was getting ridiculously long and was not helpful. Going forward, the full list appears in
+                  a few places, such as the "What if..." options. But for Series setup, the list only includes
+                  Scoring Systems that have been chosen for the club. If you need an additional scoring system in the
+                  Series settings, head towards the bottom of the club admin page where you can set up as many scoring
+                  systems as you'd like.
+                </p>
+                <p>
+                    These enhancements should help reduce options down to those that make sense for scorekeepers,
+                    instead of "Every possible choice."
+                </p>
+            </div>
+        </details>
+        <details id="2025-11-30" class="news-entry border-bottom py-2">
+            <summary><strong>November 30th, 2025</strong>: Series on top of Series &#x1F983;</summary>
+            <div class="pt-2">
+                <h5>Series on top of Series &#x1F983;</h5>
+                <p>
+                    "Summary Series" have been added: A Summary Series contains other series,
+                    but not races directly. This is useful for clubs that want to have a long-running
+                    championship series that includes results from multiple shorter series.
+                    For example, a club might have a Spring Series, Summer Series, and Fall Series,
+                    and then have an Annual Championship Series. When setting up the Summary Series,
+                    scorekeepers chose whether each series is scored as if it were a or should all of the
+                    races be included in the summary separately.
+                </p>
+                <p>
+                    Also, the services hosting SailScores have been updated: SailScores is now running on
+                    .Net 10 and hosted on a webservice that should let us apply updates with no downtime.
+                    (Deployment slots for the techies.)
+                </p>
+                <p>
+                    Stay tuned in the next few weeks for more enhancements to help make series and race entry
+                    even easier.
+                </p>
+            </div>
+        </details>
+        <details id="2025-05-18" class="news-entry border-bottom py-2">
+            <summary><strong>May 18th, 2025</strong>: Something feels different</summary>
+            <div class="pt-2">
+                <h5>Something feels different</h5>
+                <p>
+                    A few changes went live today. The biggest of these is a refresh of the site&rsquo;s styling. The old styling was working
+                    pretty well, so we&rsquo;ve tried to stay close to that. But the new version has been tidied up a bit and should
+                    be easier to use on both small screens and large.
+                    This update affects all corners of the site and we&rsquo;ve tested it thoroughly, but
+                    please <a href="mailto:info@sailscores.com">let us know</a>
+                    if you see anything that looks wrong.
+                </p>
+                <p>
+                    The other changes should make scorekeepers&rsquo; jobs easier:
+                    <ul>
+                        <li>Competitors can now quickly be set to active or inactive from the competitor list.</li>
+                        <li>Clubs now have a setting for "Default Race Date." If scores are usually entered a day after the races, this setting can keep SailScores
+                            from trying to add the current date and weather conditions.</li>
+                        <li>For a week before and after the event, regattas still show up on the front page of SailScores by default. But there is now
+                            a new setting that will keep it out of the front page list. This
+                            should help those testing out the regatta functionality.</li>
+                    </ul>
+                    </p>
+            </div>
+        </details>
+        <details id="2025-02-12" class="news-entry border-bottom py-2">
+            <summary><strong>February 12th, 2025</strong>: Formatting tweak</summary>
+            <div class="pt-2">
+                <h5>Formatting tweak</h5>
+                <p>
+                    A few minor updates to display formatting. The biggest of these is that we now use the race name in more places, including
+                    the header of series results. Race description still shows up when clicking through. When testing this, it looks like the
+                    trade off of wider race score columns is worth it to get the extra info for the clubs that use race names.
+                </p>
+            </div>
+        </details>
+        <details id="2025-01-23" class="news-entry border-bottom py-2">
+            <summary><strong>January 23rd, 2025</strong>: Racing Rules of Sailing 2025-2028</summary>
+            <div class="pt-2">
+                <h5>Racing Rules of Sailing 2025-2028</h5>
+                <p>
+                    In addition to some minor changes to a few scoring codes, RRS 2025-2028 also includes a change to how scoring
+                    penalties are calculated. A Scoring Penalty should now be rounded to a single decimal place, like other calculated scores.
+                    Previously, penalties were rounded to the nearest whole number. The default scoring system in SailScores has been updated
+                    to comply with the new rules. There are also base systems added for those who need to use the pre-2025 scoring systems.
+                </p>
+            </div>
+        </details>
+    </section>
+
+    <section id="news-2024" class="mb-4">
+        <h3 class="h4 mt-4">2024</h3>
+        <details id="2024-12-30" class="news-entry border-bottom py-2">
+            <summary><strong>December 30th, 2024</strong>: &#129346; 2024 Year in Review & Winter updates &#x2746; &middot; Updates</summary>
+            <div class="pt-2">
+                <h5>&#129346; 2024 Year in Review & Winter updates &#x2746;</h5>
+                <h5><em>[Edited on January 23, 2025: no longer suggests two minimal changes were only RRS2025 scoring changes.]</em></h5>
+                <p>
+                    SailScores continues to help plenty of sailing clubs and sailors. 2024 by the numbers:
+                    <ul>
+                        <li>32 clubs scored at least one race on the site</li>
+                        <li> 19 of those were new to SailScores this year</li>
+                        <li>Over 1700 races were scored in 232 different series</li>
+                        <li>Over 14,800 individual results were entered.</li>
+                        <li>
+                            The year's
+                            <a href="https://www.sailscores.com/D6BISF/2024/MondayNightRacing"
+                               target="_blank">largest series</a> had 62 races.
+                        </li>
+                        <li>
+                            SailScores continues
+                            to be popular with radio control sailing fleets and other clubs that want
+                            scores quickly for a single day of sailing; 149 of the series lasted a
+                            single day. 33 of those had 10 or more races in a single day!
+                        </li>
+                    </ul>
+                </p>
+                <p>
+                    The SailScores website had about three hours of slow or failing responses
+                    during the year. Digging into the cause of those, we had outgrown our
+                    cloud resources, so we added more server capacity in October. (Turns out
+                    that calculating discards for Cox-Sprague takes more effort than
+                    plain ol' Appendix A.)
+                </p>
+                <h5>Updates</h5>
+                <p>
+                    We neglected to post updates for sites changes made during 2024. They 
+                    were mostly small bug fixes, with a few obscure new features.
+                    Today we're adding a few more small features and fixes, getting ready
+                    for the new Rules (RRS), and setting the site up for other tweaks in 2025.
+                </p>
+                <p>
+                    Two small changes bring SailScores closer to compliance with the
+                    <a href="https://www.sailing.org/inside-world-sailing/rules-regulations/racingrules/"
+                       target="_blank">Racing Rules of Sailing 2025-2028</a>. The description
+                    of two Scoring Codes have been changed. The new descriptions (for existing codes) are:
+                    <dl class="row">
+                        <dt class="col-sm-2">SCP</dt>
+                        <dd class="col-sm-10">Scoring Penalty imposed</dd>
+
+                        <dt class="col-sm-2">NSC</dt>
+                        <dd class="col-sm-10">Did not sail the course (other than DNC, DNS, OCS and
+                                DNF)
+                        </dd>
+                    </dl>
+                </p>
+                <p>
+                    For scorekeepers, we've made competitor sorting more consistent through
+                    the site by sorting as numbers and not alphabetically when possible.
+                </p>
+                <p> Also for scorekeepers, a couple of settings on the competitor list page
+                    are now saved for future page loads: the sort order and showing
+                    competitors that are set of "inactive." 
+                </p>
+                <p>Here's to a happy and successful 2025 filled with fair winds and speedy sailing!</p>
+            </div>
+        </details>
+    </section>
+
+    <section id="news-2023" class="mb-4">
+        <h3 class="h4 mt-4">2023</h3>
+        <details id="2023-12-21" class="news-entry border-bottom py-2">
+            <summary><strong>December 21st, 2023</strong>: &#x1F384; Making a list... &middot; &#x1F381; and checking it twice... &middot; &#x1F385; Gonna find out who's naughty and nice</summary>
+            <div class="pt-2">
+                <h5>&#x1F384; Making a list...</h5>
+                <p><i>[published in January 2024, but I wrote this a few weeks ago, and I like the theme too much to change it.]</i></p>
+                <p>
+                    We've started a mailing list for SailScores users. Sign up using the form above
+                    to receive an occasional email notification of new SailScores features
+                    and updates as well as tips for using the site.
+                    Emails won't be very frequent: averaging less than one a month.
+                </p>
+                <p>
+                    We'll continue to update this page as significant updates are made as well.
+                </p>
+                <h5>&#x1F381; and checking it twice...</h5>
+                <p>
+                    "What if we scored this series differently?" The biggest strength of SailScores
+                    is the instant sharing of results when a race is saved. No messing about
+                    with copying PDFs or changing file names. But previously, this came
+                    with a downside: experimenting with different scoring systems might
+                    change the public-facing results.
+                </p>
+                <p>
+                    To address this we've added a new "What if?" feature. Accessible to scorekeepers
+                    for their club's series, it's tucked in the optional Additional Settings section.
+                    Instead of changing the series scoring system, use the <b>Try Different Scoring</b>
+                    button to walk through options to change the scoring system or discards.
+                    The results will be shown with an indicator to highlight any position changes from
+                    the currently active scoring system.
+                </p>
+                <p>
+                    While this feature won't be used much, it should give clubs
+                    options and confidence that they are using a solid scoring system.
+                </p>
+                <p>
+                    <em>
+                        Note: to try a different system with club specific scoring codes, create
+                        the system in your club admin page and then use the "Try Different Scoring"
+                        button.
+                    </em>
+                </p>
+                <h5>&#x1F385; Gonna find out who's naughty and nice</h5>
+                <p>
+                    A big behind the scenes update: we've updated the code to .Net 8. If all goes
+                    according to plan, the only noticeable change be a faster site. Please
+                    <a href="mailto:info@sailscores.com">let us know</a> if you see any other issues.
+                </p>
+            </div>
+        </details>
+        <details id="2023-11-18" class="news-entry border-bottom py-2">
+            <summary><strong>November 18th, 2023</strong>: Cox-Sprague Scoring</summary>
+            <div class="pt-2">
+                <h5>Cox-Sprague Scoring</h5>
+                <p>
+                    <em>[edited to clarify comparison to High Point Percentage.]</em>
+                    We've added Cox-Sprague scoring as a supported option. In this
+                    variant of High Point Percentage scoring, results are given more
+                    weight for top finishes. In addition, race weight is tweaked so that races
+                    with small participant counts get smaller relative weight than they
+                    would in straight High Point Percentage. The difference increases as the
+                    fleet gets smaller: a three boat race contributes triple that of a two boat race.
+                </p><p>
+                    Core to SailScores: races can belong to multiple series, even series that are scored
+                    differently. With the addition
+                    of Cox-Sprague, a long-running champ series based on Cox-Sprague can be compiled
+                    easily at the same time as weekend series scored with Appendix A Low Point. The
+                    race results need to be entered only once.
+                </p><p>
+                    High Point Percentage systems let competitors miss races without the
+                    penalty of receiving a low score. A competitor&rsquo;s percentage includes
+                    only the races they participated in. Scoring can enforce minimum participation
+                    before a competitor is ranked. SailScores
+                    allows custom codes that count as participation but are not included in the
+                    total score. Use this approach for volunteer non-sailing days, e.g., "RC - Race
+                    Committee Duty".
+                </p><p>
+                    Cox-Sprague discards can be surprising: with race weighting, discarding the
+                    lowest score or lowest percentage does <em>not</em> always improve a Cox-Sprague percentage total more
+                    than other potential discards. SailScores calculates the discard that will
+                    maximize a competitor's total. This is different from some other scoring
+                    calculators, which determine a less optimal discard.
+                </p>
+            </div>
+        </details>
+        <details id="2023-11-11" class="news-entry border-bottom py-2">
+            <summary><strong>November 11th, 2023</strong></summary>
+            <div class="pt-2">
+                <p>
+                    One feature added: after renaming a series, regatta, or competitor, urls based
+                    on the old name will continue to work. Previously, series and regattas had a "urlName"
+                    that kept the name of the first save: the url would not necessarily use the current
+                    series name.
+                </p><p>
+                    This should help with sharing links to the site:
+                    urls will forward to the new name. If a replacement item is created with the same
+                    name, the forwarding will stop, and the links will go to the new item.
+                </p>
+                <p>
+                    Next up is support for Cox-Sprague scoring: a variant of High Point Percentage.
+                </p>
+            </div>
+        </details>
+        <details id="2023-11-05" class="news-entry border-bottom py-2">
+            <summary><strong>November 5th, 2023</strong>: &#129411;</summary>
+            <div class="pt-2">
+                <h5>&#129411;</h5>
+                <p>
+                    A bunch of fixes and tweaks released today:
+                    <ul>
+                        <li>
+                            Encouraged by the request of a frostbiting club, a few fixes to High Point
+                            Percentage scoring, that bring SailScores in line with RaceSail&rsquo;s calculations
+                            for High Point Percentage.
+                            <ul>
+                                <li>High Point Series chart is right side up.</li>
+                                <li>High Point Series highlighting is correct</li>
+                                <li>Divisor (total competitors that qualify as "Came to starting area") is
+                                    correctly calculated.</li>
+                            </ul>
+                        </li>
+                        <li>
+                            A couple of new utilities for managing competitors:
+                            <ul>
+                                <li>Ability to bulk inactivate competitors; want to start fresh each season?
+                                    Just a few clicks now.</li>
+                                <li>Ability to clear all competitors' "Alternative Sail Numbers" at once.
+                                    Alternative Sail Numbers can be used for a single regatta and then
+                                    removed after the weekend. </li>
+                            </ul>
+                        </li>
+                        <li>
+                            Regattas also got some love: default race numbers are no longer based on the date,
+                            but are based on how many previous races the selected fleet had in the regatta.
+                            And more guidance is provided for creating and naming regatta fleets.
+                        </li>
+                        <li>A favorite: the ordering of competitors in the score entry textbox has been
+                            improved. It's now easier to get the right competitor when typing a sail number.
+                            (Previously the alphabetical sort could get in the way.)
+                        </li>
+                    </ul>
+                </p>
+                <p>
+                    Division notation is still on the way, and next up are improvements to renaming series and
+                    regattas. (We plan to have previous names forward to the new regatta url.)
+                </p>
+            </div>
+        </details>
+        <details id="2023-10-16" class="news-entry border-bottom py-2">
+            <summary><strong>October 16th, 2023</strong>: &#128123;</summary>
+            <div class="pt-2">
+                <h5>&#128123;</h5>
+                <p>
+                    Today we released some new features:
+                    <ul>
+                        <li>Regattas may have documents added, shown right below the notices section. 
+                            <em>Depending on use and cost, this feature may only be included with a
+                                subscription fee in the future.</em></li>
+                        <li>Clubs can select a localization setting which will alter date and some
+                            fixed text. <em>This is an experimental feature.</em> Languages other than English
+                                may have incomplete translations. Additional languages will be
+                                added in the future if interest warrants.</li>
+                        </li>
+                        <li>Various bug fixes, particularly around regatta views.</li>
+                    </ul>
+                </p>
+                <p>
+                    This winter we expect to add a few more features for regattas, such as simpler regatta
+                    creation and division scoring within regatta fleets.
+                </p>
+            </div>
+        </details>
+    </section>
+
+    <section id="news-2021" class="mb-4">
+        <h3 class="h4 mt-4">2021</h3>
+        <details id="2021-10-21" class="news-entry border-bottom py-2">
+            <summary><strong>October 21st, 2021</strong>: &#127875;</summary>
+            <div class="pt-2">
+            <h5>&#127875;</h5>
+            <p>
+                This past season we've been testing a feature near the core of SailScores' goal:
+                allowing results to be entered and shared as fast as possible. This has turned
+                out to be one of the places where speech recognition can speed things up 
+                quite a bit.
+            </p>
+            <p>
+                So we did it. SailScores result entry now supports speech recognition, both on laptops
+                as well as mobile devices. If you are interested in trying this out,
+                <a href="mailto:info@sailscores.com">contact us</a> to enable this feature for your club.
+            </p>
+            <p>
+                The speech recognition is focused on sail numbers and skipper names, and requires an
+                internet connection to work. If this becomes popular, we'll come up with a way to share
+                the service costs for those that are using it.
+            </p>
+            </div>
+        </details>
+        <details id="2021-01-01" class="news-entry border-bottom py-2">
+            <summary><strong>January 1st, 2021</strong>: Happy New Year!</summary>
+            <div class="pt-2">
+            <h5>Happy New Year!</h5>
+            <p>
+                    New
+                    <a href="https://www.sailing.org/inside-world-sailing/rules-regulations/racing-rules-of-sailing/" target="_blank">Racing
+                    Rules of Sailing (RRS)</a> became effective today, January 1. There are a couple
+                    of minor changes to scoring in the new rules. SailScores has been updated to be in compliance
+                with the new rules.
                 <ul>
-                    <li>High Point Series chart is right side up.</li>
-                    <li>High Point Series highlighting is correct</li>
-                    <li>Divisor (total competitors that qualify as "Came to starting area") is
-                        correctly calculated.</li>
+                    <li>
+                        <strong>New Score Code: <em>NSC</em>: Did not sail the course.</strong> This
+                        code may be used by the race committee that observed a boat not completing the course
+                        correctly. Previously, the Race Committee needed to either protest the boat
+                        or score them as DNF: did not finish. From a scoring perspective, this code
+                        is treated the same as "DNF."
+                        SailScores' scoring systems now have <em>NSC</em> as a scoring code.
+                    </li>
+                    <li>
+                        <strong>Series scoring rule A9 becomes rule 5.3 and has been slightly reworded.</strong>
+                        Previously rule A9 described how scoring could be changed for a "series longer
+                        than a regatta." This rule has been moved to A5.3, and now indicates that the
+                        Sailing Instructions must state that rule A5.3 will apply to be in effect. To
+                        accommodate this, SailScores default scoring system is now called "Appendix A
+                        For Series - Rule 5.3"
+                    </li>
                 </ul>
-            </li>
-            <li>
-                A couple of new utilities for managing competitors:
-                <ul>
-                    <li>Ability to bulk inactivate competitors; want to start fresh each season?
-                        Just a few clicks now.</li>
-                    <li>Ability to clear all competitors' "Alternative Sail Numbers" at once.
-                        Alternative Sail Numbers can be used for a single regatta and then
-                        removed after the weekend. </li>
-                </ul>
-            </li>
-            <li>
-                Regattas also got some love: default race numbers are no longer based on the date,
-                but are based on how many previous races the selected fleet had in the regatta.
-                And more guidance is provided for creating and naming regatta fleets.
-            </li>
-            <li>A favorite: the ordering of competitors in the score entry textbox has been
-                improved. It's now easier to get the right competitor when typing a sail number.
-                (Previously the alphabetical sort could get in the way.)
-            </li>
-        </ul>
-    </p>
-    <p>
-        Division notation is still on the way, and next up are improvements to renaming series and
-        regattas. (We plan to have previous names forward to the new regatta url.)
-    </p>
-    <br />
-    <h3>
-        October 16th, 2023
-    </h3>
-    <h5>&#128123;</h5>
-    <p>
-        Today we released some new features:
-        <ul>
-            <li>Regattas may have documents added, shown right below the notices section. 
-                <em>Depending on use and cost, this feature may only be included with a
-                    subscription fee in the future.</em></li>
-            <li>Clubs can select a localization setting which will alter date and some
-                fixed text. <em>This is an experimental feature.</em> Languages other than English
-                    may have incomplete translations. Additional languages will be
-                    added in the future if interest warrants.</li>
-            </li>
-            <li>Various bug fixes, particularly around regatta views.</li>
-        </ul>
-    </p>
-    <p>
-        This winter we expect to add a few more features for regattas, such as simpler regatta
-        creation and division scoring within regatta fleets.
-    </p>
-    <br />
-<h3>
-    October 21st, 2021
-</h3>
-<h5>&#127875;</h5>
-<p>
-    This past season we've been testing a feature near the core of SailScores' goal:
-    allowing results to be entered and shared as fast as possible. This has turned
-    out to be one of the places where speech recognition can speed things up 
-    quite a bit.
-</p>
-<p>
-    So we did it. SailScores result entry now supports speech recognition, both on laptops
-    as well as mobile devices. If you are interested in trying this out,
-    <a href="mailto:info@sailscores.com">contact us</a> to enable this feature for your club.
-</p>
-<p>
-    The speech recognition is focused on sail numbers and skipper names, and requires an
-    internet connection to work. If this becomes popular, we'll come up with a way to share
-    the service costs for those that are using it.
-</p>
-<br />    <h3>
-    January 1st, 2021
-</h3>
-<h5>Happy New Year!</h5>
-<p>
-        New
-        <a href="https://www.sailing.org/inside-world-sailing/rules-regulations/racing-rules-of-sailing/" target="_blank">Racing
-        Rules of Sailing (RRS)</a> became effective today, January 1. There are a couple
-        of minor changes to scoring in the new rules. SailScores has been updated to be in compliance
-    with the new rules.
-    <ul>
-        <li>
-            <strong>New Score Code: <em>NSC</em>: Did not sail the course.</strong> This
-            code may be used by the race committee that observed a boat not completing the course
-            correctly. Previously, the Race Committee needed to either protest the boat
-            or score them as DNF: did not finish. From a scoring perspective, this code
-            is treated the same as "DNF."
-            SailScores' scoring systems now have <em>NSC</em> as a scoring code.
-        </li>
-        <li>
-            <strong>Series scoring rule A9 becomes rule 5.3 and has been slightly reworded.</strong>
-            Previously rule A9 described how scoring could be changed for a "series longer
-            than a regatta." This rule has been moved to A5.3, and now indicates that the
-            Sailing Instructions must state that rule A5.3 will apply to be in effect. To
-            accommodate this, SailScores default scoring system is now called "Appendix A
-            For Series - Rule 5.3"
-        </li>
-    </ul>
-</p>
-<br />
-    <h3>
-        December 23rd, 2020
-    </h3>
-    <h5>&#10052; &#10052; &#10052; Happy Holidays &#10052; &#10052; &#10052;</h5>
-    <p>
-        Snow is coming down outside, so no sailing means more time for updates to SailScores.
-    </p>
-    <p>
-        <strong>Many Admin page tweaks</strong> The design of the Club admin page has been updated to
-        keep things easier to use and better fit on mobile devices. Other pages on the site may be
-        getting similar updates as they are changed.
-    </p>
-    <p>
-        <strong>Browser Analytics</strong> Registered users may now select "Enable Browser Analytics"
-        which will send more information about delays and script errors on our pages to SailScores.
-        This is not advertising tracking: the information from this setting will only go
-        to SailScores.
-    </p>
-    <p>
-        <strong>Dark mode</strong> is now supported. SailScores now uses your browser setting to determine whether
-        a light background or dark background should be used. (Many browsers will use the operating
-        system setting for this.)
-    </p>
-    <p>
-        Still more work to do. If you're interested in all the details, watch the code at Github.
-    </p>
-    <br />
-    <h3>
-        October 13th, 2020
-    </h3>
-    <h5>Summer's over</h5>
-    <p>
-        Here in Minnesota, the sailing season has come to an end for 2020. In the past
-        few months we've made some small improvements to performance and stability.
-    </p>
-    <p>
-        And automatic weather information snuck in. Weather info is filled in
-        when a race is created or moved from "scheduled" to "raced." Pre-filled
-        weather info will be cleared out when the race date is changed.
-    </p>
-    <p>
-        In the next few months, SailScores series should gain the ability to have
-        overlapping competitor divisions. With this, a regatta can include separate
-        results any subset of the sailors, such as youth or single-handed, while still
-        showing them in the overall regatta results.
-    </p>
-    <p>
-        Your thoughts and feature requests are welcome, either by
-        <a href="mailto:info@sailscores.com">email</a> or at
-        <a href="https://github.com/SailScores/SailScores/issues" target="_blank" rel="noopener noreferrer">GitHub.</a>
-        For example, since the initial go-live clubs haven't expressed much interest
-        in importing results from other systems, so time has been spent on better stats
-        reporting and improving the result entry UI.
-    </p>
-    <br />
-    <h3>
-        April 30th, 2020
-    </h3>
-    <h5>Staying at home</h5>
-    <p>
-        Stay-at-home orders are causing us all to find a new rhythm. While staying safe, the
-        <a href="/LHYC/Competitor/2144">competitor</a>
-        page finally got some attention, and is now available by clicking on a competitor
-        name in series results. Let us know what you think and if there's a stat you
-        think would be useful, please let us know.
-    </p>
-    <br />
-    <h3>
-        March 14th, 2020
-    </h3>
-    <h5>To the cloud...</h5>
-    <p>
-        Along with changing SailScores' hosting service, a few updates have been made to improve
-        site performance. We're still finding some places that can be sped up and expect
-        to continue making tweaks to help the site's responsiveness.
-    </p>
-    <p>
-        But for the next few months feature updates will slow down. We're working on a mobile app to support
-        offline score entry integrated with this site.
-    </p>
-    <br />
-    <h3>
-        January 23rd, 2020
-    </h3>
-    <h5>New Feature</h5>
-    <em>Weather!</em>
-    <p>
-        If the location of your club is set, SailScores will download and include the current weather
-        conditions when you enter race results. The weather conditions will be displayed in the
-        headers of series results, with a wind direction arrow, wind speed and selected icon.
-    </p>
-    <br />
-    <h3>
-        November 26th, 2019
-    </h3>
-    <h5>New Features</h5>
-    <em>Faster creation of multiple competitors.</em>
-    <p>
-        The page to create competitors now can create multiple competitors at once, and can handle
-        competitors pasted from a spreadsheet such as Google Sheets or Microsoft Excel.
-    </p>
-    <em>Club request page</em>
-    <p>
-        We're working on speeding up the process of
-        <a asp-controller="ClubRequest" asp-action="Index">creating a new club.</a> Requests still
-        need to be approved by a person, but the form now gives a better idea of what information
-        is needed to initially set up the club.
-    </p>
-    <em>Admin tips</em>
-    <p>
-        Guidance for newly setup clubs is now provided as on-page tips suggesting activities
-        that should be completed for race scoring.
-    </p>
-    <br />
-    <h3>
-        November 19th, 2019
-    </h3>
-    <h5>New Features</h5>
-    <em>Exports</em>
-    <p>
-        Series can now be exported to a stand-alone html page or comma separated file (.csv). Look
-        for the buttons in the lower right below a series results.
-    </p>
-    <em>Create and Merge Competitors</em>
-    <p>
-        Competitors can now be created while entering a race's results. And if you later discover
-        that a racer already existed in the club, the two competitors can be merged.
-    </p>
-    <em>Admin tips</em>
-    <p>
-        Guidance for newly setup clubs is now provided as on-page tips suggesting activities
-        that should be completed for race scoring.
-    </p>
-    <br />
-    <h3>
-        October 13th, 2019
-    </h3>
-    <h5>New Features</h5>
-    <em>Series Charts</em>
-    <p>
-        Series with more than one race can show a chart with the trend of competitors' rankings.
-    </p>
-    <br />
-    <h3>
-        September 3rd, 2019
-    </h3>
-    <h5>New Features</h5>
-    <p>
-        Regatta support: a regatta is featured on the front page for a week before and after the event, and
-        is highlighted on the club home page for three weeks before and after the event.
-    </p>
-    <p>
-        A regatta will have fleets of competitors different from the usual club fleets, and will show
-        competitors' home clubs.
-    </p>
-    <br />
-    <h3>
-        August 16th, 2019
-    </h3>
-    <h5>New Features</h5>
-    <p>
-        Series can include a column with changes in competitors' rankings.
-    </p><p>
-        Historical series can lock results, so that changes in the scoring system or the races will no longer change the series.
-    </p>
-    <br />
-    <h3>
-        August 10th, 2019
-    </h3>
-    <h5>New Features</h5>
-    <p>
-        Custom Scoring systems are now working.
-        <ul>
-            <li>
-                Three base systems are currently implemented: Appendix A (a.k.a. low point)
-                for Series, Appendix A for Regattas, and High Point Percentage.
-            </li>
-            <li>
-                Clubs can implement custom scoring systems that derive from the base
-                systems, but customize codes or the discard pattern.
-            </li>
-            <li>
-                A club should have a default scoring system set. (It can be one of the
-                built in systems.)
-            </li>
-            <li>Series can then be set to use a different system.</li>
-        </ul>
-        Also some enhancements have been made to support long series: helm name is now
-        shown every 25 races and as the last column of the results.
-    </p>
-    <br />
-    <h3>
-        June 7th, 2019 Update
-    </h3>
-    <h5>New Features</h5>
-    <p>
-        Enhancements to the race editing page are getting rolled out today:
-        <ul>
-            <li>
-                The page automatically scrolls to show the last entered result. (This
-                required that the Add Result field get moved toward the bottom of the page.)
-            </li>
-            <li>
-                A few weeks ago we added a field to track scheduled, raced and abandoned
-                races. Scheduled and abandoned races don't show up in series views on small
-                devices and aren't used for scoring.
-            </li>
-            <li>
-                The Name and Description fields have been moved to Additional Fields section
-                that is collapse by default.
-            </li>
-            <li>
-                The format of the result list has been improved, including more details
-                score codes.
-            </li>
-        </ul>
-        These changes should make entering results on a phone a much better experience. The changes came
-        about after using this with great success for the last several weeks at Lake Harriet.
-    </p>
-    <h5>Other News</h5>
-    <p>
-        We've consolidated our issues list with the SailScores code at
-        <a href="https://github.com/jbfraser1/SailScores/issues" target="_blank" rel="noopener noreferrer">GitHub.</a> Some
-        of the issues have a "Help wanted" tag, where we'd love to hear more input from potential users.
-    </p>
-    <br />
-    <h3>
-        February 25th, 2019
-    </h3>
-    <p>
-        SailScores.com is kinda live. There are still features to be added, but the basics are
-        working. In the next few months there will be plenty of testing and tweaks. Hopefully
-        a few new features as well. If you are interested in helping out with the testing, please
-        <a href="mailto:info@sailscores.com">reach out</a> and let us know.
-    </p>
+            </p>
+            </div>
+        </details>
+    </section>
+
+    <section id="news-2020" class="mb-4">
+        <h3 class="h4 mt-4">2020</h3>
+        <details id="2020-12-23" class="news-entry border-bottom py-2">
+            <summary><strong>December 23rd, 2020</strong>: &#10052; &#10052; &#10052; Happy Holidays &#10052; &#10052; &#10052;</summary>
+            <div class="pt-2">
+                <h5>&#10052; &#10052; &#10052; Happy Holidays &#10052; &#10052; &#10052;</h5>
+                <p>
+                    Snow is coming down outside, so no sailing means more time for updates to SailScores.
+                </p>
+                <p>
+                    <strong>Many Admin page tweaks</strong> The design of the Club admin page has been updated to
+                    keep things easier to use and better fit on mobile devices. Other pages on the site may be
+                    getting similar updates as they are changed.
+                </p>
+                <p>
+                    <strong>Browser Analytics</strong> Registered users may now select "Enable Browser Analytics"
+                    which will send more information about delays and script errors on our pages to SailScores.
+                    This is not advertising tracking: the information from this setting will only go
+                    to SailScores.
+                </p>
+                <p>
+                    <strong>Dark mode</strong> is now supported. SailScores now uses your browser setting to determine whether
+                    a light background or dark background should be used. (Many browsers will use the operating
+                    system setting for this.)
+                </p>
+                <p>
+                    Still more work to do. If you're interested in all the details, watch the code at Github.
+                </p>
+            </div>
+        </details>
+        <details id="2020-10-13" class="news-entry border-bottom py-2">
+            <summary><strong>October 13th, 2020</strong>: Summer's over</summary>
+            <div class="pt-2">
+                <h5>Summer's over</h5>
+                <p>
+                    Here in Minnesota, the sailing season has come to an end for 2020. In the past
+                    few months we've made some small improvements to performance and stability.
+                </p>
+                <p>
+                    And automatic weather information snuck in. Weather info is filled in
+                    when a race is created or moved from "scheduled" to "raced." Pre-filled
+                    weather info will be cleared out when the race date is changed.
+                </p>
+                <p>
+                    In the next few months, SailScores series should gain the ability to have
+                    overlapping competitor divisions. With this, a regatta can include separate
+                    results any subset of the sailors, such as youth or single-handed, while still
+                    showing them in the overall regatta results.
+                </p>
+                <p>
+                    Your thoughts and feature requests are welcome, either by
+                    <a href="mailto:info@sailscores.com">email</a> or at
+                    <a href="https://github.com/SailScores/SailScores/issues" target="_blank" rel="noopener noreferrer">GitHub.</a>
+                    For example, since the initial go-live clubs haven't expressed much interest
+                    in importing results from other systems, so time has been spent on better stats
+                    reporting and improving the result entry UI.
+                </p>
+            </div>
+        </details>
+        <details id="2020-04-30" class="news-entry border-bottom py-2">
+            <summary><strong>April 30th, 2020</strong>: Staying at home</summary>
+            <div class="pt-2">
+                <h5>Staying at home</h5>
+                <p>
+                    Stay-at-home orders are causing us all to find a new rhythm. While staying safe, the
+                    <a href="/LHYC/Competitor/2144">competitor</a>
+                    page finally got some attention, and is now available by clicking on a competitor
+                    name in series results. Let us know what you think and if there's a stat you
+                    think would be useful, please let us know.
+                </p>
+            </div>
+        </details>
+        <details id="2020-03-14" class="news-entry border-bottom py-2">
+            <summary><strong>March 14th, 2020</strong>: To the cloud...</summary>
+            <div class="pt-2">
+                <h5>To the cloud...</h5>
+                <p>
+                    Along with changing SailScores' hosting service, a few updates have been made to improve
+                    site performance. We're still finding some places that can be sped up and expect
+                    to continue making tweaks to help the site's responsiveness.
+                </p>
+                <p>
+                    But for the next few months feature updates will slow down. We're working on a mobile app to support
+                    offline score entry integrated with this site.
+                </p>
+            </div>
+        </details>
+        <details id="2020-01-23" class="news-entry border-bottom py-2">
+            <summary><strong>January 23rd, 2020</strong>: New Feature</summary>
+            <div class="pt-2">
+                <h5>New Feature</h5>
+                <em>Weather!</em>
+                <p>
+                    If the location of your club is set, SailScores will download and include the current weather
+                    conditions when you enter race results. The weather conditions will be displayed in the
+                    headers of series results, with a wind direction arrow, wind speed and selected icon.
+                </p>
+            </div>
+        </details>
+    </section>
+
+    <section id="news-2019" class="mb-4">
+        <h3 class="h4 mt-4">2019</h3>
+        <details id="2019-11-26" class="news-entry border-bottom py-2">
+            <summary><strong>November 26th, 2019</strong>: New Features</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <em>Faster creation of multiple competitors.</em>
+                <p>
+                    The page to create competitors now can create multiple competitors at once, and can handle
+                    competitors pasted from a spreadsheet such as Google Sheets or Microsoft Excel.
+                </p>
+                <em>Club request page</em>
+                <p>
+                    We're working on speeding up the process of
+                    <a asp-controller="ClubRequest" asp-action="Index">creating a new club.</a> Requests still
+                    need to be approved by a person, but the form now gives a better idea of what information
+                    is needed to initially set up the club.
+                </p>
+                <em>Admin tips</em>
+                <p>
+                    Guidance for newly setup clubs is now provided as on-page tips suggesting activities
+                    that should be completed for race scoring.
+                </p>
+            </div>
+        </details>
+        <details id="2019-11-19" class="news-entry border-bottom py-2">
+            <summary><strong>November 19th, 2019</strong>: New Features</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <em>Exports</em>
+                <p>
+                    Series can now be exported to a stand-alone html page or comma separated file (.csv). Look
+                    for the buttons in the lower right below a series results.
+                </p>
+                <em>Create and Merge Competitors</em>
+                <p>
+                    Competitors can now be created while entering a race's results. And if you later discover
+                    that a racer already existed in the club, the two competitors can be merged.
+                </p>
+                <em>Admin tips</em>
+                <p>
+                    Guidance for newly setup clubs is now provided as on-page tips suggesting activities
+                    that should be completed for race scoring.
+                </p>
+            </div>
+        </details>
+        <details id="2019-10-13" class="news-entry border-bottom py-2">
+            <summary><strong>October 13th, 2019</strong>: New Features</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <em>Series Charts</em>
+                <p>
+                    Series with more than one race can show a chart with the trend of competitors' rankings.
+                </p>
+            </div>
+        </details>
+        <details id="2019-09-03" class="news-entry border-bottom py-2">
+            <summary><strong>September 3rd, 2019</strong>: New Features</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <p>
+                    Regatta support: a regatta is featured on the front page for a week before and after the event, and
+                    is highlighted on the club home page for three weeks before and after the event.
+                </p>
+                <p>
+                    A regatta will have fleets of competitors different from the usual club fleets, and will show
+                    competitors' home clubs.
+                </p>
+            </div>
+        </details>
+        <details id="2019-08-16" class="news-entry border-bottom py-2">
+            <summary><strong>August 16th, 2019</strong>: New Features</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <p>
+                    Series can include a column with changes in competitors' rankings.
+                </p><p>
+                    Historical series can lock results, so that changes in the scoring system or the races will no longer change the series.
+                </p>
+            </div>
+        </details>
+        <details id="2019-08-10" class="news-entry border-bottom py-2">
+            <summary><strong>August 10th, 2019</strong>: New Features</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <p>
+                    Custom Scoring systems are now working.
+                    <ul>
+                        <li>
+                            Three base systems are currently implemented: Appendix A (a.k.a. low point)
+                            for Series, Appendix A for Regattas, and High Point Percentage.
+                        </li>
+                        <li>
+                            Clubs can implement custom scoring systems that derive from the base
+                            systems, but customize codes or the discard pattern.
+                        </li>
+                        <li>
+                            A club should have a default scoring system set. (It can be one of the
+                            built in systems.)
+                        </li>
+                        <li>Series can then be set to use a different system.</li>
+                    </ul>
+                    Also some enhancements have been made to support long series: helm name is now
+                    shown every 25 races and as the last column of the results.
+                </p>
+            </div>
+        </details>
+        <details id="2019-06-07" class="news-entry border-bottom py-2">
+            <summary><strong>June 7th, 2019 Update</strong>: New Features &middot; Other News</summary>
+            <div class="pt-2">
+                <h5>New Features</h5>
+                <p>
+                    Enhancements to the race editing page are getting rolled out today:
+                    <ul>
+                        <li>
+                            The page automatically scrolls to show the last entered result. (This
+                            required that the Add Result field get moved toward the bottom of the page.)
+                        </li>
+                        <li>
+                            A few weeks ago we added a field to track scheduled, raced and abandoned
+                            races. Scheduled and abandoned races don't show up in series views on small
+                            devices and aren't used for scoring.
+                        </li>
+                        <li>
+                            The Name and Description fields have been moved to Additional Fields section
+                            that is collapse by default.
+                        </li>
+                        <li>
+                            The format of the result list has been improved, including more details
+                            score codes.
+                        </li>
+                    </ul>
+                    These changes should make entering results on a phone a much better experience. The changes came
+                    about after using this with great success for the last several weeks at Lake Harriet.
+                </p>
+                <h5>Other News</h5>
+                <p>
+                    We've consolidated our issues list with the SailScores code at
+                    <a href="https://github.com/jbfraser1/SailScores/issues" target="_blank" rel="noopener noreferrer">GitHub.</a> Some
+                    of the issues have a "Help wanted" tag, where we'd love to hear more input from potential users.
+                </p>
+            </div>
+        </details>
+        <details id="2019-02-25" class="news-entry border-bottom py-2">
+            <summary><strong>February 25th, 2019</strong></summary>
+            <div class="pt-2">
+                <p>
+                    SailScores.com is kinda live. There are still features to be added, but the basics are
+                    working. In the next few months there will be plenty of testing and tweaks. Hopefully
+                    a few new features as well. If you are interested in helping out with the testing, please
+                    <a href="mailto:info@sailscores.com">reach out</a> and let us know.
+                </p>
+            </div>
+        </details>
+    </section>
 </div>

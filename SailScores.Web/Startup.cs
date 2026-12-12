@@ -396,7 +396,7 @@ public class Startup
     {
         services.AddHostedService<QueuedHostedService>();
         services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
-        services.AddSingleton<OpenTelemetryJavaScriptService>();
+        services.AddSingleton<BrowserAnalyticsService>();
     }
 
     private void RegisterSailScoresServices(IServiceCollection services)
@@ -543,6 +543,11 @@ public class Startup
                 defaults: new { controller = "WhatIf" },
                 constraints: new { clubInitials = clubRouteConstraint });
             endpoints.MapControllerRoute(
+                name: "SeriesShareImage",
+                pattern: "{clubInitials}/{season}/{seriesName}/share/{version}/{variant}.png",
+                defaults: new { controller = "SeriesShareImage", action = "Image" },
+                constraints: new { clubInitials = clubRouteConstraint, variant = "wide|tall" });
+            endpoints.MapControllerRoute(
                 name: "Series",
                 pattern: "{clubInitials}/{season}/{seriesName}",
                 defaults: new { controller = "Series", action = "Details" },
@@ -592,6 +597,8 @@ public class Startup
                 // Map Google OIDC claims → standard ClaimTypes
                 options.ClaimActions.MapJsonKey(ClaimTypes.GivenName, "given_name");
                 options.ClaimActions.MapJsonKey(ClaimTypes.Surname, "family_name");
+                // Lets a new account skip the confirmation email when Google verified the address.
+                options.ClaimActions.MapJsonKey("email_verified", "email_verified");
             });
         }
 

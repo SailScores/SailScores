@@ -34,6 +34,10 @@ public class SeriesController : Controller
     private readonly Core.Services.Interfaces.ISeriesResultsTemplateService _templateService;
     private readonly Core.Services.Interfaces.ICompetitorFieldService _competitorFieldService;
     private readonly IRedirectHelper _redirectHelper;
+    private readonly ISeriesShareService _seriesShareService;
+    private readonly IRaceSetPageService _raceSetPageService;
+    private readonly ITeamPageService _teamPageService;
+    private readonly IWhatIfService _whatIfService;
 
     public SeriesController(
         ISeriesService seriesService,
@@ -47,7 +51,11 @@ public class SeriesController : Controller
         Core.Services.Interfaces.ICompetitorFieldService competitorFieldService,
         UserManager<ApplicationUser> userManager,
         IMapper mapper,
-        IRedirectHelper redirectHelper)
+        IRedirectHelper redirectHelper,
+        ISeriesShareService seriesShareService,
+        IRaceSetPageService raceSetPageService,
+        ITeamPageService teamPageService,
+        IWhatIfService whatIfService)
     {
         _seriesService = seriesService;
         _clubService = clubService;
@@ -61,6 +69,10 @@ public class SeriesController : Controller
         _userManager = userManager;
         _mapper = mapper;
         _redirectHelper = redirectHelper;
+        _seriesShareService = seriesShareService;
+        _raceSetPageService = raceSetPageService;
+        _teamPageService = teamPageService;
+        _whatIfService = whatIfService;
     }
 
     // GET: Series
@@ -118,6 +130,23 @@ public class SeriesController : Controller
         var club = await _clubService.GetMinimalClub(clubInitials);
         ViewData["DefaultDateFormat"] = club.DefaultDateFormat;
 
+        var preview = _seriesShareService.GetLinkPreview(series, club);
+        ViewData["ogTitle"] = preview.Title;
+        ViewData["ogDescription"] = preview.Description;
+        ViewData["MetaDescription"] = preview.MetaDescription;
+        if (preview.ImageVersion != null)
+        {
+            ViewData["ogImagePath"] = SeriesShareImagePaths.GetPath(
+                clubInitials, season, seriesName, preview.ImageVersion, SeriesShareImageVariant.Wide);
+            ViewData["ogImageWidth"] = SeriesShareImagePaths.WideWidth;
+            ViewData["ogImageHeight"] = SeriesShareImagePaths.WideHeight;
+            ViewData["ogImageAlt"] = preview.ImageAlt;
+            ViewData["ShareImagePath"] = SeriesShareImagePaths.GetPath(
+                clubInitials, season, seriesName, preview.ImageVersion, SeriesShareImageVariant.Tall);
+            ViewData["ShareImageFileName"] = preview.ImageFileName;
+        }
+        ViewData["ShareCaption"] = preview.Caption;
+
         var canEdit = false;
         var canEditSeries = false;
         if (User != null && (User.Identity?.IsAuthenticated ?? false))
@@ -125,11 +154,20 @@ public class SeriesController : Controller
             canEdit = await _authService.CanUserEdit(User, club.Id);
             canEditSeries = await _authService.CanUserEditSeries(User, club.Id);
         }
+        // Heats series (HMS) add races on the RaceSet page.
+        if (canEdit)
+        {
+            ViewData["UsesHeats"] = await _raceSetPageService.UsesHeatsAsync(series);
+        }
+        ViewData["FleetBoard"] = await _raceSetPageService.GetFleetBoardLinkAsync(clubInitials, series);
+        // A team racing stage links back to its regatta; scorekeepers get its next race.
+        ViewData["TeamStage"] = await _teamPageService.GetStageLinksAsync(club.Id, clubInitials, series);
 
         return View(new ClubItemViewModel<Core.Model.Series>
         {
             Item = series,
             ClubInitials = clubInitials,
+            ClubName = club.Name,
             ClubLogoFileId = club.LogoFileId,
             CanEdit = canEdit,
             CanEditSeries = canEditSeries
@@ -348,6 +386,7 @@ public class SeriesController : Controller
         }
 
         var seriesWithOptions = _mapper.Map<SeriesWithOptionsViewModel>(series);
+        ViewData["CantTryScoring"] = !await _whatIfService.CanTryAsync(series);
 
         var blankVm = await _seriesService.GetBlankVmForCreate(clubInitials);
         seriesWithOptions.SeasonOptions = blankVm.SeasonOptions;
@@ -362,6 +401,11 @@ public class SeriesController : Controller
                 (await _seriesService.GetChildSeriesSummariesAsync(
                     clubId,
                     seriesWithOptions.SeasonId)).ToList();
+            ViewData["SummaryRollupWarning"] = await _seriesService.GetSummaryRollupErrorAsync(
+                clubId,
+                seriesWithOptions.SeasonId,
+                seriesWithOptions.ScoringSystemId,
+                seriesWithOptions.SummaryRollupMode);
             return View("EditSummarySeries", seriesWithOptions);
         }
         return View(seriesWithOptions);
@@ -381,7 +425,31 @@ public class SeriesController : Controller
             var clubId = await _clubService.GetClubId(clubInitials);
             model.ClubId = clubId;
 
-            if (!ModelState.IsValid)
+            if (model.Type == Core.Model.SeriesType.Summary)
+            {
+                var rollupError = await _seriesService.GetSummaryRollupErrorAsync(
+                    clubId, model.SeasonId, model.ScoringSystemId, model.SummaryRollupMode);
+                if (rollupError != null)
+                {
+                    ModelState.AddModelError(nameof(model.SummaryRollupMode), rollupError);
+                }
+            }
+
+            // A scoring system without heats scores each heat as its own race: ask first.
+            string heatsWarning = null;
+            if (!model.ConfirmHeatsAsRaces && model.Type != Core.Model.SeriesType.Summary)
+            {
+                var existing = await _seriesService.GetSeriesAsync(model.Id);
+                var newSystemId = model.ScoringSystemId == Guid.Empty ? null : model.ScoringSystemId;
+                if (existing != null && existing.ScoringSystemId != newSystemId)
+                {
+                    heatsWarning = await _raceSetPageService.GetSeriesHeatsAsRacesWarningAsync(
+                        existing, newSystemId);
+                    ViewData["HeatsAsRacesWarning"] = heatsWarning;
+                }
+            }
+
+            if (!ModelState.IsValid || heatsWarning != null)
             {
                 var blankVm = await _seriesService.GetBlankVmForCreate(clubInitials);
                 model.SeasonOptions = blankVm.SeasonOptions;
@@ -390,6 +458,8 @@ public class SeriesController : Controller
                 model.FleetOptions = blankVm.FleetOptions;
                 model.HandicapSystemOptions = blankVm.HandicapSystemOptions;
                 model.TemplateOptions = (await _templateService.GetTemplatesForClubAsync(clubId)).ToList();
+                ViewData["CantTryScoring"] = !await _whatIfService.CanTryAsync(
+                    await _seriesService.GetSeriesAsync(model.Id));
 
                 // Log model state errors for debugging (visible in browser dev tools if using this pattern)
                 var errors = ModelState.Values.SelectMany(v => v.Errors);
@@ -420,11 +490,7 @@ public class SeriesController : Controller
 
             await _seriesService.Update(model);
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
@@ -433,13 +499,19 @@ public class SeriesController : Controller
     }
 
     [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]
-    public async Task<ActionResult> Delete(string clubInitials, Guid id)
+    public async Task<ActionResult> Delete(string clubInitials, Guid id, string returnUrl = null)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
         var series = await _seriesService.GetSeriesAsync(id);
         if (series == null)
         {
             return NotFound();
+        }
+        ViewData["ReturnUrl"] = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
+        if (await _teamPageService.IsStageWithRacesAsync(clubId, id))
+        {
+            ModelState.AddModelError(String.Empty, TeamPageService.StageWithRaces);
+            ViewData["CantDelete"] = true;
         }
         return View(series);
     }
@@ -448,19 +520,24 @@ public class SeriesController : Controller
     [ActionName("Delete")]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]
-    public async Task<ActionResult> PostDelete(string clubInitials, Guid id)
+    public async Task<ActionResult> PostDelete(string clubInitials, Guid id, string returnUrl = null)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
+        if (await _teamPageService.IsStageWithRacesAsync(clubId, id))
+        {
+            return await Delete(clubInitials, id, returnUrl);
+        }
         try
         {
             await _seriesService.DeleteAsync(id);
 
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
             ModelState.AddModelError(String.Empty,
                 "A problem occurred deleting this series.");
+            ViewData["ReturnUrl"] = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
             var series = await _seriesService.GetSeriesAsync(id);
             return View(series);
         }

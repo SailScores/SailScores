@@ -21,6 +21,8 @@ public class Series
 
     public IList<SeriesRace> RaceSeries { get; set; }
 
+    public IList<RaceSet> RaceSets { get; set; }
+
     public IList<SeriesToSeriesLink> ChildLinks { get; set; }
 
     public IList<SeriesToSeriesLink> ParentLinks { get; set; }

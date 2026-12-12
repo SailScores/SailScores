@@ -1,0 +1,50 @@
+@using SailScores.Core.FlatModel
+
+@model FlatResults
+
+@* For people who can edit the series: codes its scoring system doesn't define,
+   which scoring replaced with the default code. *@
+@{
+    var undefinedCodes = Model?.ScoreCodesUsed?
+        .Where(c => c.Value.NotInScoringSystem)
+        .OrderBy(c => c.Key)
+        .ToList();
+    // Right after a race is saved, the layout's saved-race message may already name these
+    // codes for this series; then this would repeat it. Peek, so the layout still shows it.
+    // (The page renders before its layout.)
+    var savedRace = RaceScoreCodeWarning.Read(TempData, peek: true)
+        .FirstOrDefault(w => w.SeriesId == Model?.SeriesId);
+    if (savedRace != null && undefinedCodes != null
+        && undefinedCodes.All(c => savedRace.Codes.Contains(c.Key, StringComparer.InvariantCultureIgnoreCase)))
+    {
+        undefinedCodes = null;
+    }
+    var system = String.IsNullOrWhiteSpace(Model?.ScoringSystemName)
+        ? "this series' scoring system"
+        : $"this series' scoring system ({Model.ScoringSystemName})";
+}
+
+@if (undefinedCodes?.Count > 0)
+{
+    <div class="alert alert-warning mt-3" role="alert">
+        @if (undefinedCodes.Count == 1)
+        {
+            <div><strong>@undefinedCodes[0].Key</strong> isn't in @system, so it's scored as @undefinedCodes[0].Value.Name.</div>
+        }
+        else
+        {
+            <div>These codes aren't in @system:</div>
+            <ul class="mb-0">
+                @foreach (var code in undefinedCodes)
+                {
+                    <li><strong>@code.Key</strong> is scored as @code.Value.Name</li>
+                }
+            </ul>
+        }
+        <div class="small mt-1">
+            Choose a scoring system that has @(undefinedCodes.Count == 1 ? "this code" : "these codes"),
+            or add @(undefinedCodes.Count == 1 ? "it" : "them") to this one.
+            Only people who can edit this series see this.
+        </div>
+    </div>
+}

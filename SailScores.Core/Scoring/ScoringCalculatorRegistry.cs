@@ -26,6 +26,29 @@ namespace SailScores.Core.Scoring
         public string TotalHeader { get; init; } = ScoringCalculatorRegistry.DefaultTotalHeader;
         // An unranked competitor's total column shows its points earned (greyed), not its average.
         public bool UnrankedShowsPoints { get; init; }
+        // The total is a percentage of the points possible, worked out from the boats in
+        // each race. A child series score used as a race score doesn't fit that, so these
+        // systems can't score a summary series with SummaryRollupMode.ChildScoreAsRace.
+        public bool TotalIsPercentOfPossible { get; init; }
+        // How the series' races are run: one start each, or RaceSets of heats (HMS), each
+        // RaceSet one results column. See docs/Features-EventFormats.md.
+        public RaceStructure RaceStructure { get; init; } = RaceStructure.SingleStart;
+        // The format's words for a RaceSet and for one of its races ("Race", "Heat"). Null for
+        // single-start systems.
+        public string RaceSetLabel { get; init; }
+        public string RaceLabel { get; init; }
+        // The format's limits on heats and boats, which Verify notes when passed. Null for none.
+        public RaceSets.RaceSetLimits RaceSetLimits { get; init; }
+        // The format divides the fleet into heats by the HMS schedules (HmsDivision), so the
+        // scorer pages offer "Divide the fleet".
+        public bool HmsHeatDivision { get; init; }
+        // The format is SHRS (docs/ScoringSystems/Shrs2026.md): every heat scored separately, boats
+        // moved between qualifying heats by the Heat Movement Table (ShrsMovement), and a Final
+        // Series in fleets. The scorer pages offer SHRS's division and hide promotion.
+        public bool ShrsHeatDivision { get; init; }
+
+        // The format moves boats up from a heat to the one above (HMS).
+        public bool Promotes => HmsHeatDivision;
     }
 
     public static class ScoringCalculatorRegistry
@@ -58,10 +81,20 @@ namespace SailScores.Core.Scoring
                 Simple(ScoringCalculatorType.AppAAltFirstIsPoint75, Pipeline(AppendixA.FirstIsPoint75)),
                 Simple(ScoringCalculatorType.LowPointAverageInclDnc, Pipeline(LowPointAverages.IncludingDnc)),
                 Simple(ScoringCalculatorType.LowPointAverageExclDnc, Pipeline(LowPointAverages.ExcludingDnc)),
-                Simple(ScoringCalculatorType.HighPointPercentage, Pipeline(HighPointPercentages.Create)),
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.HighPointPercentage,
+                    Create = Pipeline(HighPointPercentages.Create),
+                    TotalIsPercentOfPossible = true
+                },
                 // Cox-Sprague chooses discards across the whole series, and Top X doesn't discard.
-                Simple(ScoringCalculatorType.CoxSprague, Pipeline(CoxSprague.Create),
-                    DiscardMethod.RaceCountPattern),
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.CoxSprague,
+                    Create = Pipeline(CoxSprague.Create),
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern },
+                    TotalIsPercentOfPossible = true
+                },
                 Simple(ScoringCalculatorType.TopXHighPoint, Pipeline(TopX.Create),
                     DiscardMethod.RaceCountPattern),
                 Simple(ScoringCalculatorType.PwaStandard, Pipeline(PwaStandard.Create)),
@@ -141,17 +174,111 @@ namespace SailScores.Core.Scoring
                     },
                     TotalHeader = "Points (with Penalties)",
                     UnrankedShowsPoints = true
+                },
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.Hms2022,
+                    Create = Pipeline(Hms2022.Create),
+                    Fields = new[]
+                    {
+                        new ScoringFieldDescriptor(
+                            nameof(ScoringSystemSettings.PromoteCount),
+                            "Boats promoted",
+                            "Boats moved up from each heat to the heat above (HMS 1.1(c): 4 or 6). Each race can change it. Scoring takes promotion from the results, so this only pre-marks boats in heat entry and division.",
+                            ScoringFieldType.Integer,
+                            required: true)
+                    },
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern },
+                    RaceStructure = RaceStructure.Heats,
+                    RaceSetLabel = "Race",
+                    RaceLabel = "Heat",
+                    // HMS 1.1(a), (b).
+                    RaceSetLimits = new RaceSets.RaceSetLimits(MaxHeats: 5, MaxBoatsPerHeat: 24, MaxBoats: 84),
+                    HmsHeatDivision = true
+                },
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.Shrs2026,
+                    Create = system => new ShrsCalculator(system),
+                    Fields = new[]
+                    {
+                        new ScoringFieldDescriptor(
+                            nameof(ScoringSystemSettings.QualifyingRaces),
+                            "Qualifying races",
+                            "The number of races in the Qualifying Series, from the Notice of Race (SHRS 1.4). Shown on the scorer pages; the Final Series starts when the scorer divides the fleet into finals fleets.",
+                            ScoringFieldType.Integer,
+                            required: false),
+                        new ScoringFieldDescriptor(
+                            nameof(ScoringSystemSettings.LetteredHeats),
+                            "Heats lettered",
+                            "Name qualifying heats A, B, C instead of 1, 2, 3. Anzam advises numbers, so skippers don't confuse SHRS heats with HMS heats.",
+                            ScoringFieldType.Boolean,
+                            required: false)
+                    },
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern },
+                    Columns = new[] { Shrs2026.QualifyingColumn, Shrs2026.FinalColumn },
+                    RaceStructure = RaceStructure.Heats,
+                    RaceSetLabel = "Race",
+                    RaceLabel = "Heat",
+                    // SHRS 2.3: 20 boats a heat. The tables go to 5 heats; more is "the same
+                    // principle", so the event limit is only what 5 heats hold.
+                    RaceSetLimits = new RaceSets.RaceSetLimits(MaxHeats: 5, MaxBoatsPerHeat: 20, MaxBoats: 100),
+                    ShrsHeatDivision = true
+                },
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.TeamRacingAppendixD,
+                    Create = Pipeline(TeamRacingAppendixD.Create),
+                    Fields = new[]
+                    {
+                        new ScoringFieldDescriptor(
+                            nameof(ScoringSystemSettings.BoatsPerTeam),
+                            "Boats per team",
+                            "Boats on each team in a race: 2, 3 or 4 (a 3v3 is 3). Boats that don't finish score twice this, the number of boats entitled to race (RRS D3.1).",
+                            ScoringFieldType.Integer,
+                            required: true)
+                    },
+                    // Team racing ranks teams by race wins; boats' scores aren't discarded.
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern },
+                    RaceStructure = RaceStructure.Matches,
+                    RaceLabel = "Race"
                 }
             }.ToDictionary(r => r.CalculatorType);
 
         public static IEnumerable<ScoringCalculatorRegistration> All => _registrations.Values;
 
+        // Null (an unset base system) is supported: it uses the default calculator.
+        // A type with no registration (for example one added by a newer build sharing this
+        // database) is not.
+        public static bool IsSupported(ScoringCalculatorType? calculatorType)
+        {
+            return !calculatorType.HasValue || _registrations.ContainsKey(calculatorType.Value);
+        }
+
         // Null (an unset base system) uses the default calculator, as name matching did.
+        // Throws UnsupportedScoringCalculatorException for an unregistered type: scoring it
+        // with another calculator would give wrong results.
         public static ScoringCalculatorRegistration Get(ScoringCalculatorType? calculatorType)
         {
-            return _registrations.TryGetValue(calculatorType ?? DefaultCalculatorType, out var registration)
+            var type = calculatorType ?? DefaultCalculatorType;
+            return _registrations.TryGetValue(type, out var registration)
                 ? registration
-                : _registrations[DefaultCalculatorType];
+                : throw new UnsupportedScoringCalculatorException(type);
+        }
+
+        // Like Get, but null for an unregistered type. For pages that only ask about a
+        // calculator's shape (heats, labels): they treat an unknown calculator as an
+        // ordinary one rather than failing, and scoring still refuses it through Get.
+        public static ScoringCalculatorRegistration Find(ScoringCalculatorType? calculatorType)
+        {
+            return _registrations.GetValueOrDefault(calculatorType ?? DefaultCalculatorType);
+        }
+
+        // "What if" rescoring only works between single-start systems: heats (HMS, SHRS) and
+        // team racing organize races too differently. An unregistered type isn't allowed.
+        public static bool AllowsWhatIf(ScoringCalculatorType? calculatorType)
+        {
+            return Find(calculatorType)?.RaceStructure == RaceStructure.SingleStart;
         }
 
         public static IScoringCalculator CreateCalculator(
@@ -187,6 +314,36 @@ namespace SailScores.Core.Scoring
                 || discardMethod == DiscardMethod.ChildSeriesDiscardsOrPattern;
         }
 
+        public const string UnsupportedCalculatorMessage =
+            "The {0} scoring system uses a calculator this version of SailScores doesn't support, "
+            + "so it can't be used or changed here.";
+
+        public const string ChildScoreAsRaceNotAllowedMessage =
+            "The {0} scoring system can't use \"scored by its series score\". It works out a "
+            + "percentage from the number of boats in each race, so series scores give wrong "
+            + "results. Choose \"scored by rank\" or a different scoring system.";
+
+        // A message if this summary series setup can't be scored, else null.
+        // scoringSystem is the system that will score the summary (may be null if unknown).
+        public static string GetSummaryRollupError(
+            SummaryRollupMode mode,
+            ScoringSystem scoringSystem)
+        {
+            if (mode != SummaryRollupMode.ChildScoreAsRace || scoringSystem == null)
+            {
+                return null;
+            }
+            if (!IsSupported(scoringSystem.CalculatorType))
+            {
+                return String.Format(UnsupportedCalculatorMessage, scoringSystem.Name);
+            }
+            if (!Get(scoringSystem.CalculatorType).TotalIsPercentOfPossible)
+            {
+                return null;
+            }
+            return String.Format(ChildScoreAsRaceNotAllowedMessage, scoringSystem.Name);
+        }
+
         // Validates a system's own values combined with what it inherits from its parent.
         // parent may be null for a base system. Returns (property name, message) pairs;
         // property name is a ScoringSystem or ScoringSystemSettings property.
@@ -195,6 +352,12 @@ namespace SailScores.Core.Scoring
             ScoringSystem parent)
         {
             var calculatorType = parent?.CalculatorType ?? system.CalculatorType;
+            if (!IsSupported(calculatorType))
+            {
+                yield return (nameof(ScoringSystem.CalculatorType),
+                    String.Format(UnsupportedCalculatorMessage, parent?.Name ?? system.Name));
+                yield break;
+            }
             var registration = Get(calculatorType);
             var effectiveMethod = system.DiscardMethod
                 ?? parent?.EffectiveDiscardMethod
@@ -265,6 +428,11 @@ namespace SailScores.Core.Scoring
             if (settings == null)
             {
                 return new ScoringSystemSettings();
+            }
+            if (!IsSupported(calculatorType))
+            {
+                // Can't tell which settings the calculator uses, so don't drop any.
+                return settings;
             }
             return settings.KeepOnly(
                 Get(calculatorType).Fields.Select(f => f.PropertyName),

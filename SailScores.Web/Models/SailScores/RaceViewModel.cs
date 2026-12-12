@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using System.ComponentModel.DataAnnotations;
@@ -48,6 +49,15 @@ public class RaceViewModel
     public bool TrackTimes { get; set; }
 
     public bool ShowCorrectedTime { get; set; }
+
+    // Set when the race is one start of a RaceSet (an HMS heat). Read from the database, never
+    // from a posted form.
+    [BindNever]
+    public Guid? RaceSetId { get; set; }
+    [BindNever]
+    public string StartName { get; set; }
+    [BindNever]
+    public int? StartRank { get; set; }
     public string CorrectedTimeNote { get; set; }
 
     public string DisplayName
@@ -95,6 +105,24 @@ public class RaceViewModel
     }
 
     public IList<ScoreViewModel> Scores { get; set; }
+
+    // No sailor names: this page isn't tied to a results view, so a club may hide them elsewhere.
+    public string LinkPreviewDescription
+    {
+        get
+        {
+            var boatCount = Scores?.Count ?? 0;
+            var heading = String.Join(" ", new[] { Regatta?.Name, Fleet?.Name }
+                .Where(n => !String.IsNullOrWhiteSpace(n)));
+            var results = String.IsNullOrWhiteSpace(heading) ? "Race results" : $"{heading} race results";
+            return boatCount switch
+            {
+                0 => $"{results}.",
+                1 => $"{results}: 1 boat.",
+                _ => $"{results}: {boatCount} boats."
+            };
+        }
+    }
 
 #pragma warning restore CA2227 // Collection properties should be read only
 }

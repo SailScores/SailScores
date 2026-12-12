@@ -40,6 +40,9 @@ public class ResultsTableViewModel
     public bool IsExport { get; set; }
     public bool ShowExportButtons { get; set; }
 
+    // Null where the page has no Share menu, such as regatta pages and exports.
+    public SeriesShareViewModel Share { get; set; }
+
     public bool ExcludeCompetitorLinks { get; set; }
 
     public bool PreferAlternativeSailNumbers { get; set; }
@@ -71,6 +74,53 @@ public class ResultsTableViewModel
         RepeatedCompetitorColumn.AlternativeSailNumber => competitor?.AlternativeSailNumber,
         _ => null
     };
+
+    // How previews name a competitor: the first filled-in column the page shows.
+    public string GetCompetitorLabel(FlatCompetitor competitor) =>
+        GetCompetitorLabels(competitor).FirstOrDefault();
+
+    // The competitor's filled-in columns, most identifying first. With alwaysShownOnly, columns
+    // the page shows only on larger screens are left out.
+    public IList<string> GetCompetitorLabels(FlatCompetitor competitor, bool alwaysShownOnly = false)
+    {
+        bool IsShown(ColumnVisibility visibility) => alwaysShownOnly
+            ? visibility == ColumnVisibility.Always
+            : visibility != ColumnVisibility.Hidden;
+
+        return new[]
+            {
+                IsShown(CompetitorNameVisibility) ? competitor?.Name : null,
+                IsShown(SailNumberVisibility) ? GetSailNumber(competitor) : null,
+                IsShown(BoatNameVisibility) ? competitor?.BoatName : null,
+                IsShown(AlternativeSailNumberVisibility) ? competitor?.AlternativeSailNumber : null
+            }
+            .Where(label => !string.IsNullOrWhiteSpace(label))
+            .Distinct()
+            .ToList();
+    }
+
+    // A competitor's total as the page shows it. Percent systems fall back to the points earned
+    // or average, muted, for competitors who aren't ranked yet.
+    public ResultsTotalDisplay GetTotalDisplay(FlatSeriesScore score)
+    {
+        if (Results?.IsPercentSystem != true)
+        {
+            return new ResultsTotalDisplay(string.Format("{0:0.###}", score?.TotalScore), false);
+        }
+        if (score?.TotalScore != null)
+        {
+            return new ResultsTotalDisplay(string.Format("{0:0.###}", score.TotalScore), false);
+        }
+        if (Results.UnrankedShowsPoints && score?.PointsEarned != null)
+        {
+            return new ResultsTotalDisplay(string.Format("{0:0.###}", score.PointsEarned), true);
+        }
+        if (score?.Average != null)
+        {
+            return new ResultsTotalDisplay(string.Format("{0:0.###}", score.Average), true);
+        }
+        return new ResultsTotalDisplay("—", false);
+    }
 
     // From the results template: the scoring columns every scoring system has.
     public ColumnVisibility PreDiscardTotalVisibility { get; set; } = ColumnVisibility.Hidden;
@@ -185,6 +235,8 @@ public class ResultsTableViewModel
     public DateTime? UpdatedDate { get; set; }
     public string DefaultDateFormat { get; set; }
 }
+
+public record ResultsTotalDisplay(string Text, bool IsMuted);
 
 public enum RepeatedCompetitorColumn
 {

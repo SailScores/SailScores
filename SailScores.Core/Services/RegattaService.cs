@@ -95,6 +95,10 @@ namespace SailScores.Core.Services
                 .ThenInclude(rs => rs.Series)
                 .ThenInclude(s => s.SeriesResultsTemplate)
                 .ThenInclude(t => t.ScoreCodes)
+                // The link preview names and pictures a series as its own page does.
+                .Include(r => r.RegattaSeries)
+                .ThenInclude(rs => rs.Series)
+                .ThenInclude(s => s.Season)
                 .Include(r => r.Season)
                 .Include(r => r.Announcements)
                 .AsSplitQuery()
@@ -315,7 +319,11 @@ namespace SailScores.Core.Services
                         .ToListAsync()
                         .ConfigureAwait(false);
 
-                    foreach (var series in associatedSeries)
+                    // Series that follow the regatta (no system of their own, or the regatta's
+                    // old one) follow it to the new system. A fleet scored by its own system
+                    // keeps it.
+                    foreach (var series in associatedSeries.Where(s =>
+                        s.ScoringSystemId == null || s.ScoringSystemId == existingScoringSystemId))
                     {
                         series.ScoringSystemId = null;
                         _cache.Remove($"ScoringSystem-{series.Id}");
@@ -376,11 +384,48 @@ namespace SailScores.Core.Services
         }
 
 
+        // A scheduled race doesn't count, but an abandoned one does: the fleet was out that day.
+        // Read from the races, as a heat set shows as one column in the results until all its
+        // heats are sailed.
+        public async Task<DateTime?> GetLastRaceDateAsync(Guid regattaId) =>
+            await _dbContext.Races
+                .Where(r => r.Date != null && r.State != RaceState.Scheduled
+                    && r.SeriesRaces.Any(sr => _dbContext.RegattaSeries
+                        .Any(rs => rs.RegattaId == regattaId && rs.SeriesId == sr.SeriesId)))
+                .MaxAsync(r => r.Date)
+                .ConfigureAwait(false);
+
         public async Task DeleteAsync(Guid regattaId)
         {
             var dbRegatta = await _dbContext.Regattas
                 .SingleAsync(c => c.Id == regattaId)
                 .ConfigureAwait(false);
+
+            // Team racing: the regatta's teams go with it (with their members), and their races
+            // stay as ordinary races, so the races' teams are removed first.
+            var raceTeams = await _dbContext.RaceTeams
+                .Where(rt => rt.Team.RegattaId == regattaId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.RaceTeams.RemoveRange(raceTeams);
+            var teams = await _dbContext.Teams
+                .Include(t => t.Members)
+                .Where(t => t.RegattaId == regattaId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var penalties = await _dbContext.TeamPenalties
+                .Where(p => p.Team.RegattaId == regattaId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.TeamPenalties.RemoveRange(penalties);
+            _dbContext.TeamMembers.RemoveRange(teams.SelectMany(t => t.Members ?? []));
+            _dbContext.Teams.RemoveRange(teams);
+            // The series stay, as ordinary series, so they lose their stage settings.
+            var stages = await _dbContext.TeamStages
+                .Where(s => _dbContext.RegattaSeries.Any(rs => rs.RegattaId == regattaId && rs.SeriesId == s.SeriesId))
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.TeamStages.RemoveRange(stages);
 
             _dbContext.Regattas.Remove(dbRegatta);
 
@@ -390,15 +435,18 @@ namespace SailScores.Core.Services
 
         // based on the fleet of the race, find the correct series from the regatta
         // and then add race to that series. Create the series if necessary.
-        public Task AddRaceToRegattaAsync(Race race, Guid regattaId)
+        public Task AddRaceToRegattaAsync(Race race, Guid regattaId) =>
+            AddRaceToRegattaAsync(race, regattaId, null);
+
+        public Task AddRaceToRegattaAsync(Race race, Guid regattaId, Guid? seriesId)
         {
             if (race == null) { throw new ArgumentNullException(nameof(race));
             }
 
-            return AddRaceToRegattaInternalAsync(race, regattaId);
+            return AddRaceToRegattaInternalAsync(race, regattaId, seriesId);
         }
 
-        private async Task AddRaceToRegattaInternalAsync(Race race, Guid regattaId)
+        private async Task AddRaceToRegattaInternalAsync(Race race, Guid regattaId, Guid? seriesId)
         {
             var dbFleet = await _dbContext.Fleets.SingleAsync(f => f.Id == race.Fleet.Id)
                 .ConfigureAwait(false);
@@ -408,66 +456,20 @@ namespace SailScores.Core.Services
                 .SingleAsync(c => c.Id == regattaId)
                 .ConfigureAwait(false);
 
-            var series = await _dbContext.Regattas.SelectMany(r => r.RegattaSeries.Select(rs => rs.Series))
-                .Include(s => s.RaceSeries)
-                .SingleOrDefaultAsync(s => s.FleetId == dbFleet.Id)
+            Database.Entities.Series series = null;
+            if (seriesId.HasValue && dbRegatta.RegattaSeries.Any(rs => rs.SeriesId == seriesId.Value))
+            {
+                series = await _dbContext.Series
+                    .Include(s => s.RaceSeries)
+                    .SingleAsync(s => s.Id == seriesId.Value)
+                    .ConfigureAwait(false);
+            }
+            series ??= await FindFleetSeriesAsync(regattaId, dbFleet.Id)
                 .ConfigureAwait(false);
 
             if (series == null)
             {
-                // create a new series for this fleet.
-                var seriesNameBuilder = new StringBuilder();
-
-                if(!dbRegatta.Name.Contains(dbRegatta.Season.Name))
-                {
-                    seriesNameBuilder.Append(dbRegatta.Season.Name);
-                    seriesNameBuilder.Append(" ");
-                }
-                seriesNameBuilder.Append(dbRegatta.Name);
-
-                if(!String.IsNullOrWhiteSpace(dbFleet.NickName))
-                {
-                    seriesNameBuilder.Append(" ");
-                    seriesNameBuilder.Append(dbFleet.NickName);
-                } else
-                {
-                    seriesNameBuilder.Append(" ");
-                    seriesNameBuilder.Append(dbFleet.Name);
-                }
-
-                var seriesName = seriesNameBuilder.ToString();
-
-                DateOnly? startDate = DetermineStartDate(dbRegatta, race);
-                DateOnly? endDate = DetermineEndDate(dbRegatta, race);
-
-                bool enforceDates = false;
-                if (startDate.HasValue && endDate.HasValue)
-                {
-                    enforceDates = true;
-                }
-                series = new Database.Entities.Series
-                {
-                    ClubId = race.ClubId,
-                    Name = seriesName,
-                    Season = dbRegatta.Season,
-                    UpdatedDate = DateTime.UtcNow,
-                    ScoringSystem = dbRegatta.ScoringSystem,
-                    TrendOption = Api.Enumerations.TrendOption.PreviousRace,
-                    FleetId = dbFleet.Id,
-                    RaceSeries = new List<Database.Entities.SeriesRace>(),
-                    UrlName = UrlUtility.GetUrlName(seriesName),
-                    Type = Database.Entities.SeriesType.Regatta,
-                    DateRestricted = enforceDates,
-                    EnforcedStartDate = startDate,
-                    EnforcedEndDate = endDate
-
-                };
-                dbRegatta.RegattaSeries.Add(new dbObj.RegattaSeries
-                {
-                    Regatta = dbRegatta,
-                    Series = series
-                });
-                _dbContext.Series.Add(series);
+                series = AddFleetSeries(dbRegatta, dbFleet, race.ClubId, race);
             } else
             {
                 // series exists, but we may need to update the date restrictions
@@ -486,16 +488,142 @@ namespace SailScores.Core.Services
                     series.EnforcedEndDate = null;
                 }
             }
-            series.RaceSeries.Add(new dbObj.SeriesRace
-                {
-                    RaceId = race.Id,
-                    SeriesId = series.Id
-                });
+            if (!series.RaceSeries.Any(rs => rs.RaceId == race.Id))
+            {
+                series.RaceSeries.Add(new dbObj.SeriesRace
+                    {
+                        RaceId = race.Id,
+                        SeriesId = series.Id
+                    });
+            }
 
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
             await _seriesService.UpdateSeriesResults(series.Id, race.UpdatedBy)
                 .ConfigureAwait(false);
 
+        }
+
+        // The regatta's series for the fleet, created without races when the fleet has none yet
+        // (a heats event sets up its races before any is saved). Returns the series id.
+        public async Task<Guid> EnsureFleetSeriesAsync(Guid regattaId, Guid fleetId, string updatedBy)
+        {
+            var dbRegatta = await _dbContext.Regattas
+                .Include(r => r.Season)
+                .Include(r => r.RegattaSeries)
+                .Include(r => r.RegattaFleet)
+                .AsSplitQuery()
+                .SingleAsync(r => r.Id == regattaId)
+                .ConfigureAwait(false);
+            if (!dbRegatta.RegattaFleet.Any(rf => rf.FleetId == fleetId))
+            {
+                throw new InvalidOperationException("The fleet isn't in the regatta.");
+            }
+            var series = await FindFleetSeriesAsync(regattaId, fleetId)
+                .ConfigureAwait(false);
+            if (series != null)
+            {
+                return series.Id;
+            }
+
+            var dbFleet = await _dbContext.Fleets.SingleAsync(f => f.Id == fleetId)
+                .ConfigureAwait(false);
+            series = AddFleetSeries(dbRegatta, dbFleet, dbRegatta.ClubId, null);
+            await _dbContext.SaveChangesAsync().ConfigureAwait(false);
+            await _seriesService.UpdateSeriesResults(series.Id, updatedBy)
+                .ConfigureAwait(false);
+            return series.Id;
+        }
+
+        // The regatta's series for the fleet. A team racing regatta can have several (its stages):
+        // then the first sailed, which is the fleet's own, unless a stage is chosen.
+        private async Task<Database.Entities.Series> FindFleetSeriesAsync(Guid regattaId, Guid fleetId)
+        {
+            var series = await _dbContext.Regattas
+                .Where(r => r.Id == regattaId)
+                .SelectMany(r => r.RegattaSeries.Select(rs => rs.Series))
+                .Where(s => s.FleetId == fleetId)
+                .Include(s => s.RaceSeries)
+                    .ThenInclude(rs => rs.Race)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            return series
+                .OrderBy(s => s.RaceSeries.Select(rs => rs.Race?.Date).Min() ?? DateTime.MaxValue)
+                .ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
+                .FirstOrDefault();
+        }
+
+        // A new series for the fleet, added to the regatta. Its dates come from the regatta and
+        // the race, when there is one.
+        private Database.Entities.Series AddFleetSeries(
+            dbObj.Regatta dbRegatta,
+            dbObj.Fleet dbFleet,
+            Guid clubId,
+            Race race)
+        {
+            var seriesNameBuilder = new StringBuilder();
+
+            if(!dbRegatta.Name.Contains(dbRegatta.Season.Name))
+            {
+                seriesNameBuilder.Append(dbRegatta.Season.Name);
+                seriesNameBuilder.Append(" ");
+            }
+            seriesNameBuilder.Append(dbRegatta.Name);
+
+            if(!String.IsNullOrWhiteSpace(dbFleet.NickName))
+            {
+                seriesNameBuilder.Append(" ");
+                seriesNameBuilder.Append(dbFleet.NickName);
+            } else
+            {
+                seriesNameBuilder.Append(" ");
+                seriesNameBuilder.Append(dbFleet.Name);
+            }
+
+            var seriesName = seriesNameBuilder.ToString();
+
+            DateOnly? startDate = DetermineStartDate(dbRegatta, race);
+            DateOnly? endDate = DetermineEndDate(dbRegatta, race);
+
+            bool enforceDates = false;
+            if (startDate.HasValue && endDate.HasValue)
+            {
+                enforceDates = true;
+            }
+            var series = new Database.Entities.Series
+            {
+                ClubId = clubId,
+                Name = seriesName,
+                Season = dbRegatta.Season,
+                UpdatedDate = DateTime.UtcNow,
+                ScoringSystem = dbRegatta.ScoringSystem,
+                TrendOption = Api.Enumerations.TrendOption.PreviousRace,
+                FleetId = dbFleet.Id,
+                RaceSeries = new List<Database.Entities.SeriesRace>(),
+                UrlName = UrlUtility.GetUrlName(seriesName),
+                Type = Database.Entities.SeriesType.Regatta,
+                DateRestricted = enforceDates,
+                EnforcedStartDate = startDate,
+                EnforcedEndDate = endDate
+
+            };
+            dbRegatta.RegattaSeries.Add(new dbObj.RegattaSeries
+            {
+                Regatta = dbRegatta,
+                Series = series
+            });
+            _dbContext.Series.Add(series);
+            return series;
+        }
+
+        // The regatta the series is in, with its season; null when it isn't a regatta series.
+        public async Task<Regatta> GetRegattaForSeriesAsync(Guid seriesId)
+        {
+            var dbRegatta = await _dbContext.Regattas
+                .Where(r => r.RegattaSeries.Any(rs => rs.SeriesId == seriesId))
+                .Include(r => r.Season)
+                .FirstOrDefaultAsync()
+                .ConfigureAwait(false);
+            return dbRegatta == null ? null : _mapper.Map<Regatta>(dbRegatta);
         }
 
         public async Task AddFleetToRegattaAsync(Guid fleetId, Guid regattaId)

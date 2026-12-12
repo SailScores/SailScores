@@ -28,5 +28,9 @@ namespace SailScores.Core.Scoring
         // Columns built from the properties above are filled in when results are flattened.
         public Dictionary<string, ScoringColumnValue> ColumnValues { get; set; }
             = new Dictionary<string, ScoringColumnValue>();
+
+        // The group the results table lists the boat under, in rank order: an SHRS finals
+        // fleet ("Gold"). Null for no groups.
+        public string Group { get; set; }
     }
 }

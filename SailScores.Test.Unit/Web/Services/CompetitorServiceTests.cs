@@ -6,6 +6,7 @@ using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -119,5 +120,38 @@ public class CompetitorServiceTests
         _coreCompetitorFieldServiceMock.Verify(
             s => s.SaveValueAsync(It.IsAny<CompetitorFieldValue>()),
             Times.Never);
+    }
+
+    // The competitor list filtered to a fleet: a boat that never raced can be deleted, one that
+    // raced can't, as without the filter.
+    [Fact]
+    public async Task GetCompetitorsWithDeletableInfoAsync_FleetFilter_DeletableWhenNeverRaced()
+    {
+        var clubId = Guid.NewGuid();
+        var fleetId = Guid.NewGuid();
+        var neverRaced = new Competitor { Id = Guid.NewGuid(), Name = "New", ClubId = clubId };
+        var raced = new Competitor { Id = Guid.NewGuid(), Name = "Old", ClubId = clubId };
+        _coreClubServiceMock.Setup(s => s.GetClubId("TEST")).ReturnsAsync(clubId);
+        _coreCompetitorServiceMock
+            .Setup(s => s.GetCompetitorsForFleetAsync(clubId, fleetId, true))
+            .ReturnsAsync(new Dictionary<string, IEnumerable<Competitor>>
+            {
+                ["Laser"] = new[] { neverRaced, raced }
+            });
+        _coreCompetitorServiceMock
+            .Setup(s => s.GetCompetitorActiveDates(clubId))
+            .ReturnsAsync(new List<SailScores.Database.Entities.CompetitorActiveDates>
+            {
+                new() { Id = neverRaced.Id },
+                new() { Id = raced.Id, EarliestDate = new DateTime(2026, 5, 2), LatestDate = new DateTime(2026, 9, 12) }
+            });
+
+        var list = await _service.GetCompetitorsWithDeletableInfoAsync("TEST", true, fleetId);
+
+        Assert.Equal(2, list.Count);
+        Assert.True(list.Single(c => c.Id == neverRaced.Id).IsDeletable);
+        var old = list.Single(c => c.Id == raced.Id);
+        Assert.False(old.IsDeletable);
+        Assert.Equal("Raced May 2 2026 - Sep 12 2026", old.PreventDeleteReason);
     }
 }

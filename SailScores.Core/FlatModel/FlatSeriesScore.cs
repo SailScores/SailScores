@@ -19,5 +19,8 @@ namespace SailScores.Core.FlatModel
         // Values for FlatResults.Columns, by column key. Competitors without a value are left out.
         public Dictionary<string, ScoringColumnValue> ColumnValues { get; set; }
         public IEnumerable<FlatCalculatedScore> Scores { get; set; }
+
+        // The results table's group heading for the boat: an SHRS finals fleet. Null for none.
+        public string Group { get; set; }
     }
 }

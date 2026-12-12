@@ -19,6 +19,9 @@ namespace SailScores.Core.Scoring
 
         // The code shown: the code entered, even when the score was scored as an overage code.
         public string Code { get; set; }
+
+        // In a RaceSet column: the start the boat was scored in (HMS: its heat, "B").
+        public string StartName { get; set; }
         public Decimal? ScoreValue { get; set; }
         // for Cox-Sprague: the score value of first place
         public Decimal? PerfectScoreValue { get; set; }

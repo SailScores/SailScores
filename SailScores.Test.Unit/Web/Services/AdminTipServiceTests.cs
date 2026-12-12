@@ -2,6 +2,7 @@ using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace SailScores.Test.Unit.Web.Services;
@@ -65,6 +66,73 @@ public class AdminTipServiceTests
 
         Assert.Null(vm.SeasonTip);
         Assert.NotEmpty(vm.Tips);
+    }
+
+    [Fact]
+    public void AddTips_NoClassesOrSeasons_BlocksCompetitorsSeriesAndRaces()
+    {
+        var vm = MakeNewClub();
+
+        _service.AddTips(ref vm);
+
+        Assert.True(Tip(vm, "Add competitors").IsBlocked);
+        Assert.True(Tip(vm, "Add a series").IsBlocked);
+        Assert.True(Tip(vm, "Add races").IsBlocked);
+        Assert.False(Tip(vm, "Add classes of boats").IsBlocked);
+        Assert.False(Tip(vm, "Add a season").IsBlocked);
+        Assert.False(Tip(vm, "Add location to club").IsBlocked);
+    }
+
+    [Fact]
+    public void AddTips_ClassButNoSeason_UnblocksCompetitorsOnly()
+    {
+        var vm = MakeNewClub();
+        vm.BoatClasses.Add(new BoatClassDeleteViewModel { Name = "Laser" });
+
+        _service.AddTips(ref vm);
+
+        Assert.False(Tip(vm, "Add competitors").IsBlocked);
+        Assert.True(Tip(vm, "Add a series").IsBlocked);
+        Assert.True(Tip(vm, "Add races").IsBlocked);
+    }
+
+    [Fact]
+    public void AddTips_SeasonButNoClass_UnblocksSeriesAndRaces()
+    {
+        var vm = MakeNewClub();
+        vm.Seasons.Add(new SeasonDeleteViewModel { Name = "2027" });
+
+        _service.AddTips(ref vm);
+
+        Assert.True(Tip(vm, "Add competitors").IsBlocked);
+        Assert.False(Tip(vm, "Add a series").IsBlocked);
+        Assert.False(Tip(vm, "Add races").IsBlocked);
+    }
+
+    [Fact]
+    public void AddTips_LocationTip_LinksToWeatherSection()
+    {
+        var vm = MakeNewClub();
+
+        _service.AddTips(ref vm);
+
+        var tip = Tip(vm, "Add location to club");
+        Assert.Equal("weather", tip.Link.Fragment);
+        Assert.Contains("weather", tip.Details);
+    }
+
+    private static AdminToDoViewModel Tip(AdminViewModel vm, string title) =>
+        vm.Tips.Single(t => t.Title == title);
+
+    private static AdminViewModel MakeNewClub()
+    {
+        return new AdminViewModel
+        {
+            HasRaces = false,
+            BoatClasses = new List<BoatClassDeleteViewModel>(),
+            Series = new List<SailScores.Core.Model.Series>(),
+            Seasons = new List<SeasonDeleteViewModel>()
+        };
     }
 
     private static AdminViewModel MakeSetUpClub(DateTime seasonStart, DateTime seasonEnd)

@@ -17,8 +17,12 @@ public sealed class ScenarioResults(Series series, SeriesResults results)
 
     public SeriesCompetitorResults For(string name) => Results.Results[Competitor(name)];
 
-    // Race numbers count from 1, in the order the scenario added them.
-    public Race Race(int number) => Series.Races[number - 1];
+    // The results' columns: the scenario's races, or with RaceSets, one column per RaceSet.
+    public System.Collections.Generic.IList<Race> Columns =>
+        Series.Races.Any(r => r.RaceSetId != null) ? Results.Races : Series.Races;
+
+    // Race numbers count from 1, in the order the scenario added them (RaceSets: by Number).
+    public Race Race(int number) => Columns[number - 1];
 
     public CalculatedScore Score(string name, int raceNumber) =>
         For(name).CalculatedScores.TryGetValue(Race(raceNumber), out var score) ? score : null;
@@ -26,7 +30,11 @@ public sealed class ScenarioResults(Series series, SeriesResults results)
     // One boat's race scores in race order, in the snapshot format:
     //   3  place 3 scored 3 | 2:2.5  place 2 scored 2.5 | DNC 12  code | (…) discarded | -  none
     public string Scores(string name) =>
-        String.Join(" ", Series.Races.Select((_, i) => Describe(Score(name, i + 1))));
+        String.Join(" ", Columns.Select((_, i) => Describe(Score(name, i + 1))));
+
+    // The heat the boat was scored in for each RaceSet column, "-" for none: e.g. "A B -".
+    public string Heats(string name) =>
+        String.Join(" ", Columns.Select((_, i) => Score(name, i + 1)?.StartName ?? "-"));
 
     private static string Describe(CalculatedScore score)
     {

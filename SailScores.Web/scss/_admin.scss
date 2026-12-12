@@ -104,6 +104,52 @@
     }
 }
 
+/* Admin lists (Views/Admin/_*List partials): the toolbar above a list, and the
+ * delete and edit buttons that start each row (_RowActions).
+ */
+.admin-list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.admin-list-toolbar .admin-list-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-left: auto;
+}
+
+.admin-list-name {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.admin-row-actions {
+    display: inline-flex;
+    gap: .375rem;
+    flex: none;
+}
+
+/* Club Settings (Views/Admin/Edit): the Save/Cancel bar sticks to the bottom of
+ * the window while the form is on screen, with a top border to separate it from
+ * the cards scrolling under it and the lists below the form.
+ */
+.admin-save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1020;
+    padding-top: .75rem;
+    padding-bottom: .75rem;
+    background-color: var(--bs-body-bg);
+    border-top: 2px solid var(--bs-primary);
+}
+
 /* Scoring system edit pages: fields, columns and notes that belong to the parent system's
  * scoring method (Views/ScoringSystem/_ScoringSystemSettings). Dark-mode text colour in _dark-mode.scss.
  */

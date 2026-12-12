@@ -23,6 +23,13 @@ namespace SailScores.Database
         DbSet<Season> Seasons { get; set; }
         DbSet<Series> Series { get; set; }
         DbSet<Race> Races { get; set; }
+        DbSet<RaceSet> RaceSets { get; set; }
+        DbSet<RaceEntry> RaceEntries { get; set; }
+        DbSet<Team> Teams { get; set; }
+        DbSet<TeamMember> TeamMembers { get; set; }
+        DbSet<RaceTeam> RaceTeams { get; set; }
+        DbSet<TeamStage> TeamStages { get; set; }
+        DbSet<TeamPenalty> TeamPenalties { get; set; }
         DbSet<Score> Scores { get; set; }
 
         DbSet<Regatta> Regattas { get; set; }

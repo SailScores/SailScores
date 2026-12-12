@@ -24,20 +24,28 @@ public sealed class LowPointPlaces : IRacePointsRule
     public static readonly LowPointPlaces FirstIsZero = new(firstPlace: 0m, tiedFirstPlace: 0m);
     public static readonly LowPointPlaces FirstIsPoint7 = new(firstPlace: 0.7m, tiedFirstPlace: 0.7m);
     public static readonly LowPointPlaces FirstIsPoint75 = new(firstPlace: 0.75m, tiedFirstPlace: 0.75m);
+    // Team racing always counts the boats ahead, so a boat scored as retired after finishing
+    // moves the boats behind her up a place (RRS D3.1(e)), whatever the series' fleet.
+    public static readonly LowPointPlaces TeamRacing =
+        new(firstPlace: 1m, tiedFirstPlace: 1m, alwaysCountBoatsAhead: true);
 
     private readonly decimal _firstPlace;
     private readonly decimal _tiedFirstPlace;
     private readonly bool _wholeRacePlaceOnlyForFullRaceScores;
+    private readonly bool _alwaysCountBoatsAhead;
 
     // firstPlace: the points for first. tiedFirstPlace: what first counts as when it is
     // averaged into a tie. The boat's place in the whole race is used when the workspace says
     // to (no fleet, or full race scores); with wholeRacePlaceOnlyForFullRaceScores, only in a
-    // fleet series with full race scores. Otherwise the boats ahead are counted.
-    private LowPointPlaces(decimal firstPlace, decimal tiedFirstPlace, bool wholeRacePlaceOnlyForFullRaceScores = false)
+    // fleet series with full race scores; with alwaysCountBoatsAhead, never. Otherwise the
+    // boats ahead are counted.
+    private LowPointPlaces(decimal firstPlace, decimal tiedFirstPlace, bool wholeRacePlaceOnlyForFullRaceScores = false,
+        bool alwaysCountBoatsAhead = false)
     {
         _firstPlace = firstPlace;
         _tiedFirstPlace = tiedFirstPlace;
         _wholeRacePlaceOnlyForFullRaceScores = wholeRacePlaceOnlyForFullRaceScores;
+        _alwaysCountBoatsAhead = alwaysCountBoatsAhead;
     }
 
     public decimal? PerfectScore(ScoringWorkspace workspace, IEnumerable<Score> allScores, Score score) => 1;
@@ -50,9 +58,9 @@ public sealed class LowPointPlaces : IRacePointsRule
         }
 
         decimal? points;
-        var useWholeRacePlace = _wholeRacePlaceOnlyForFullRaceScores
+        var useWholeRacePlace = !_alwaysCountBoatsAhead && (_wholeRacePlaceOnlyForFullRaceScores
             ? workspace.UseFullRaceScores
-            : workspace.UseOriginalPlace;
+            : workspace.UseOriginalPlace);
         if (useWholeRacePlace && score.Place.HasValue && string.IsNullOrEmpty(score.Code))
         {
             points = Convert.ToDecimal(score.Place.Value);

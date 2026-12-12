@@ -1,0 +1,71 @@
+// The fleet board (Views/RaceSet/Board). Display mode (Board?display=true) is for a shared screen
+// on shore: no site header or footer, and the heat sailing and the one after it side by side, in
+// type as large as fits the screen.
+
+body:has(.fleet-board-display) {
+    > header,
+    .body-content > hr,
+    .body-content > footer {
+        display: none;
+    }
+
+    .body-content main {
+        padding-top: .5rem !important;
+        padding-bottom: .5rem !important;
+    }
+}
+
+.fleet-board-display {
+    .fleet-board-display-head h1 {
+        font-size: clamp(1.25rem, 2.2vw, 2.25rem);
+    }
+
+    #fleetBoardStatus {
+        font-size: clamp(.875rem, 1.2vw, 1.25rem);
+    }
+
+    .fleet-board-race h2 {
+        font-size: clamp(1.25rem, 2vw, 2rem);
+    }
+
+    .fleet-board-others,
+    .alert {
+        font-size: clamp(.875rem, 1.4vw, 1.5rem);
+    }
+
+    // Couldn't refresh for a while: plain to see from across the room.
+    .fleet-board-stale {
+        background: var(--bs-danger);
+        color: #fff !important;
+        padding: 0 .5em;
+        border-radius: var(--bs-border-radius);
+    }
+}
+
+.fleet-board-featured {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+    // As large as the width allows, but small enough for the longer heat (--fleet-board-rows
+    // boats, set by the view) to fit the screen's height.
+    font-size: clamp(1rem, min(1.8vw, calc((100vh - 9rem) / ((var(--fleet-board-rows, 16) + 2.5) * 1.8))), 3rem);
+
+    .card-header .h5 {
+        font-size: 1.3em;
+    }
+
+    .list-group-item {
+        padding: .1em .5em !important;
+        gap: .4em !important;
+    }
+}
+
+// A finished heat's place, apart from the sail number.
+.fleet-board-place {
+    min-width: 1.6em;
+    text-align: end;
+}
+
+.fleet-board-placeholder {
+    border-style: dashed;
+}

@@ -1,0 +1,18 @@
+@model SailScores.Web.Models.SailScores.FleetBoardLinkViewModel
+@* The link to a heats series' fleet board: a button while the event is under way. *@
+@if (Model != null)
+{
+    <div class="fleet-board-link">
+        @if (Model.IsLive)
+        {
+            <a href="@Model.Url" class="btn btn-primary d-inline-flex align-items-center gap-2 my-2">
+                <span class="fas fa-th-list" aria-hidden="true"></span>
+                <span>@Model.Text: heats live</span>
+            </a>
+        }
+        else
+        {
+            <a href="@Model.Url" class="small d-inline-block my-1">@Model.Text</a>
+        }
+    </div>
+}
