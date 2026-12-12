@@ -36,7 +36,7 @@ sqlcmd() {
 }
 
 app_up() {
-  [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)" = "200" ]
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)" = "200" ]]
 }
 
 # SailScores.Web.exe processes built from this checkout. netstat and Get-NetTCPConnection both
@@ -54,7 +54,7 @@ app_pids() {
 case "${1:-}" in
   db)
     exists=$(sqlcmd -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHERE name='$DB'")
-    if [ "$exists" = "1" ] && [ "${2:-}" != "--refresh" ]; then
+    if [[ "$exists" = "1" && "${2:-}" != "--refresh" ]]; then
       echo "$DB already exists (use 'db --refresh' to recopy from $SRC_DB)"; exit 0
     fi
     bak="/var/opt/mssql/data/$DB.bak"
@@ -62,7 +62,7 @@ case "${1:-}" in
     data=$(echo "$files" | awk -F'|' '$2 ~ /ROWS/ {print $1; exit}')
     logf=$(echo "$files" | awk -F'|' '$2 ~ /LOG/ {print $1; exit}')
     sqlcmd -Q "BACKUP DATABASE [$SRC_DB] TO DISK='$bak' WITH COPY_ONLY, INIT"
-    if [ "$exists" = "1" ]; then
+    if [[ "$exists" = "1" ]]; then
       sqlcmd -Q "ALTER DATABASE [$DB] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$DB]"
     fi
     sqlcmd -Q "RESTORE DATABASE [$DB] FROM DISK='$bak' WITH MOVE '$data' TO '/var/opt/mssql/data/$DB.mdf', MOVE '$logf' TO '/var/opt/mssql/data/${DB}_log.ldf'"
@@ -77,7 +77,8 @@ case "${1:-}" in
   build)
     # npm ci first: dotnet build compiles the TypeScript, which needs the types in node_modules.
     cd "$ROOT/SailScores.Web"
-    [ -d node_modules ] || npm ci
+    # No package here needs its install scripts.
+    [[ -d node_modules ]] || npm ci --ignore-scripts
     cd "$ROOT"
     dotnet build SailScores.Web/SailScores.Web.csproj
     cd SailScores.Web
@@ -85,7 +86,7 @@ case "${1:-}" in
     ;;
   start)
     if app_up; then echo "Something already answers at $BASE; run 'stop' first"; exit 1; fi
-    if [ -n "$(app_pids)" ]; then echo "SailScores.Web from this checkout is already running; run 'stop' first"; exit 1; fi
+    if [[ -n "$(app_pids)" ]]; then echo "SailScores.Web from this checkout is already running; run 'stop' first"; exit 1; fi
     cd "$ROOT"
     ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="$BASE" ConnectionStrings__DefaultConnection="$CONN" \
       nohup dotnet run --project SailScores.Web --no-launch-profile --no-build > "$LOG" 2>&1 &
@@ -97,7 +98,7 @@ case "${1:-}" in
     ;;
   stop)
     pids=$(app_pids)
-    if [ -z "$pids" ]; then echo "SailScores.Web from this checkout is not running"; exit 0; fi
+    if [[ -z "$pids" ]]; then echo "SailScores.Web from this checkout is not running"; exit 0; fi
     # Ending the app also ends the "dotnet run" that started it.
     for pid in $pids; do taskkill //PID "$pid" //F > /dev/null && echo "Stopped PID $pid"; done
     ;;
@@ -120,9 +121,10 @@ case "${1:-}" in
         dark) args[3]=dark ;;
         phone) args=("${args[@]:0:4}" --device "Pixel 7") ;;
         full) args+=(--full-page) ;;
+        *) echo "Unknown shot option: $opt (use dark, phone or full)"; exit 1 ;;
       esac
     done
-    if [ ! -f "$PLAYWRIGHT" ]; then
+    if [[ ! -f "$PLAYWRIGHT" ]]; then
       dotnet build "$ROOT/SailScores.Test.Playwright/SailScores.Test.Playwright.csproj" > /dev/null
     fi
     pwsh -NoProfile -File "$(cygpath -w "$PLAYWRIGHT")" screenshot "${args[@]}" "$url" \

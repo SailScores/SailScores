@@ -22,7 +22,7 @@ public sealed class SeriesShareImageRenderer : ISeriesShareImageRenderer, IDispo
     private const int TallMaxHeight = 1350;
     private const int TallRowsBeforeCompact = 14;
 
-    private readonly object _drawLock = new();
+    private readonly System.Threading.Lock _drawLock = new();
     private readonly ShareImageText _text;
     private readonly string _markPath;
 

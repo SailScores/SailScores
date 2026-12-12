@@ -15,7 +15,7 @@
 </div>
 
 @section AdditionalMeta {
-    @RenderSection("AdditionalMeta", required: false)
+    @await RenderSectionAsync("AdditionalMeta", required: false)
 }
 
 @section Scripts {

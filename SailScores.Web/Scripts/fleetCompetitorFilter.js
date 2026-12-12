@@ -21,7 +21,7 @@ export function matchesFilter(competitor, filter, fleetMembers) {
     }
     if (filter?.fleetId) {
         const members = fleetMembers?.get(filter.fleetId);
-        if (!members || !members.has(competitor.id)) {
+        if (!members?.has(competitor.id)) {
             return false;
         }
     }

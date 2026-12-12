@@ -104,7 +104,7 @@ public class AnnouncementControllerTests
     {
         var result = await _controller.PostDelete(ClubInitials, _announcementId, "/LHYC/Regatta/2026/spring");
 
-        var redirect = Assert.IsType<RedirectResult>(result);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal("/LHYC/Regatta/2026/spring", redirect.Url);
     }
 

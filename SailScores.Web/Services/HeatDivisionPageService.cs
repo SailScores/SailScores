@@ -333,8 +333,8 @@ public class HeatDivisionPageService : IHeatDivisionPageService
                 Label = boats.TryGetValue(id, out var b) ? Label(b) : "?",
                 Total = plan.Ranking.Totals.GetValueOrDefault(id),
                 Excluded = (plan.Ranking.Excluded.GetValueOrDefault(id) ?? new HashSet<int>())
-                    .OrderBy(r => r)
                     .Where(r => r >= 1 && r <= plan.RankingRaces.Count)
+                    .OrderBy(r => r)
                     .Select(r => plan.RankingRaces[r - 1])
                     .ToList(),
                 Fleet = fleetOf.TryGetValue(id, out var f) ? HeatName(f) : null,

@@ -1848,7 +1848,7 @@ namespace SailScores.Core.Services
                 .ToList();
             foreach (var column in racesToRemove)
             {
-                if (column != racesToRemove.Last())
+                if (column != racesToRemove[^1])
                 {
                     foreach (var race in column)
                     {

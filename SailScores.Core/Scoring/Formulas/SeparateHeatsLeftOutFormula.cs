@@ -23,8 +23,12 @@ public sealed class SeparateHeatsLeftOutFormula : IScoreCodeFormula
     public decimal? Evaluate(FormulaContext context)
     {
         var competitor = context.Competitor;
-        var races = competitor?.CalculatedScores?.Keys.ToList();
-        if (races == null || !races.Any(r => RaceSetColumn.IsLeftOut(r, races)))
+        if (competitor?.CalculatedScores == null)
+        {
+            return _average.Evaluate(context);
+        }
+        var races = competitor.CalculatedScores.Keys.ToList();
+        if (!races.Any(r => RaceSetColumn.IsLeftOut(r, races)))
         {
             return _average.Evaluate(context);
         }

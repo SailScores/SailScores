@@ -52,11 +52,11 @@
         if (!parts || parts.length < 3) {
             return color;
         }
-        if (parts.length === 4 && parseFloat(parts[3]) < 1) {
+        if (parts.length === 4 && Number.parseFloat(parts[3]) < 1) {
             return color;
         }
         return "#" + parts.slice(0, 3)
-            .map(part => Math.round(parseFloat(part)).toString(16).padStart(2, "0"))
+            .map(part => Math.round(Number.parseFloat(part)).toString(16).padStart(2, "0"))
             .join("")
             .toUpperCase();
     }

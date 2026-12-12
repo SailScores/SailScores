@@ -67,6 +67,7 @@ public class FleetControllerTests
     [InlineData("javascript:alert(1)")]
     [InlineData("http://www.sailscores.com/LHYC/Admin")]
     [InlineData("https://www.sailscores.com:8443/LHYC/Admin")]
+    [InlineData("https://www.sailscores.com//evil.example/")]
     public async Task PostDelete_ReturnUrlOffSite_RedirectsToAdmin(string returnUrl)
     {
         var result = await _controller.PostDelete(ClubInitials, _fleetId, returnUrl);
@@ -77,14 +78,14 @@ public class FleetControllerTests
     }
 
     [Theory]
-    [InlineData("/LHYC/Admin")]
-    [InlineData("https://www.sailscores.com/LHYC/Admin")]
-    public async Task PostDelete_ReturnUrlOnThisSite_RedirectsToReturnUrl(string returnUrl)
+    [InlineData("/LHYC/Admin", "/LHYC/Admin")]
+    [InlineData("https://www.sailscores.com/LHYC/Admin?x=1#fleets", "/LHYC/Admin?x=1#fleets")]
+    public async Task PostDelete_ReturnUrlOnThisSite_RedirectsToLocalUrl(string returnUrl, string expected)
     {
         var result = await _controller.PostDelete(ClubInitials, _fleetId, returnUrl);
 
-        var redirect = Assert.IsType<RedirectResult>(result);
-        Assert.Equal(returnUrl, redirect.Url);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
+        Assert.Equal(expected, redirect.Url);
     }
 
     [Fact]

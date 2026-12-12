@@ -76,7 +76,7 @@ public class ScoreCodeControllerTests
 
         var result = await _controller.PostDelete(ClubInitials, _scoreCodeId, _scoringSystemId, returnUrl);
 
-        var redirect = Assert.IsType<RedirectResult>(result);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal(returnUrl, redirect.Url);
     }
 }

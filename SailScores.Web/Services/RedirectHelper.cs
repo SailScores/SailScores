@@ -30,10 +30,14 @@ public class RedirectHelper : IRedirectHelper
     {
         var safeUrl = GetSafeReturnUrl(urlHelper, request, returnUrl);
         return safeUrl != null
-            ? new RedirectResult(safeUrl)
+            ? new LocalRedirectResult(safeUrl)
             : new RedirectToActionResult(defaultAction, defaultController, defaultRouteValues, defaultFragment);
     }
 
+    /// <summary>
+    /// The return URL as a local URL, or null if it isn't one. An absolute URL to this site
+    /// (same scheme, host and port) comes back as its path, query and fragment.
+    /// </summary>
     public string GetSafeReturnUrl(
         IUrlHelper urlHelper,
         HttpRequest request,
@@ -50,27 +54,32 @@ public class RedirectHelper : IRedirectHelper
             return returnUrl;
         }
 
-        // Check if it's an absolute URL pointing to the same host
-        if (Uri.TryCreate(returnUrl, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(returnUrl, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Scheme, request.Scheme, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(uri.Host, request.Host.Host, StringComparison.OrdinalIgnoreCase)
+            || uri.Port != RequestPort(request))
         {
-            var requestHost = request.Host.Host;
-            var requestScheme = request.Scheme;
-            // A Host header usually has no port. Uri fills in the scheme's default port, so
-            // compare against that default rather than against a missing port.
-            var requestPort = request.Host.Port
-                ?? (string.Equals(requestScheme, "https", StringComparison.OrdinalIgnoreCase) ? 443
-                    : string.Equals(requestScheme, "http", StringComparison.OrdinalIgnoreCase) ? 80
-                    : -1);
-
-            // Validate scheme, host, and port match
-            if (string.Equals(uri.Scheme, requestScheme, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(uri.Host, requestHost, StringComparison.OrdinalIgnoreCase) &&
-                uri.Port == requestPort)
-            {
-                return returnUrl;
-            }
+            return null;
         }
 
-        return null;
+        // The same site: keep only the local part. Checked again, since a path such as
+        // "//other.example" would leave the site.
+        var local = uri.PathAndQuery + uri.Fragment;
+        return urlHelper.IsLocalUrl(local) ? local : null;
+    }
+
+    // A Host header usually has no port. Uri fills in the scheme's default port, so compare
+    // against that default rather than against a missing port.
+    private static int RequestPort(HttpRequest request)
+    {
+        if (request.Host.Port is int port)
+        {
+            return port;
+        }
+        if (string.Equals(request.Scheme, "https", StringComparison.OrdinalIgnoreCase))
+        {
+            return 443;
+        }
+        return string.Equals(request.Scheme, "http", StringComparison.OrdinalIgnoreCase) ? 80 : -1;
     }
 }

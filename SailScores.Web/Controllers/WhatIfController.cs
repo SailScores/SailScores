@@ -89,7 +89,7 @@ public class WhatIfController : Controller
                 + "isn't supported by this version of SailScores.";
             return RedirectToAction(nameof(Options), new
             {
-                seriesId = options.SeriesId ?? options.Series?.Id ?? default,
+                seriesId = options.SeriesId ?? options.Series?.Id ?? Guid.Empty,
                 returnUrl
             });
         }
@@ -98,7 +98,7 @@ public class WhatIfController : Controller
             TempData["WhatIfError"] = e.Message;
             return RedirectToAction(nameof(Options), new
             {
-                seriesId = options.SeriesId ?? options.Series?.Id ?? default,
+                seriesId = options.SeriesId ?? options.Series?.Id ?? Guid.Empty,
                 returnUrl
             });
         }

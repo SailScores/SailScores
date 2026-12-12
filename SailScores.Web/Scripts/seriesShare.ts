@@ -60,12 +60,10 @@ function initSeriesShare(container: HTMLElement): void {
     // Safari only allows sharing straight after a tap, not after a slow download.
     let imageFile: Promise<File | null> | null = null;
     function loadImage(): Promise<File | null> {
-        if (!imageFile) {
-            imageFile = fetch(imageUrl)
-                .then(response => response.ok ? response.blob() : null)
-                .then(blob => blob ? new File([blob], fileName, { type: "image/png" }) : null)
-                .catch((): File | null => null);
-        }
+        imageFile ??= fetch(imageUrl)
+            .then(response => response.ok ? response.blob() : null)
+            .then(blob => blob ? new File([blob], fileName, { type: "image/png" }) : null)
+            .catch((): File | null => null);
         return imageFile;
     }
 

@@ -10,14 +10,14 @@
     var error = TempData[SailScores.Web.Controllers.RaceSetController.ErrorKey] as string;
     var message = TempData[SailScores.Web.Controllers.RaceSetController.MessageKey] as string;
 
-    string StateBadge(RaceState? state) => state switch
+    static string StateBadge(RaceState? state) => state switch
     {
         RaceState.Raced => "text-bg-success",
         RaceState.Preliminary => "text-bg-warning",
         RaceState.Abandoned => "text-bg-secondary",
         _ => "bg-body-secondary text-body border"
     };
-    string StateText(RaceState? state) => state switch
+    static string StateText(RaceState? state) => state switch
     {
         RaceState.Raced => "Raced",
         RaceState.Preliminary => "Preliminary",

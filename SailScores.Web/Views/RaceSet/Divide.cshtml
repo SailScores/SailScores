@@ -21,10 +21,10 @@
         placeNames.Add((HeatDivisionForm.WithdrawnKey, "Withdrawn"));
     }
 
-    string ScheduleText(HmsSchedule schedule) =>
+    static string ScheduleText(HmsSchedule schedule) =>
         $"{schedule}: {HmsSchedules.PromoteCount(schedule)} boats move up";
 
-    string CountText(int count, bool sailsFirst) =>
+    static string CountText(int count, bool sailsFirst) =>
         $"· {count} {(count == 1 ? "boat" : "boats")}{(sailsFirst ? " · sails first" : "")}";
 
     string UnplacedText(int count) =>

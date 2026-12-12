@@ -320,6 +320,9 @@ public static class HmsDivision
     // so each heat has boats of mixed ability and the sizes differ by at most one.
     public static IReadOnlyList<IReadOnlyList<Guid>> Seed(IReadOnlyList<Guid> order, int heats)
     {
+        ArgumentNullException.ThrowIfNull(order);
+        ArgumentOutOfRangeException.ThrowIfLessThan(heats, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(heats, Math.Max(1, order.Count));
         var divided = Enumerable.Range(0, heats).Select(_ => new List<Guid>()).ToList();
         for (int i = 0; i < order.Count; i++)
         {

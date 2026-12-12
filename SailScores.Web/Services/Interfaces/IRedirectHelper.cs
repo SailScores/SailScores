@@ -29,7 +29,7 @@ public interface IRedirectHelper
         string defaultFragment = null);
 
     /// <summary>
-    /// Returns the return URL if it leads back to this site, otherwise null. Use this before
+    /// Returns the return URL as a local URL if it leads back to this site, otherwise null. Use this before
     /// putting a user-supplied return URL into a link, such as a Cancel button.
     /// </summary>
     string GetSafeReturnUrl(

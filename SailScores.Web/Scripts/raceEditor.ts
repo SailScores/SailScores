@@ -286,7 +286,7 @@ export function dateChanged() {
     displayRaceNumber();
 }
 
-interface regattaDateOption {
+interface RegattaDateOption {
     id: string;
     name: string;
     start: string;
@@ -300,7 +300,7 @@ export function updateRegattaDateNotice() {
     if (!notice) {
         return;
     }
-    let regattas: regattaDateOption[] = [];
+    let regattas: RegattaDateOption[] = [];
     try {
         regattas = JSON.parse(notice.dataset.regattas ?? "[]");
     } catch {

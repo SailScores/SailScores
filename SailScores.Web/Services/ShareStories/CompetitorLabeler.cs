@@ -48,7 +48,7 @@ public class CompetitorLabeler
     public string Join(IEnumerable<FlatCompetitor> competitors)
     {
         var labels = competitors.Select(Label).ToList();
-        if (labels.Count == 0 || labels.Any(l => l == null))
+        if (labels.Count == 0 || labels.Contains(null))
         {
             return null;
         }

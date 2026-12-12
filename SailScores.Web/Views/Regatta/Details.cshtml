@@ -524,7 +524,7 @@
                         </section>
                     }
                 }
-                else if (currentSeries != null && currentSeries.FlatResults != null && currentSeries.FlatResults.Races.Count() > 0)
+                else if (currentSeries?.FlatResults?.Races?.Any() == true)
                 {
                     bool showTrend = (currentSeries.TrendOption ?? TrendOption.None) != TrendOption.None
                         && (currentSeries.FlatResults?.Races?.DefaultIfEmpty().Max(r => r?.Date ?? DateTime.MinValue) ?? DateTime.MinValue)

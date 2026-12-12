@@ -176,7 +176,7 @@ public partial class RaceSetPageService : IRaceSetPageService
     private static void MarkNextHeat(RaceSetIndexViewModel model)
     {
         var finalsStarted = model.RaceSets.Any(rs => rs.IsFinal && rs.HasResults);
-        foreach (var raceSet in model.RaceSets.OrderBy(rs => rs.Number).Where(rs => !finalsStarted || rs.IsFinal))
+        foreach (var raceSet in model.RaceSets.Where(rs => !finalsStarted || rs.IsFinal).OrderBy(rs => rs.Number))
         {
             var waiting = raceSet.Heats
                 .Where(h => h.BoatCount == 0 && h.State != Api.Enumerations.RaceState.Abandoned);
@@ -452,7 +452,7 @@ public partial class RaceSetPageService : IRaceSetPageService
         // SHRS: no boat sails two heats of a race, so none moved up; "Final 2" for a finals race.
         var isShrs = registration?.ShrsHeatDivision ?? false;
         string displayTitle = null;
-        if (isShrs)
+        if (registration is { ShrsHeatDivision: true })
         {
             displayTitle = ShrsEvent.Title(await _raceSetService.GetRaceSetsAsync(series.Id), raceSet,
                 registration.RaceSetLabel ?? DefaultRaceSetLabel);

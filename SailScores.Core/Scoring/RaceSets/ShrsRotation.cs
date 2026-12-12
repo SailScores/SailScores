@@ -43,16 +43,16 @@ public static class ShrsRotation
         var bands = order.Chunk(heats).Select(b => b.ToList()).ToList();
         // The bands placed in seed order, then in shuffled orders; the plan with the fewest
         // repeat meetings wins. A fixed seed keeps the proposal the same each time it's drawn.
+        // Not for security: the shuffle only spreads the search, and must repeat.
+#pragma warning disable S2245
         var random = new Random(RandomSeed);
-        int[][] assignment = null;
-        long best = long.MaxValue;
-        for (int start = 0; start < Starts; start++)
+#pragma warning restore S2245
+        var seedOrder = Enumerable.Range(0, bands.Count).ToList();
+        int[][] assignment = Search(bands, seedOrder, heats, meetings);
+        long best = Total(bands, assignment, meetings);
+        for (int start = 1; start < Starts; start++)
         {
-            var bandOrder = Enumerable.Range(0, bands.Count).ToList();
-            if (start > 0)
-            {
-                bandOrder = bandOrder.OrderBy(_ => random.Next()).ToList();
-            }
+            var bandOrder = seedOrder.OrderBy(_ => random.Next()).ToList();
             var candidate = Search(bands, bandOrder, heats, meetings);
             long cost = Total(bands, candidate, meetings);
             if (cost < best)

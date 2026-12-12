@@ -6,21 +6,21 @@
     var heatWord = Model.RaceLabel;
     var columns = Math.Clamp(Model.Heats.Count, 1, 5);
 
-    string StatusText(FleetBoardHeatViewModel heat) => heat.Status switch
+    static string StatusText(FleetBoardHeatViewModel heat) => heat.Status switch
     {
         FleetBoardHeatStatus.Finished => "Finished",
         FleetBoardHeatStatus.Sailing => "Sailing",
         FleetBoardHeatStatus.Abandoned => "Abandoned",
         _ => heat.SailsAfter ? "Next" : "To sail"
     };
-    string StatusBadge(FleetBoardHeatViewModel heat) => heat.Status switch
+    static string StatusBadge(FleetBoardHeatViewModel heat) => heat.Status switch
     {
         FleetBoardHeatStatus.Finished => "text-bg-success",
         FleetBoardHeatStatus.Sailing => "text-bg-primary",
         FleetBoardHeatStatus.Abandoned => "text-bg-secondary",
         _ => heat.SailsAfter ? "bg-body text-primary border border-primary" : "bg-body-secondary text-body border"
     };
-    bool Featured(FleetBoardHeatViewModel heat) => heat.Status == FleetBoardHeatStatus.Sailing || heat.SailsAfter;
+    static bool Featured(FleetBoardHeatViewModel heat) => heat.Status == FleetBoardHeatStatus.Sailing || heat.SailsAfter;
     string HeatTitle(FleetBoardHeatViewModel heat) => heat.Title ?? $"{heatWord} {heat.StartName}";
     var title = Model.Title ?? $"{Model.RaceSetLabel} {Model.Number}";
     var nextTitle = Model.NextRaceTitle ?? $"{Model.RaceSetLabel} {Model.Number + 1}";

@@ -149,7 +149,8 @@ $(() => {
         const parts: string[] = [];
         const already = match.ids.length - added;
         if (match.ids.length > 0) {
-            parts.push(`Added ${plural(added)}${already > 0 ? `; ${already} already in this fleet` : ""}.`);
+            const alreadyText = already > 0 ? `; ${already} already in this fleet` : "";
+            parts.push(`Added ${plural(added)}${alreadyText}.`);
         }
         if (match.unknown.length > 0) {
             parts.push(`No boat has: ${match.unknown.join(", ")}.`);

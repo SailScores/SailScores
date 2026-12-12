@@ -31,7 +31,7 @@ public class ConsistentFirstCheck : IShareStoryCheck
         }
 
         var places = races.Select(r => ShareStoryContext.FinishPlace(first, r)).ToList();
-        if (places.Any(p => p == null))
+        if (places.Contains(null))
         {
             return null;
         }

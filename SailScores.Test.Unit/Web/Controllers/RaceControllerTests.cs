@@ -127,7 +127,7 @@ public class RaceControllerTests
             returnUrl: "/TEST/Series");
 
         var redirect = Assert.IsType<RedirectToActionResult>(result);
-        Assert.Equal(true, redirect.RouteValues["includeInactive"]);
+        Assert.True(Assert.IsType<bool>(redirect.RouteValues["includeInactive"]));
         Assert.Equal("/TEST/Series", redirect.RouteValues["returnUrl"]);
     }
 

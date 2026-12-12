@@ -15,10 +15,10 @@
     var completeBasis = teams.RankingBasis == "CompleteRoundRobins";
     var eightyBasis = teams.RankingBasis == "EightyPercent";
     var countedBasis = completeBasis || eightyBasis;
-    string Points(decimal? value) => value?.ToString("0.##") ?? "–";
+    static string Points(decimal? value) => value?.ToString("0.##") ?? "–";
     // Editing a race from these results comes back here: the series or the regatta page.
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
-    string Percent(decimal? value) => value.HasValue ? (value.Value * 100m).ToString("0.#") + "%" : "–";
+    static string Percent(decimal? value) => value.HasValue ? (value.Value * 100m).ToString("0.#") + "%" : "–";
     // One team's races. On the stage's page, "?team=HPT" picks the team and the server shows
     // its races; on the regatta page every race shows at first. Then
     // Scripts/teamRaceFilterPage.ts changes the team without reloading, and on the stage's page

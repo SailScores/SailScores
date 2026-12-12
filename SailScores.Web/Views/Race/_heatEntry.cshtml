@@ -4,7 +4,7 @@
 @{
     var heatWord = Model.RaceLabel;
     var returnUrl = ViewData["ReturnUrl"] as string;
-    string Csv(IEnumerable<Guid> ids) => String.Join(",", ids ?? []);
+    static string Csv(IEnumerable<Guid> ids) => String.Join(",", ids ?? []);
     var tiedBelow = Model.MovingUpTiedIds.Count;
 }
 <div id="heatContext" class="card mb-3"
