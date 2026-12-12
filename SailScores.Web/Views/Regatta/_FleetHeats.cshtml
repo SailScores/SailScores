@@ -1,0 +1,46 @@
+@model SailScores.Web.Models.SailScores.RegattaFleetHeatsViewModel
+@* A regatta fleet whose races are heats (HMS): the scorer's buttons, then the fleet board link.
+   ViewData["CanEdit"] shows the buttons. Until the fleet's series exists the buttons post, and
+   the series is created first. *@
+@{
+    var canEdit = ViewData["CanEdit"] as bool? == true;
+    var heatsText = $"{Model.RaceSetLabel}s and {Model.RaceLabel.ToLowerInvariant()}s";
+    var divideText = $"{(Model.DivideReplaces ? "Re-divide" : "Divide")} the fleet for {Model.RaceSetLabel} {Model.DivideNumber}";
+}
+@if (canEdit)
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 my-2">
+        @if (Model.SeriesId.HasValue)
+        {
+            @if (Model.CanDivide)
+            {
+                <a class="btn btn-primary"
+                   asp-controller="RaceSet"
+                   asp-action="Divide"
+                   asp-route-seriesId="@Model.SeriesId">@divideText</a>
+            }
+            <a class="btn btn-outline-primary"
+               asp-controller="RaceSet"
+               asp-action="Index"
+               asp-route-seriesId="@Model.SeriesId">@heatsText</a>
+        }
+        else
+        {
+            @if (Model.CanDivide)
+            {
+                <form method="post" asp-controller="RaceSet" asp-action="RegattaFleet" class="d-inline">
+                    <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+                    <input type="hidden" name="fleetId" value="@Model.FleetId" />
+                    <input type="hidden" name="divide" value="true" />
+                    <button type="submit" class="btn btn-primary">@divideText</button>
+                </form>
+            }
+            <form method="post" asp-controller="RaceSet" asp-action="RegattaFleet" class="d-inline">
+                <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+                <input type="hidden" name="fleetId" value="@Model.FleetId" />
+                <button type="submit" class="btn btn-outline-primary">@heatsText</button>
+            </form>
+        }
+    </div>
+}
+<partial name="_FleetBoardLink" model="Model.FleetBoard" />

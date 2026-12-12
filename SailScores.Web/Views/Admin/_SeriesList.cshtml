@@ -9,45 +9,35 @@
 
 }
 <div id="seriesdiv">
-    <div class="row">
-        <div class="col-12 col-sm-6 col-md-4">
-            <div class="btn-group">
-                <a class="btn btn-primary"
-                   asp-action="Create"
-                   asp-controller="Series">
-                    <span class="fas fa-plus"></span>
-                    <span class="">
-                        New Series
-                    </span>
-                </a>
-                <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
-                    <span class="visually-hidden">Toggle Dropdown</span>
-                </button>
-                <ul class="dropdown-menu">
-                    <li>
-                        <a class="dropdown-item"
-                           asp-action="CreateMultiple"
-                           asp-controller="Series">
-                            Create Multiple...
-                        </a>
-                    </li>
-                </ul>
-            </div>
+    <div class="admin-list-toolbar">
+        <div class="btn-group">
+            <partial name="_CreateButton" model="@(new AdminCreateButton("Series", "New Series"))" />
+            <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="visually-hidden">More ways to create series</span>
+            </button>
+            <ul class="dropdown-menu">
+                <li>
+                    <a class="dropdown-item"
+                       asp-action="CreateMultiple"
+                       asp-controller="Series">
+                        Create Multiple...
+                    </a>
+                </li>
+            </ul>
         </div>
-        <div class="col-12 col-sm-6 col-md-8 d-flex align-items-center justify-content-end mt-2 mt-md-0 gap-2">
-            <div class="form-check flex-shrink-0">
+        <div class="admin-list-options">
+            <div class="form-check mb-0">
                 <input class="form-check-input" type="checkbox" id="admin-group-by-fleet" onchange="toggleAdminFleetGrouping()">
-                <label class="form-check-label" for="admin-group-by-fleet">
-                    Group by Fleet
-                </label>
+                <label class="form-check-label" for="admin-group-by-fleet">Group by Fleet</label>
             </div>
-            <div style="width: 1px; height: 20px; background-color: #ddd;"></div>
-            <label class="control-label col-form-label flex-shrink-0" for="admin-sort-order">Sort</label>
-            <select id="admin-sort-order" class="form-control flex-grow-1 flex-sm-grow-0" style="max-width: 150px;" onchange="sortAdminSeries()">
-                <option value="name">Name</option>
-                <option value="startdate">Start Date</option>
-                <option value="enddate">End Date</option>
-            </select>
+            <div class="d-flex align-items-center gap-2">
+                <label class="mb-0" for="admin-sort-order">Sort</label>
+                <select id="admin-sort-order" class="form-select form-select-sm w-auto" onchange="sortAdminSeries()">
+                    <option value="name">Name</option>
+                    <option value="startdate">Start Date</option>
+                    <option value="enddate">End Date</option>
+                </select>
+            </div>
         </div>
     </div>
     @{
@@ -58,11 +48,12 @@
         @foreach (var seasonGroup in Model.GroupBy(s => s.Season?.Name ?? String.Empty, s => s))
         {
             var season = seasonGroup.First().Season;
-            var initCollapsed = season.End >= DateTime.Today.AddDays(-30);
+            // Seasons start open; fleet groups below start closed.
+            var seasonOpen = true;
             <div class="row">
                 <div class="col-12" id="header-@season?.UrlName">
-                    <a class="@(initCollapsed ? "" : "collapsed")" data-bs-toggle="collapse" href="#content-@season?.UrlName" role="button"
-                        aria-expanded="@(initCollapsed ? "true" : "false")"
+                    <a class="@(seasonOpen ? "" : "collapsed")" data-bs-toggle="collapse" href="#content-@season?.UrlName" role="button"
+                        aria-expanded="@(seasonOpen ? "true" : "false")"
                         aria-controls="content-@season?.UrlName"
                         style="display: flex; align-items: center; text-decoration: none;">
                         <span class="fa fa-chevron-right me-2" style="display: inline-block; transition: transform 0.2s ease; flex-shrink: 0;"></span>
@@ -70,7 +61,7 @@
                     </a>
                 </div>
             </div>
-            <div class="collapse @((initCollapsed) ? " show":"")" id="content-@season?.UrlName">
+            <div class="collapse @((seasonOpen) ? " show":"")" id="content-@season?.UrlName">
                 <div class="admin-series-list">
                 @foreach (var item in seasonGroup)
                 {
@@ -87,17 +78,17 @@
         @foreach (var seasonGroup in Model.GroupBy(s => s.Season?.Name ?? String.Empty, s => s))
         {
             var season = seasonGroup.First().Season;
-            var initCollapsed = season.End >= DateTime.Today.AddDays(-30);
+            var seasonOpen = true;
             <div class="row">
                 <div class="col-12" id="header-fleet-@season?.UrlName">
-                    <a class="@(initCollapsed ? "" : "collapsed")" data-bs-toggle="collapse" href="#content-fleet-@season?.UrlName" role="button"
-                        aria-expanded="@(initCollapsed ? "true" : "false")"
+                    <a class="@(seasonOpen ? "" : "collapsed")" data-bs-toggle="collapse" href="#content-fleet-@season?.UrlName" role="button"
+                        aria-expanded="@(seasonOpen ? "true" : "false")"
                         aria-controls="content-fleet-@season?.UrlName">
                         <h4 class="float-start">@seasonGroup.Key Series&nbsp;</h4>
                     </a>
                 </div>
             </div>
-            <div class="collapse @((initCollapsed) ? " show":"")" id="content-fleet-@season?.UrlName">
+            <div class="collapse @((seasonOpen) ? " show":"")" id="content-fleet-@season?.UrlName">
                 @{
                     var fleetGroups = seasonGroup.GroupBy(s => s.GetEffectiveFleetName(), s => s)
                         .OrderBy(g => g.Key == "Summary" ? 0 : 1)  // Summary first, then others

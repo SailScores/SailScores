@@ -1,0 +1,75 @@
+/* Style guide page (Pages/StyleGuide)
+ * Layout for the guide itself, not a pattern for other pages. Uses Bootstrap variables only,
+ * so it needs no dark-mode overrides.
+ */
+
+.style-guide-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-bottom: .25rem;
+}
+
+.style-guide-contents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: 1rem 0 1.5rem;
+}
+
+.style-guide-section {
+    padding-top: 1.5rem;
+    margin-bottom: 1.5rem;
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+.style-guide-sample {
+    padding: 1rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+}
+
+.style-guide-narrow {
+    max-width: 28rem;
+}
+
+.style-guide-usage td {
+    vertical-align: middle;
+}
+
+.style-guide-usage td:first-child {
+    min-width: 12rem;
+}
+
+.style-guide-swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.style-guide-swatch {
+    display: flex;
+    flex-direction: column;
+    font-size: .8125rem;
+
+    span {
+        color: var(--bs-secondary-color);
+    }
+}
+
+.style-guide-chip {
+    height: 2.5rem;
+    margin-bottom: .25rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+}
+
+.style-guide-frame {
+    display: block;
+    width: 100%;
+    min-height: 6rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+}

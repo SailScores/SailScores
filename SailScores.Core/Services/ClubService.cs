@@ -558,6 +558,7 @@ namespace SailScores.Core.Services
             dbClub.Description = club.Description;
             dbClub.DefaultScoringSystemId = club.DefaultScoringSystemId;
             dbClub.ShowClubInResults = club.ShowClubInResults;
+            dbClub.ShowResultsInLinkPreviews = club.ShowResultsInLinkPreviews;
             dbClub.Locale = club.Locale;
             dbClub.DefaultDateFormat = club.DefaultDateFormat;
             dbClub.DefaultRaceDateOffset = club.DefaultRaceDateOffset;
@@ -810,6 +811,41 @@ namespace SailScores.Core.Services
                 .ConfigureAwait(false);
             _dbContext.Scores.RemoveRange(scores);
 
+            // Heat entries (foreign keys to races and competitors)
+            var entries = await _dbContext.RaceEntries
+                .Where(e => e.Race.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.RaceEntries.RemoveRange(entries);
+
+            // Team racing: the races' teams, then the regattas' teams and their members
+            // (foreign keys to races, teams and competitors).
+            var raceTeams = await _dbContext.RaceTeams
+                .Where(rt => rt.Race.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.RaceTeams.RemoveRange(raceTeams);
+            var teamMembers = await _dbContext.TeamMembers
+                .Where(m => m.Team.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.TeamMembers.RemoveRange(teamMembers);
+            var teamPenalties = await _dbContext.TeamPenalties
+                .Where(p => p.Team.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.TeamPenalties.RemoveRange(teamPenalties);
+            var teamStages = await _dbContext.TeamStages
+                .Where(s => s.Series.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.TeamStages.RemoveRange(teamStages);
+            var teams = await _dbContext.Teams
+                .Where(t => t.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.Teams.RemoveRange(teams);
+
             // Clear race-series relationships
             var raceSeries = await _dbContext.Series
                 .Where(s => s.ClubId == clubId)
@@ -828,6 +864,12 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
             _dbContext.Races.RemoveRange(races);
+
+            var raceSets = await _dbContext.RaceSets
+                .Where(rs => rs.ClubId == clubId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            _dbContext.RaceSets.RemoveRange(raceSets);
 
             // Clear series chart results (via Series navigation)
             var chartResults = await _dbContext.SeriesChartResults

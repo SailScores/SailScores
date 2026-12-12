@@ -11,6 +11,8 @@ A fast lookup guide for the SailScores database schema.
 | **Series** | Collection of races scored together | Id, ClubId, SeasonId, Type, FleetId (regatta only) |
 | **Races** | Individual race event | Id, ClubId, Date, FleetId, State |
 | **SeriesRace** | Links races to series | SeriesId, RaceId (junction) |
+| **RaceSets** | Starts scored as one result (HMS race of heats) | Id, SeriesId, Number; Races.RaceSetId |
+| **Teams** | A team racing event's teams | Id, RegattaId, Name; TeamMembers (boats), RaceTeams (each race's sides), TeamStages (a stage's settings), TeamPenalties (wins deducted) |
 | **Fleets** | Group of competitors | Id, ClubId, Name, IsActive |
 | **ScoringSystem** | Scoring rules | Id, ClubId, Name, IsDefault |
 | **Score** | Competitor's score in a race | Id, RaceId, CompetitorId, ScoreValue |
@@ -25,6 +27,7 @@ Club
  │    └── Series
  │         ├── SeriesRace
  │         │    └── Races ─→ Fleets
+ │         ├── RaceSets ─→ Races (RaceSetId)
  │         └── SeriesToSeriesLink (parent/child)
  │
  ├── Fleets

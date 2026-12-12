@@ -9,6 +9,9 @@ public class SeriesWithOptionsViewModel : Core.Model.Series
 
     public IList<ScoringSystem> ScoringSystemOptions { get; set; }
 
+    // The scorer has seen that the new scoring system scores the heats as separate races.
+    public bool ConfirmHeatsAsRaces { get; set; }
+
     public IList<SeriesSummary> SeriesOptions { get; set; }
 
     public IList<SeriesSummary> SummarySeriesOptions { get; set; }

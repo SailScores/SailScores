@@ -1,0 +1,698 @@
+@page
+@model SailScores.Web.Pages.StyleGuideModel
+@{
+    ViewData["Title"] = "Style guide";
+}
+@section AdditionalMeta
+{
+    <meta name="robots" content="noindex,nofollow" />
+}
+@*
+    The site's accepted styles in one place, for checking a change in light and dark mode.
+    Nothing links here. Keep the samples in step with the views they copy: when a pattern
+    changes in the app, change it here too. Page styles are in scss/_style-guide.scss and
+    behavior in Scripts/styleGuide.ts.
+*@
+
+<div class="style-guide">
+    <h1>Style guide</h1>
+    <p class="lead">
+        The styles SailScores uses, and when to use each. Not linked from the site.
+    </p>
+
+    <div class="style-guide-toolbar">
+        <span>
+            Showing
+            <strong class="d-dark-none">light mode</strong>
+            <strong class="d-none d-dark-inline">dark mode</strong>,
+            which follows the device setting.
+        </span>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Show">
+            <input type="radio" class="btn-check" name="styleGuideView" id="styleGuideViewPage"
+                   value="page" autocomplete="off" checked>
+            <label class="btn btn-outline-secondary" for="styleGuideViewPage">This mode</label>
+            <input type="radio" class="btn-check" name="styleGuideView" id="styleGuideViewCompare"
+                   value="compare" autocomplete="off">
+            <label class="btn btn-outline-secondary" for="styleGuideViewCompare">Light and dark</label>
+        </div>
+    </div>
+    <p class="form-text">
+        To switch this page, change the device setting, or in Chrome or Edge DevTools open
+        Rendering and set <em>Emulate CSS media feature prefers-color-scheme</em>.
+        <em>Light and dark</em> shows both at once in frames.
+    </p>
+
+    @* The layout sets <base href>, so a bare "#id" would resolve to the home page. *@
+    <nav aria-label="Sections" class="style-guide-contents">
+        <a asp-page="/StyleGuide" asp-fragment="sg-colors">Colors</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-type">Type</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-buttons">Buttons</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-forms">Forms</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-feedback">Alerts and badges</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-navigation">Navigation</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-containers">Cards and accordions</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-results">Results</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-admin">Admin lists</a>
+        <a asp-page="/StyleGuide" asp-fragment="sg-playground">Playground</a>
+    </nav>
+
+    <div id="styleGuideCompare" class="row g-3 d-none">
+        <div class="col-12 col-xl-6">
+            <h2 class="h6 text-body-secondary">Light</h2>
+            <iframe class="style-guide-frame" data-scheme="light" title="Samples in light mode"></iframe>
+        </div>
+        <div class="col-12 col-xl-6">
+            <h2 class="h6 text-body-secondary">Dark</h2>
+            <iframe class="style-guide-frame" data-scheme="dark" title="Samples in dark mode"></iframe>
+        </div>
+    </div>
+
+    @* Everything in here is also copied into the Light and dark frames. *@
+    <div id="styleGuideSamples">
+
+        <section id="sg-colors" class="style-guide-section">
+            <h2>Colors</h2>
+            <p>
+                Use Bootstrap's variables (<code>var(--bs-body-bg)</code> and so on) or utility classes, so a
+                color changes with the mode. A fixed color needs a dark-mode partner in
+                <code>scss/_dark-mode.scss</code>; the project's tokens are in <code>scss/_variables.scss</code>.
+            </p>
+            <h3 class="h5">Theme variables</h3>
+            <div class="style-guide-swatches">
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-body-bg)"></div>
+                    <code>--bs-body-bg</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-body-color)"></div>
+                    <code>--bs-body-color</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-secondary-color)"></div>
+                    <code>--bs-secondary-color</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-secondary-bg)"></div>
+                    <code>--bs-secondary-bg</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-tertiary-bg)"></div>
+                    <code>--bs-tertiary-bg</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-border-color)"></div>
+                    <code>--bs-border-color</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-primary)"></div>
+                    <code>--bs-primary</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-link-color)"></div>
+                    <code>--bs-link-color</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-primary-bg-subtle)"></div>
+                    <code>--bs-primary-bg-subtle</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-primary-text-emphasis)"></div>
+                    <code>--bs-primary-text-emphasis</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-danger)"></div>
+                    <code>--bs-danger</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--bs-success)"></div>
+                    <code>--bs-success</code><span data-swatch-value></span>
+                </div>
+            </div>
+
+            <h3 class="h5">Project classes</h3>
+            <div class="style-guide-swatches">
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip finish-first"></div>
+                    <code>.finish-first</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip finish-second"></div>
+                    <code>.finish-second</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip finish-third"></div>
+                    <code>.finish-third</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip abandoned"></div>
+                    <code>.abandoned</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip scheduled"></div>
+                    <code>.scheduled</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip bg-almost"></div>
+                    <code>.bg-almost</code><span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip bg-dark"></div>
+                    <code>.bg-dark</code> (header)<span data-swatch-value></span>
+                </div>
+                <div class="style-guide-swatch">
+                    <div class="style-guide-chip" style="background: var(--ss-method-accent)"></div>
+                    <code>--ss-method-accent</code><span data-swatch-value></span>
+                </div>
+            </div>
+        </section>
+
+        <section id="sg-type" class="style-guide-section">
+            <h2>Type</h2>
+            <p>Open Sans throughout. Pick a heading level for the outline and size it with <code>.h1</code>&ndash;
+                <code>.h6</code> when it needs to look different.</p>
+            <div class="style-guide-sample">
+                <h1>Heading 1 &ndash; page title</h1>
+                <h2>Heading 2 &ndash; section</h2>
+                <h3>Heading 3</h3>
+                <h4>Heading 4</h4>
+                <h5>Heading 5</h5>
+                <h6>Heading 6</h6>
+                <p class="lead">Lead paragraph, under a page title.</p>
+                <p>
+                    Body text with <a href="#sg-type">a link</a>, <strong>strong text</strong>,
+                    <em>emphasis</em> and <code>inline code</code>. Links are underlined only on hover.
+                </p>
+                <p class="text-body-secondary">Secondary text: <code>.text-body-secondary</code></p>
+                <p><small>Small text: <code>&lt;small&gt;</code></small></p>
+                <p class="updated-date">Updated 11 November 2026, 14:05 &ndash; <code>.updated-date</code></p>
+                <p><span class="discardmuted">Muted score: <code>span.discardmuted</code></span></p>
+            </div>
+        </section>
+
+        <section id="sg-buttons" class="style-guide-section">
+            <h2>Buttons</h2>
+            <p>
+                One <code>.btn-primary</code> per form or view, for the thing most people came to do.
+                Everything else is an outline button. Red is only for deleting.
+            </p>
+            <div class="table-responsive">
+                <table class="table style-guide-usage">
+                    <thead>
+                        <tr><th>Use for</th><th>Sample</th><th>Classes</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>The main action: Save, Create, Add race</td>
+                            <td><button type="button" class="btn btn-primary">Save</button></td>
+                            <td><code>btn btn-primary</code></td>
+                        </tr>
+                        <tr>
+                            <td>Cancel, Back, and other actions beside the main one</td>
+                            <td><a href="#sg-buttons" class="btn btn-outline-primary">Cancel</a></td>
+                            <td><code>btn btn-outline-primary</code></td>
+                        </tr>
+                        <tr>
+                            <td>Create, above an admin list (<code>Views/Admin/_CreateButton</code>)</td>
+                            <td>
+                                <a href="#sg-buttons" class="btn btn-primary text-nowrap">
+                                    <span class="fas fa-plus" aria-hidden="true"></span> New fleet
+                                </a>
+                            </td>
+                            <td><code>btn btn-primary text-nowrap</code> + <code>fa-plus</code></td>
+                        </tr>
+                        <tr>
+                            <td>Neutral tools: filters, copy, show more, toggles</td>
+                            <td><button type="button" class="btn btn-outline-secondary">Copy link</button></td>
+                            <td><code>btn btn-outline-secondary</code></td>
+                        </tr>
+                        <tr>
+                            <td>Confirm a delete, on the Delete page</td>
+                            <td><button type="button" class="btn btn-danger">Delete</button></td>
+                            <td><code>btn btn-danger</code></td>
+                        </tr>
+                        <tr>
+                            <td>Row actions in admin lists (<code>Views/Admin/_RowActions</code>)</td>
+                            <td>
+                                <span class="admin-row-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                            title="Delete" aria-label="Delete Lasers">
+                                        <span class="fas fa-trash" aria-hidden="true"></span>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                            title="Edit" aria-label="Edit Lasers">
+                                        <span class="fas fa-pen" aria-hidden="true"></span>
+                                    </button>
+                                </span>
+                            </td>
+                            <td><code>btn btn-sm btn-outline-danger</code>, <code>btn btn-sm btn-outline-primary</code></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                Not allowed. A disabled button gets no hover, so the tooltip with the reason goes
+                                on a wrapper.
+                            </td>
+                            <td>
+                                <span tabindex="0" data-bs-toggle="tooltip"
+                                      title="Can't be deleted: used by 3 races">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" disabled
+                                            aria-label="Can't delete Lasers: used by 3 races">
+                                        <span class="fas fa-trash" aria-hidden="true"></span>
+                                    </button>
+                                </span>
+                                <button type="button" class="btn btn-primary" disabled>Save</button>
+                            </td>
+                            <td><code>disabled</code> + tooltip on a <code>span tabindex="0"</code></td>
+                        </tr>
+                        <tr>
+                            <td>Sizes: small in tables and toolbars, large for calls to action on the home page</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-primary">Small</button>
+                                <button type="button" class="btn btn-outline-primary">Default</button>
+                                <button type="button" class="btn btn-lg btn-primary">Large</button>
+                            </td>
+                            <td><code>btn-sm</code>, <code>btn-lg</code></td>
+                        </tr>
+                        <tr>
+                            <td>Full width on phones, natural width from md up</td>
+                            <td>
+                                <div class="d-grid d-md-block">
+                                    <button type="button" class="btn btn-outline-primary">Show all races</button>
+                                </div>
+                            </td>
+                            <td>
+                                A <code>d-grid d-md-block</code> wrapper. Not <code>btn-block</code> or
+                                <code>w-md-auto</code>: neither exists in Bootstrap 5.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>A choice of one, such as a view switch</td>
+                            <td>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Sample view switch">
+                                    <input type="radio" class="btn-check" name="sgSampleGroup" id="sgSampleGroup1"
+                                           autocomplete="off" checked>
+                                    <label class="btn btn-outline-secondary" for="sgSampleGroup1">Overall</label>
+                                    <input type="radio" class="btn-check" name="sgSampleGroup" id="sgSampleGroup2"
+                                           autocomplete="off">
+                                    <label class="btn btn-outline-secondary" for="sgSampleGroup2">By fleet</label>
+                                </div>
+                            </td>
+                            <td><code>btn-group</code> + <code>btn-check</code> + <code>btn-outline-secondary</code></td>
+                        </tr>
+                        <tr>
+                            <td>An action that reads as text</td>
+                            <td><button type="button" class="btn btn-link">Show details</button></td>
+                            <td><code>btn btn-link</code></td>
+                        </tr>
+                        <tr>
+                            <td>Close a modal, alert or panel</td>
+                            <td><button type="button" class="btn-close" aria-label="Close"></button></td>
+                            <td><code>btn-close</code></td>
+                        </tr>
+                        <tr>
+                            <td>
+                                Competitor buttons on race entry: to add, already added, in the previous race,
+                                inactive. In a heat: scheduled for it, moving up from the heat below, and tied
+                                for a place moving up
+                            </td>
+                            <td>
+                                <button type="button" class="btn quick-comp btn-outline-primary">1234 Ann</button>
+                                <button type="button" class="btn quick-comp btn-primary">2345 Bo</button>
+                                <button type="button" class="btn quick-comp btn-outline-primary quick-comp-previous"
+                                        title="In the previous race">3456 Cy</button>
+                                <button type="button" class="btn quick-comp btn-outline-primary quick-comp-inactive">
+                                    4567 Di
+                                </button>
+                                <br />
+                                <button type="button" class="btn quick-comp btn-outline-primary quick-comp-previous"
+                                        title="In Heat B">5678 Ed</button>
+                                <button type="button" class="btn quick-comp btn-outline-primary quick-comp-previous"
+                                        title="Moving up from Heat C">6789 Flo<span class="badge text-bg-warning quick-comp-up ms-1"
+                                        aria-hidden="true"><i class="fas fa-arrow-up"></i></span></button>
+                                <button type="button" class="btn quick-comp btn-outline-primary quick-comp-previous"
+                                        title="Tied for a place moving up from Heat C: the race officer decides">7890 Gus<span
+                                        class="badge text-bg-secondary quick-comp-up ms-1" aria-hidden="true"><i
+                                        class="fas fa-arrow-up"></i>?</span></button>
+                            </td>
+                            <td>
+                                <code>quick-comp</code> + <code>quick-comp-previous</code>,
+                                <code>quick-comp-inactive</code>; moving up adds a
+                                <code>quick-comp-up</code> badge
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 class="h5">Sign-in buttons</h3>
+            <p>On the log in and register pages only. Their colors follow each provider's brand rules.</p>
+            <div class="external-auth-group style-guide-narrow">
+                <button type="button" class="btn external-auth-btn external-auth-btn--google w-100">
+                    <span class="external-auth-btn__icon"><span class="fab fa-google" aria-hidden="true"></span></span>
+                    <span class="external-auth-btn__label">Continue with Google</span>
+                </button>
+                <button type="button" class="btn external-auth-btn external-auth-btn--microsoft w-100">
+                    <span class="external-auth-btn__icon external-auth-btn__icon--microsoft" aria-hidden="true">
+                        <span class="external-auth-btn__microsoft-mark">
+                            <span></span><span></span><span></span><span></span>
+                        </span>
+                    </span>
+                    <span class="external-auth-btn__label">Continue with Microsoft</span>
+                </button>
+                <button type="button" class="btn external-auth-btn external-auth-btn--apple w-100">
+                    <span class="external-auth-btn__icon"><span class="fab fa-apple" aria-hidden="true"></span></span>
+                    <span class="external-auth-btn__label">Continue with Apple</span>
+                </button>
+                <button type="button" class="btn external-auth-btn external-auth-btn--facebook w-100">
+                    <span class="external-auth-btn__icon">
+                        <span class="fab fa-facebook-f" aria-hidden="true"></span>
+                    </span>
+                    <span class="external-auth-btn__label">Continue with Facebook</span>
+                </button>
+            </div>
+
+            <h3 class="h5">Found in older pages</h3>
+            <p>
+                These are still in use but aren't the pattern for new work. Use the table above instead, or say why
+                when you add one.
+            </p>
+            <div class="style-guide-sample d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-secondary">btn-secondary</button>
+                <button type="button" class="btn btn-light">btn-light</button>
+                <button type="button" class="btn btn-success">btn-success</button>
+                <button type="button" class="btn btn-warning">btn-warning</button>
+                <button type="button" class="btn btn-info">btn-info</button>
+                <button type="button" class="btn btn-outline-success">btn-outline-success</button>
+                <button type="button" class="btn btn-outline-warning">btn-outline-warning</button>
+                <button type="button" class="btn btn-outline-danger">btn-outline-danger</button>
+            </div>
+        </section>
+
+        <section id="sg-forms" class="style-guide-section">
+            <h2>Forms</h2>
+            <p>
+                Labels above fields, in <code>.mb-3</code> groups. <code>label.required</code> adds the asterisk.
+                Buttons go at the end: the main action first, then Cancel.
+            </p>
+            <form class="style-guide-narrow" onsubmit="return false;">
+                <div class="mb-3">
+                    <label for="sgName" class="form-label required">Name</label>
+                    <input id="sgName" class="form-control" value="Summer Series">
+                    <div class="form-text">Shown on the results page.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="sgFleet" class="form-label">Fleet</label>
+                    <select id="sgFleet" class="form-select">
+                        <option>Lasers</option>
+                        <option>Handicap</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="sgSail" class="form-label required">Sail number</label>
+                    <input id="sgSail" class="form-control is-invalid" value="">
+                    <span class="text-danger field-validation-error">The Sail number field is required.</span>
+                </div>
+                <div class="mb-3">
+                    <label for="sgPoints" class="form-label">Points</label>
+                    <div class="input-group">
+                        <input id="sgPoints" class="form-control" type="number" value="1.5">
+                        <span class="input-group-text">pts</span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="sgNotes" class="form-label">Notes</label>
+                    <textarea id="sgNotes" class="form-control" rows="2">Wind 12 knots, gusting 18.</textarea>
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="sgCheck" checked>
+                        <label class="form-check-label" for="sgCheck">Show in calendar</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="sgSwitch">
+                        <label class="form-check-label" for="sgSwitch">Hide from public</label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="sgDisabled" class="form-label">Read only</label>
+                    <input id="sgDisabled" class="form-control" value="Can't be changed" disabled>
+                </div>
+                <div class="mb-3">
+                    <button type="button" class="btn btn-primary">Save</button>
+                    <a href="#sg-forms" class="btn btn-outline-primary">Cancel</a>
+                </div>
+            </form>
+        </section>
+
+        <section id="sg-feedback" class="style-guide-section">
+            <h2>Alerts and badges</h2>
+            <div class="style-guide-narrow">
+                <div class="alert alert-info" role="alert">Info: something worth knowing.</div>
+                <div class="alert alert-success" role="alert">Success: the race was saved.</div>
+                <div class="alert alert-warning" role="alert">Warning: this series has no races yet.</div>
+                <div class="alert alert-danger" role="alert">Error: the file couldn't be read.</div>
+                <div class="alert alert-info alert-dismissible" role="alert">
+                    Dismissible alert.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            </div>
+            <p class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="badge text-bg-primary">text-bg-primary</span>
+                <span class="badge text-bg-secondary">text-bg-secondary</span>
+                <span class="badge text-bg-success">text-bg-success</span>
+                <span class="badge text-bg-info">text-bg-info</span>
+                <span class="badge text-bg-warning">text-bg-warning</span>
+                <span class="badge text-bg-secondary rounded-pill">rounded-pill</span>
+            </p>
+            <p>
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                <span>Loading&hellip;</span>
+            </p>
+        </section>
+
+        <section id="sg-navigation" class="style-guide-section">
+            <h2>Navigation</h2>
+            <h3 class="h5">Tabs</h3>
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a class="nav-link text-nowrap fw-semibold active" aria-current="page" href="#sg-navigation">
+                        Races
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-nowrap fw-semibold" href="#sg-navigation">Series</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-nowrap fw-semibold" href="#sg-navigation">Regattas</a>
+                </li>
+            </ul>
+            <h3 class="h5">Filters</h3>
+            <p>Flat text, so they read as filters and not buttons.</p>
+            <div class="race-filters">
+                <a class="race-filter" href="#sg-navigation" aria-current="true">All <small>42</small></a>
+                <a class="race-filter" href="#sg-navigation">Lasers <small>20</small></a>
+                <a class="race-filter" href="#sg-navigation">Handicap <small>22</small></a>
+            </div>
+            <h3 class="h5">Header links</h3>
+            <p>A return arrow marks a link back to the regatta page. Help sits at the right and opens in a new tab (<code>_HelpLink</code>).</p>
+            <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+                <span class="h5 mb-0">Team Racing</span>
+                <a href="#sg-navigation" class="small"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>2026 Fall Regatta</a>
+                <a class="help-link ms-auto small" href="#sg-navigation">Scoring team racing <span class="far fa-question-circle" aria-hidden="true"></span></a>
+            </div>
+            <h3 class="h5">Dropdown</h3>
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                    Share
+                </button>
+                <ul class="dropdown-menu">
+                    <li><button class="dropdown-item" type="button">Download image</button></li>
+                    <li><button class="dropdown-item" type="button">Copy link</button></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button class="dropdown-item" type="button">Copy caption</button></li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="sg-containers" class="style-guide-section">
+            <h2>Cards and accordions</h2>
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <div class="card">
+                        <div class="card-header">Card header</div>
+                        <div class="card-body">
+                            <h3 class="card-title h5">Card title</h3>
+                            <p class="card-text">Card text, with <a href="#sg-containers">a link</a>.</p>
+                            <a href="#sg-containers" class="btn btn-outline-primary btn-sm">Open</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="accordion" id="sgAccordion">
+                        <div class="accordion-item">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#sgAccordionOne" aria-expanded="true"
+                                        aria-controls="sgAccordionOne">
+                                    Open item
+                                </button>
+                            </h3>
+                            <div id="sgAccordionOne" class="accordion-collapse collapse show"
+                                 data-bs-parent="#sgAccordion">
+                                <div class="accordion-body">Accordion body.</div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                                        data-bs-target="#sgAccordionTwo" aria-expanded="false"
+                                        aria-controls="sgAccordionTwo">
+                                    Closed item
+                                </button>
+                            </h3>
+                            <div id="sgAccordionTwo" class="accordion-collapse collapse"
+                                 data-bs-parent="#sgAccordion">
+                                <div class="accordion-body">Accordion body.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="sg-results" class="style-guide-section">
+            <h2>Results</h2>
+            <p>
+                The series results table (<code>Views/Shared/_ResultsTable</code> and <code>_ScoreCell</code>):
+                podium colors, a discard, a score code, an abandoned race and a scheduled one.
+            </p>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm mb-1 table-not-wide">
+                    <thead>
+                        <tr>
+                            <th>Place</th><th>Sail</th><th>Helm</th>
+                            <th class="text-center">R1</th><th class="text-center">R2</th>
+                            <th class="text-center">R3</th><th class="text-center">R4</th>
+                            <th class="text-center">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td><td>1234</td><td>Ann Archer</td>
+                            <td class="text-center finish-first"><span>1</span></td>
+                            <td class="text-center finish-second"><span>2</span></td>
+                            <td class="text-center abandoned" rowspan="4"><span>ABANDONED</span></td>
+                            <td class="text-center scheduled" rowspan="4"><span>SCHED</span></td>
+                            <td class="text-center">3</td>
+                        </tr>
+                        <tr>
+                            <td>2</td><td>2345</td><td>Bo Baker</td>
+                            <td class="text-center finish-second"><span>2</span></td>
+                            <td class="text-center finish-first"><span>1</span></td>
+                            <td class="text-center">3</td>
+                        </tr>
+                        <tr>
+                            <td>3</td><td>3456</td><td>Cy Cole</td>
+                            <td class="text-center finish-third"><span>3</span></td>
+                            <td class="text-center"><span class="discardmuted">(5)</span></td>
+                            <td class="text-center">3</td>
+                        </tr>
+                        <tr>
+                            <td>4</td><td>4567</td><td>Di Dunn</td>
+                            <td class="text-center"><span><span title="Did not compete">DNC</span> 5</span></td>
+                            <td class="text-center finish-third"><span>3</span></td>
+                            <td class="text-center">8</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="sg-admin" class="style-guide-section">
+            <h2>Admin lists</h2>
+            <p>The toolbar and rows of the lists on the club admin page (<code>Views/Admin/_*List</code>).</p>
+            <div class="admin-list-toolbar">
+                <a href="#sg-admin" class="btn btn-primary text-nowrap">
+                    <span class="fas fa-plus" aria-hidden="true"></span> New fleet
+                </a>
+                <div class="admin-list-options">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="sgShowInactive">
+                        <label class="form-check-label" for="sgShowInactive">Show inactive</label>
+                    </div>
+                </div>
+            </div>
+            <ul class="list-group mb-3">
+                <li class="list-group-item">
+                    <span class="admin-list-name">
+                        <span class="admin-row-actions">
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Delete"
+                                    aria-label="Delete Lasers">
+                                <span class="fas fa-trash" aria-hidden="true"></span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" title="Edit"
+                                    aria-label="Edit Lasers">
+                                <span class="fas fa-pen" aria-hidden="true"></span>
+                            </button>
+                        </span>
+                        <a href="#sg-admin">Lasers</a>
+                    </span>
+                </li>
+                <li class="list-group-item">
+                    <span class="admin-list-name">
+                        <span class="admin-row-actions">
+                            <button type="button" class="btn btn-sm btn-outline-danger" title="Delete"
+                                    aria-label="Delete Handicap">
+                                <span class="fas fa-trash" aria-hidden="true"></span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" title="Edit"
+                                    aria-label="Edit Handicap">
+                                <span class="fas fa-pen" aria-hidden="true"></span>
+                            </button>
+                        </span>
+                        <a href="#sg-admin">Handicap</a>
+                    </span>
+                </li>
+            </ul>
+            <h3 class="h5">Settings from the parent scoring system</h3>
+            <div class="scoring-method-settings style-guide-narrow">
+                <div class="scoring-method-settings-heading">Low point method</div>
+                <p class="scoring-method-note mb-0">Set by the parent system.</p>
+            </div>
+        </section>
+    </div>
+
+    <section id="sg-playground" class="style-guide-section">
+        <h2>Playground</h2>
+        <p>
+            Paste or type markup to see it with the site's styles in both modes. It's kept in this browser
+            only. Scripts in the markup don't run.
+        </p>
+        <div class="mb-2">
+            <label for="styleGuidePlaygroundInput" class="form-label">Markup</label>
+            <textarea id="styleGuidePlaygroundInput" class="form-control font-monospace" rows="8"
+                      spellcheck="false"></textarea>
+        </div>
+        <div class="mb-3">
+            <button type="button" id="styleGuidePlaygroundReset" class="btn btn-sm btn-outline-secondary">
+                Reset
+            </button>
+        </div>
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+                <h3 class="h6 text-body-secondary">Light</h3>
+                <iframe class="style-guide-frame" data-scheme="light" data-playground
+                        title="Playground in light mode"></iframe>
+            </div>
+            <div class="col-12 col-lg-6">
+                <h3 class="h6 text-body-secondary">Dark</h3>
+                <iframe class="style-guide-frame" data-scheme="dark" data-playground
+                        title="Playground in dark mode"></iframe>
+            </div>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/styleGuide.js" asp-append-version="true"></script>
+}

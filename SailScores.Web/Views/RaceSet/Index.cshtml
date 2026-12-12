@@ -1,0 +1,390 @@
+@using SailScores.Api.Enumerations
+@using SailScores.Core.Scoring.RaceSets
+@model RaceSetIndexViewModel
+
+@{
+    ViewData["Title"] = $"{Model.RaceSetLabel}s and {Model.RaceLabel.ToLowerInvariant()}s";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var thisPage = Url.Action("Index", new { clubInitials = Model.ClubInitials, seriesId = Model.SeriesId });
+    var heatWord = Model.RaceLabel.ToLowerInvariant();
+    var error = TempData[SailScores.Web.Controllers.RaceSetController.ErrorKey] as string;
+    var message = TempData[SailScores.Web.Controllers.RaceSetController.MessageKey] as string;
+
+    static string StateBadge(RaceState? state) => state switch
+    {
+        RaceState.Raced => "text-bg-success",
+        RaceState.Preliminary => "text-bg-warning",
+        RaceState.Abandoned => "text-bg-secondary",
+        _ => "bg-body-secondary text-body border"
+    };
+    static string StateText(RaceState? state) => state switch
+    {
+        RaceState.Raced => "Raced",
+        RaceState.Preliminary => "Preliminary",
+        RaceState.Abandoned => "Abandoned",
+        _ => "Scheduled"
+    };
+
+    // SHRS: the Qualifying Series, then the Finals. Other formats: one list.
+    var groups = Model.IsShrs
+        ? new List<(string Heading, string Id, IList<RaceSetItemViewModel> Items)>
+        {
+            ("Qualifying series", "qualifying", Model.RaceSets.Where(rs => !rs.IsFinal).ToList()),
+            ("Finals", "finals", Model.RaceSets.Where(rs => rs.IsFinal).ToList())
+        }
+        : new List<(string Heading, string Id, IList<RaceSetItemViewModel> Items)> { (null, null, Model.RaceSets) };
+}
+
+<div class="race-sets">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+        <h1 class="h3 mb-0">@Model.SeriesName</h1>
+        <a href="@Model.SeriesPath" class="small">Results</a>
+        <partial name="_HelpLink" model='Model.IsShrs ? ("/Help/HeatRacingShrs", "Scoring an SHRS event") : ("/Help/HeatRacingHms", "Scoring an HMS event")' />
+    </div>
+    <p class="text-muted small mb-3">
+        @($"{Model.RaceSetLabel}s and {heatWord}s.") Enter each @heatWord's results as it finishes;
+        the series scores each @Model.RaceSetLabel.ToLowerInvariant() as one result.
+        @if (Model.IsShrs)
+        {
+            @($"SHRS: each {heatWord} is scored on its own. The finals fleets (Gold, Silver..) each sail their own finals races.")
+        }
+    </p>
+
+    @if (!String.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    @if (!String.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-success" role="status">@message</div>
+    }
+    @if (Model.NextHeat != null)
+    {
+        var next = Model.NextHeat;
+        <div class="card border-primary border-2 mb-3" id="next-heat" aria-labelledby="next-heat-title">
+            <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+                <div class="me-auto">
+                    <h2 class="h5 mb-0" id="next-heat-title">
+                        Next: @Model.NextHeatRaceSetTitle · @(Model.RaceSets.Any(rs => rs.IsFinal && rs.Heats.Contains(next)) ? next.StartName : $"{Model.RaceLabel} {next.StartName}")
+                    </h2>
+                    <span class="small text-muted">
+                        @if (next.ScheduledCount > 0)
+                        {
+                            @($"{next.ScheduledCount} scheduled. ")
+                        }
+                        @(Model.IsShrs ? "Enter each as it finishes." : $"{Model.RaceLabel}s sail lowest first; enter each as it finishes.")
+                    </span>
+                </div>
+                <a class="btn btn-primary" asp-controller="Race" asp-action="Edit" asp-route-id="@next.Id"
+                   asp-route-returnUrl="@thisPage">Enter results</a>
+            </div>
+        </div>
+    }
+    @if (Model.CanDivide)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <a class="btn @(Model.NextHeat == null ? "btn-primary" : "btn-outline-primary")" asp-action="Divide"
+               asp-route-seriesId="@Model.SeriesId">
+                @(Model.DivideReplaces ? "Re-divide" : "Divide") the fleet for @Model.RaceSetLabel @Model.DivideNumber
+            </a>
+            @if (Model.AheadNumber != null)
+            {
+                <a class="btn btn-outline-primary" asp-action="Divide" asp-route-seriesId="@Model.SeriesId"
+                   asp-route-Ahead="true">
+                    Divide the fleet for @Model.RaceSetLabel @Model.AheadNumber
+                </a>
+            }
+            <span class="small text-muted">
+                @(Model.DivideNumber == 1
+                    ? "Seed the heats for the first race."
+                    : Model.DivideReplaces
+                        ? $"Replaces {Model.RaceSetLabel} {Model.DivideNumber}'s {heatWord}s, which have no results yet."
+                        : Model.IsShrs
+                        ? $"From {Model.RaceSetLabel} {Model.DivideNumber - 1}'s results by the movement table, or into finals fleets."
+                        : $"From {Model.RaceSetLabel} {Model.DivideNumber - 1}'s results, by the HMS schedules.")
+                @if (Model.AheadNumber != null)
+                {
+                    @($"{Model.RaceSetLabel} {Model.AheadNumber} can be planned now, mixing the boats (SHRS 3.2).")
+                }
+                Optional: you can also add @(heatWord)s and divide them manually.
+            </span>
+        </div>
+    }
+
+    @foreach (var group in groups)
+    {
+        if (group.Heading != null)
+        {
+            <h2 class="h4 mt-4 mb-2" id="@group.Id">@group.Heading</h2>
+            if (group.Items.Count == 0)
+            {
+                <p class="small text-muted">
+                    @(group.Id == "finals"
+                        ? "No finals races yet. After the qualifying races, add the first finals race below."
+                        : "No qualifying races yet.")
+                </p>
+            }
+        }
+        var readyTitles = group.Items.Where(rs => rs.CanMakeFinal).Select(rs => rs.Title).ToList();
+        if (readyTitles.Count > 0)
+        {
+            @* Every race whose heats all have results; Verify's notes are on each race's card below. *@
+            <form asp-action="MakeAllFinal" method="post" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+                @if (group.Id != null)
+                {
+                    <input type="hidden" name="finals" value="@(group.Id == "finals" ? "true" : "false")" />
+                }
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                    Mark @RaceSetIndexViewModel.Names(readyTitles) not preliminary
+                </button>
+                <span class="small text-muted">Check each race's Verify notes first.</span>
+            </form>
+        }
+    foreach (var raceSet in group.Items)
+    {
+        var title = raceSet.Title;
+        var seeded = raceSet.HeatScoring == HeatScoring.Separately;
+        var numberedHeats = Int32.TryParse(raceSet.Heats.FirstOrDefault()?.StartName, out _);
+        <section class="card mb-3" id="raceset-@raceSet.Number" aria-labelledby="raceset-@raceSet.Number-title">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2 py-2">
+                <h2 class="h5 mb-0" id="raceset-@raceSet.Number-title">@title</h2>
+                @if (!Model.IsShrs)
+                {
+                    <span class="badge text-bg-info">@(seeded ? "Seeded, heats scored separately" : "Promotion, places run on")</span>
+                }
+                @if (raceSet.EffectivePromoteCount.HasValue && !seeded && !Model.IsShrs)
+                {
+                    <span class="small text-muted">Top @raceSet.EffectivePromoteCount move up</span>
+                }
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var heat in raceSet.Heats)
+                {
+                    <li class="list-group-item d-flex align-items-center gap-2 py-2 @(heat.IsNext ? "list-group-item-primary" : "")"
+                        aria-current="@(heat.IsNext ? "step" : null)">
+                        <span class="fw-bold">@(raceSet.IsFinal ? heat.StartName : $"{Model.RaceLabel} {heat.StartName}")</span>
+                        <span class="badge @StateBadge(heat.State)">@StateText(heat.State)</span>
+                        @if (heat.IsNext)
+                        {
+                            <span class="badge text-bg-primary">Next</span>
+                        }
+                        <span class="small text-muted">
+                            @if (heat.BoatCount == 0 && heat.ScheduledCount > 0)
+                            {
+                                @($"{heat.ScheduledCount} scheduled")
+                            }
+                            else
+                            {
+                                @heat.BoatCount @(heat.BoatCount == 1 ? " boat" : " boats")
+                            }
+                        </span>
+                        @* Only the next heat's button stands out; the others stay to hand for
+                           entering a past event or correcting a heat. *@
+                        <a class="btn btn-sm @(heat.IsNext ? "btn-primary" : "btn-outline-secondary") ms-auto"
+                           asp-controller="Race" asp-action="Edit" asp-route-id="@heat.Id"
+                           asp-route-returnUrl="@thisPage">
+                            @(heat.BoatCount == 0 ? "Enter results" : "Edit")
+                        </a>
+                    </li>
+                }
+            </ul>
+            @if (raceSet.Checks.Count > 0)
+            {
+                <div class="card-body py-2 border-top">
+                    <h3 class="h6 mb-1">Verify</h3>
+                    <ul class="list-unstyled small mb-0 race-set-checks">
+                        @foreach (var check in raceSet.Checks)
+                        {
+                            <li class="@(check.IsProblem ? "text-danger" : "text-body-secondary")">
+                                <span class="fas @(check.IsProblem ? "fa-exclamation-circle" : "fa-info-circle")" aria-hidden="true"></span>
+                                <span class="visually-hidden">@(check.IsProblem ? "Problem:" : "Note:")</span>
+                                @check.Message
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+            else if (raceSet.HasResults)
+            {
+                <div class="card-body py-2 border-top small text-success">
+                    <span class="fas fa-check-circle" aria-hidden="true"></span>
+                    @(raceSet.IsFinal
+                        ? "Results look complete: each boat has one result, in its own fleet."
+                        : seeded
+                        ? "Results look complete: every boat in the event has one result."
+                        : $"Results look complete: every boat has one result, in a {heatWord} it could sail, and the boats that moved up are the first finishers below.")
+                </div>
+            }
+            <div class="card-footer py-2">
+                <details>
+                    <summary class="small">@(Model.IsShrs ? "Change" : "Settings")</summary>
+                    @if (!Model.IsShrs)
+                    {
+                    <form asp-action="Settings" method="post" class="row g-2 align-items-end mt-1">
+                        <input type="hidden" name="id" value="@raceSet.Id" />
+                        <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small mb-0" for="heatScoring-@raceSet.Number">How the @(heatWord)s are scored</label>
+                            <select class="form-select form-select-sm" id="heatScoring-@raceSet.Number" name="heatScoring">
+                                <option value="@HeatScoring.Separately" selected="@seeded">Separately (seeded, HMS Race 1)</option>
+                                <option value="@HeatScoring.RunOn" selected="@(!seeded)">Run on (promotion races)</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small mb-0" for="promoteCount-@raceSet.Number">Boats promoted</label>
+                            <input class="form-control form-control-sm" id="promoteCount-@raceSet.Number" name="promoteCount"
+                                   type="number" min="1" max="24" value="@raceSet.PromoteCount"
+                                   placeholder="@Model.DefaultPromoteCount" />
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <button type="submit" class="btn btn-sm btn-outline-primary w-100">Save</button>
+                        </div>
+                    </form>
+                    }
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @if (raceSet.Heats.Count < Model.MaxStarts && !raceSet.IsFinal)
+                        {
+                            <form asp-action="AddHeat" method="post">
+                                <input type="hidden" name="id" value="@raceSet.Id" />
+                                <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                    Add @heatWord @SailScores.Core.Services.RaceSetService.StartNameFor(raceSet.Heats.Count + 1, numberedHeats)
+                                </button>
+                            </form>
+                        }
+                        @if (!raceSet.HasResults)
+                        {
+                            <form asp-action="Delete" method="post"
+                                  onsubmit="return confirm('Delete @title and its @(heatWord)s?');">
+                                <input type="hidden" name="id" value="@raceSet.Id" />
+                                <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Delete @title</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="small text-muted align-self-center">
+                                To delete @title, delete its @(heatWord)s first.
+                            </span>
+                        }
+                    </div>
+                </details>
+            </div>
+        </section>
+    }
+    }
+
+    @{
+        // SHRS: one box adds a qualifying race or, once there are races, a finals race.
+        var offerFinal = Model.IsShrs && Model.RaceSets.Count > 0;
+        var addFinal = offerFinal && Model.AddFinalFirst;
+    }
+    <section class="card mb-3" aria-labelledby="add-raceset-title" data-race-set-add>
+        <div class="card-header py-2">
+            <h2 class="h5 mb-0" id="add-raceset-title">
+                @if (offerFinal)
+                {
+                    <span data-add-kind-show="qualifying" hidden="@addFinal">Add @Model.RaceSetLabel @Model.NextQualifyingNumber</span>
+                    <span data-add-kind-show="final" hidden="@(!addFinal)">Add Final @Model.NextFinalNumber</span>
+                }
+                else
+                {
+                    @($"Add {Model.RaceSetLabel} {(Model.IsShrs ? Model.NextQualifyingNumber : Model.RaceSets.Count + 1)}")
+                }
+            </h2>
+        </div>
+        <div class="card-body">
+            <form asp-action="Create" method="post" class="row g-2 align-items-end">
+                <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+                @if (offerFinal)
+                {
+                    <div class="col-12">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Kind of race">
+                            <input type="radio" class="btn-check" name="final" id="add-qualifying" value="false"
+                                   data-add-kind="qualifying" checked="@(!addFinal)" />
+                            <label class="btn btn-outline-primary" for="add-qualifying">Qualifying</label>
+                            <input type="radio" class="btn-check" name="final" id="add-final" value="true"
+                                   data-add-kind="final" checked="@addFinal" />
+                            <label class="btn btn-outline-primary" for="add-final">Final</label>
+                        </div>
+                    </div>
+                    <fieldset class="col-12" data-add-kind-show="final" hidden="@(!addFinal)">
+                        <legend class="form-label small mb-1">Finals fleets sailing this race</legend>
+                        <div class="d-flex flex-wrap gap-3">
+                            @foreach (var fleet in Model.FinalsFleets)
+                            {
+                                var boxId = $"final-fleet-{fleet.Rank}";
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="fleets" value="@fleet.Name"
+                                           id="@boxId" checked="@fleet.Selected" disabled="@(!addFinal)" />
+                                    <label class="form-check-label" for="@boxId">
+                                        @fleet.Name
+                                        @if (Model.NextFinalNumber > 1)
+                                        {
+                                            <span class="small text-muted">(@fleet.RacesSailed sailed)</span>
+                                        }
+                                    </label>
+                                </div>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                <div class="col-4 col-sm-2" data-add-kind-show="qualifying" hidden="@addFinal">
+                    <label class="form-label small mb-0" for="startCount">@(Model.RaceLabel)s</label>
+                    <input class="form-control" id="startCount" name="startCount" type="number" min="1"
+                           max="@Model.MaxStarts" value="@Model.DefaultStartCount" required disabled="@addFinal" />
+                </div>
+                <div class="col-8 col-sm-4">
+                    <label class="form-label small mb-0" for="date">Date</label>
+                    <input class="form-control" id="date" name="date" type="date"
+                           value="@Model.DefaultDate.ToString("yyyy-MM-dd")" required />
+                </div>
+                <div class="col-12 col-sm-4">
+                    @* SHRS says Class: its fleets are the finals fleets. *@
+                    <label class="form-label small mb-0" for="fleetId">@(Model.IsShrs ? "Class" : "Fleet")</label>
+                    <select class="form-select" id="fleetId" name="fleetId" required>
+                        @foreach (var fleet in Model.FleetOptions)
+                        {
+                            <option value="@fleet.Id" selected="@(fleet.Id == Model.DefaultFleetId)">@fleet.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-sm-2">
+                    <button type="submit" class="btn btn-primary w-100">Add</button>
+                </div>
+            </form>
+            @if (Model.IsShrs)
+            {
+                <p class="small text-muted mt-2 mb-0" data-add-kind-show="qualifying" hidden="@addFinal">
+                    @($"{Model.RaceLabel}s are named {(Model.LetteredHeats ? "A, B, C" : "1, 2, 3")}, usually 20 or fewer boats each.")
+                    @if (Model.QualifyingRaces is int planned)
+                    {
+                        @(Model.NextQualifyingNumber > planned
+                            ? $" The event plans {planned} qualifying races, and has them all: add the finals."
+                            : $" The event plans {planned} qualifying races.")
+                    }
+                </p>
+                @if (offerFinal)
+                {
+                    <p class="small text-muted mt-2 mb-0" data-add-kind-show="final" hidden="@(!addFinal)">
+                        @(Model.NextFinalNumber == 1
+                            ? "Usually a fleet for each qualifying heat (SHRS 4.1). Enter each fleet's boats as it finishes."
+                            : "A fleet can sail more finals races than another, or two in a row (SHRS 4.4): tick only the fleets sailing this race.")
+                    </p>
+                }
+            }
+            else if (Model.RaceSets.Count == 0)
+            {
+                <p class="small text-muted mt-2 mb-0">
+                    @Model.RaceSetLabel 1 has its @(heatWord)s scored separately (seeded); later ones are promotion races,
+                    with places running on from @heatWord A down. HMS allows up to 5 @(heatWord)s.
+                </p>
+            }
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/raceSetAdd.min.js" asp-append-version="true"></script>
+}

@@ -1,36 +1,19 @@
 @model IEnumerable<SailScores.Core.Model.Regatta>
+@{
+    // Series scorekeepers can create and edit regattas, but only club admins can delete them.
+    // Pages shown only to club admins don't set this.
+    var canDelete = ViewData["CanDeleteRegattas"] as bool? ?? true;
+}
 <div id="regattasdiv">
-    <div class="row">
-        <div class="col-2 col-sm-4">
-            <a class="btn btn-primary"
-                asp-action="Create"
-                asp-controller="Regatta">
-                <span class="fas fa-plus"></span>
-                <span class="d-none d-sm-inline">
-                    New Regatta
-                </span>
-            </a>
-        </div>
+    <div class="admin-list-toolbar">
+        <partial name="_CreateButton" model="@(new AdminCreateButton("Regatta", "New Regatta"))" />
     </div>
     @foreach (var item in Model)
     {
         <div class="row border-bottom mt-1 mb-1 pt-1 pb-1 ms-md-2">
-            <div class="col-12 col-sm-8 col-md-6">
-                <a class="btn btn-sm btn-outline-danger"
-                    asp-action="Delete"
-                    asp-controller="Regatta"
-                    asp-route-id="@item.Id"
-                    title="Delete">
-                    <span class="fas fa-trash"></span>
-                </a> &nbsp;
-                <a class="btn btn-sm btn-outline-primary"
-                    asp-action="Edit"
-                    asp-controller="Regatta"
-                    asp-route-id="@item.Id"
-                    title="Edit">
-                    <span class="fas fa-pen"></span>
-                </a> &nbsp;
-                @Html.DisplayFor(modelItem => item.Name)
+            <div class="col-12 col-sm-8 col-md-6 admin-list-name">
+                <partial name="_RowActions" model="@(new AdminRowActions("Regatta", item.Id, item.Name) { CanDelete = canDelete, CannotDeleteReason = "only club admins can delete regattas" })" />
+                <span>@item.Name</span>
             </div>
             <div class="col-6 col-sm-4 col-md-2">
                 @item.Series.Sum(s => s.Races.Count()) Races

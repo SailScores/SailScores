@@ -1,0 +1,13 @@
+@model string
+@* A boat picker under a heat (or Withdrawn) on Divide: type a sail number or name, or paste a
+   list. The model names the place. Scripts/heatDivision.ts attaches Scripts/boatPicker.ts; the
+   chosen boats move to the end of the list above it. *@
+@{
+    var id = "picker-" + System.Text.RegularExpressions.Regex.Replace(Model, "[^A-Za-z0-9]", "").ToLowerInvariant();
+}
+<div class="mt-1" data-heat-picker-box>
+    <label class="visually-hidden" for="@id">Add a boat to @Model</label>
+    <input type="text" class="form-control form-control-sm" id="@id" autocomplete="off"
+           placeholder="Add a boat: sail number or name, or paste a list" data-heat-picker />
+    <div class="small" role="status" aria-live="polite" data-picker-summary></div>
+</div>

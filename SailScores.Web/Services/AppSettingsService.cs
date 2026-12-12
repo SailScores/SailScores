@@ -8,6 +8,13 @@ public class AppSettingsService
     public const string ExternalIdentityProvidersEnabledKey =
         "Features:ExternalIdentityProviders";
 
+    /// <summary>
+    /// Whether a new SailScores account can be created from an external sign-in. Off, providers
+    /// only sign in to accounts they're linked to, and link to existing accounts.
+    /// </summary>
+    public const string ExternalIdentityRegistrationEnabledKey =
+        "Features:ExternalIdentityRegistration";
+
     private readonly IConfiguration _config;
 
     public AppSettingsService(
@@ -19,6 +26,12 @@ public class AppSettingsService
     public bool IsExternalAuthenticationEnabled()
     {
         return _config.GetValue<bool?>(ExternalIdentityProvidersEnabledKey) == true;
+    }
+
+    public bool IsExternalRegistrationEnabled()
+    {
+        return IsExternalAuthenticationEnabled()
+            && _config.GetValue<bool?>(ExternalIdentityRegistrationEnabledKey) == true;
     }
 
     public string GetJwtKey()
@@ -47,21 +60,31 @@ public class AppSettingsService
     /// </remarks>
     public string GetPreferredUri(HttpRequest request)
     {
+        var absoluteUri = string.Concat(
+            GetPreferredBaseUri(request),
+            request.Path.ToUriComponent(),
+            request.QueryString.ToUriComponent());
+
+        return absoluteUri;
+    }
+
+    /// <summary>
+    /// Gets the site's absolute base URI (e.g., https://example.com), with no trailing slash,
+    /// applying the preferred host if configured.
+    /// </summary>
+    public string GetPreferredBaseUri(HttpRequest request)
+    {
         var preferredhost = _config["PreferredHost"];
         if (!String.IsNullOrWhiteSpace(preferredhost))
         {
             request.Host = new HostString(preferredhost);
         }
 
-        var absoluteUri = string.Concat(
+        return string.Concat(
             request.Scheme,
             "://",
             request.Host.ToUriComponent(),
-            request.PathBase.ToUriComponent(),
-            request.Path.ToUriComponent(),
-            request.QueryString.ToUriComponent());
-
-        return absoluteUri;
+            request.PathBase.ToUriComponent());
     }
 
     /// <summary>
@@ -100,6 +123,22 @@ public class AppSettingsService
         }
 
         return string.Concat(request.Scheme, "://", preferredHost, pathAndQuery);
+    }
+
+    /// <summary>
+    /// True for an absolute http or https URL on this site. Pages build some returnUrls with
+    /// <see cref="GetPreferredUri"/>, which IUrlHelper.IsLocalUrl rejects because they're absolute.
+    /// </summary>
+    public bool IsSameHostUrl(HttpRequest request, string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return false;
+        }
+
+        return string.Equals(uri.Authority, request.Host.ToUriComponent(), StringComparison.OrdinalIgnoreCase)
+            || string.Equals(uri.Authority, _config["PreferredHost"], StringComparison.OrdinalIgnoreCase);
     }
 
     public string GetPreferredBase(HttpRequest request)

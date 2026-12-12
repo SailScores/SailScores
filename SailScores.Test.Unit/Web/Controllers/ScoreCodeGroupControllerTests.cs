@@ -341,7 +341,7 @@ public class ScoreCodeGroupControllerTests
         var result = await _controller.Edit(clubInitials, model, returnUrl);
 
         // Assert
-        var redirectResult = Assert.IsType<RedirectResult>(result);
+        var redirectResult = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal(returnUrl, redirectResult.Url);
         _scoringServiceMock.Verify(s => s.SaveScoreCodeGroupAsync(It.IsAny<ScoreCodeGroup>()), Times.Once);
     }

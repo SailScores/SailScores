@@ -9,7 +9,7 @@
 
 <form asp-action="Edit" enctype="multipart/form-data">
     <input hidden asp-for="Id" />
-    <input hidden asp-for="LogoFileId" />
+    <input hidden asp-for="LogoFileId" id="logoFileIdInput" />
 
     <div class="row g-4">
         <!-- Basic Information -->
@@ -125,7 +125,7 @@
                         <div class="mb-3">
                             <label class="form-label">Current burgee/logo</label>
                             <p class="small text-body-secondary mb-2">
-                                These preview tiles show how the logo appears on light and dark surfaces. If a solid box or background appears in either preview, the image may not have a transparent background.
+                                How the logo appears to users with light or dark mode. Use a transparent background or border for best results.
                             </p>
                             <div class="d-flex flex-wrap gap-3">
                                 <div class="logo-preview-card">
@@ -140,7 +140,14 @@
                                     </div>
                                     <div class="logo-preview-caption">Dark mode</div>
                                 </div>
+                                <button type="button" class="btn btn-outline-danger btn-sm align-self-center" id="removeLogoButton">
+                                    <span class="fas fa-trash-alt" aria-hidden="true"></span> Remove
+                                </button>
                             </div>
+                        </div>
+                        <div id="logoRemovedNotice" class="alert alert-warning py-2 mb-3" role="status" style="display:none;">
+                            The logo will be removed when you save.
+                            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="undoRemoveLogoButton">Undo</button>
                         </div>
                     }
 
@@ -149,15 +156,14 @@
                         <input asp-for="LogoFile" type="file" class="form-control" accept=".png,.jpg,.jpeg,.jpe,.jfif,.gif,.webp,image/png,image/jpeg,image/gif,image/webp" id="logoFileInput" />
                         <span asp-validation-for="LogoFile" class="text-danger"></span>
                         <small class="form-text text-body-secondary">
-                            Upload a burgee or logo image (max 2 MB, recommended 64x64px or larger). PNG or WebP with a transparent background is recommended.
-                            Preview tiles will show how it will look in light and dark themes.
+                            Upload a burgee or logo image (max 2 MB, recommended 64px x 64px or larger, PNG or WebP with a transparent background).
                         </small>
                     </div>
 
                     <div id="newLogoPreview" class="mb-3" style="display:none;">
                         <label class="form-label">New logo preview</label>
                         <p class="small text-body-secondary mb-2">
-                            These preview tiles show how the new logo will appear on light and dark surfaces. If a solid box or background appears in either preview, the image may not have a transparent background.
+                            New logo on light and dark surfaces.
                         </p>
                         <div class="d-flex flex-wrap gap-3">
                             <div class="logo-preview-card">
@@ -220,6 +226,15 @@
                             a calendar is always accessible at <a href="/@Model.Initials/Calendar"
                             target="_blank">/@Model.Initials/Calendar</a>.</small>
                     </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="ShowResultsInLinkPreviews" class="form-check-input" id="ShowResultsInLinkPreviews" />
+                        <label class="form-check-label" for="ShowResultsInLinkPreviews">
+                            Show results in link previews
+                        </label>
+                        <small class="form-text text-muted d-block">
+                            Turn this off to keep sailors' names out of previews.</small>
+                    </div>
                 </div>
             </div>
         </div>
@@ -237,8 +252,7 @@
                         Manage results display
                     </a>
                     <small class="form-text text-muted d-block">
-                        Choose the views each kind of series uses and the race date format, and edit how
-                        series results are displayed.
+                        Control the views and race date format used for series result display.
                     </small>
                 </div>
             </div>
@@ -260,7 +274,7 @@
                                data-bs-toggle="popover"
                                data-bs-placement="top"
                                data-bs-trigger="focus hover"
-                               data-bs-content="Adds quick‑change buttons for clubs with boats that frequently swap sail numbers.">
+                               data-bs-content="Adds quick‑change buttons for competitors that frequently swap sail numbers.">
                                 <span class="far fa-question-circle"></span>
                             </a>
                         </label>
@@ -410,7 +424,7 @@
         </div>
 
         <!-- Weather Settings -->
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-6" id="weather">
             <div class="card h-100">
                 <div class="card-header">
                     <h6 class="mb-0">Weather Settings</h6>
@@ -487,38 +501,124 @@
             </div>
         </div>
 
-        <!-- Actions -->
-        <div class="col-12">
-            <div class="d-flex gap-2">
+        <!-- Actions: sticks to the bottom of the window while the form is in view,
+             so Save stays reachable and stands apart from the cards. -->
+        <div class="col-12 admin-save-bar">
+            <div class="d-flex align-items-center gap-2">
                 <input type="submit" value="Save" class="btn btn-primary" />
                 <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-primary">Cancel</a>
             </div>
         </div>
+    </div>
+</form>
 
-        <!-- Danger Zone -->
-        @if (Model.CanSelfReset)
-        {
-            <div class="col-12 mt-4">
-                <button class="btn btn-link btn-sm text-muted text-decoration-none p-0" type="button" data-bs-toggle="collapse" data-bs-target="#dangerZone" aria-expanded="false" aria-controls="dangerZone">
-                    <i class="fas fa-chevron-right"></i> Advanced Options
-                </button>
-                <div class="collapse" id="dangerZone">
-                    <div class="card border-warning mt-2">
-                        <div class="card-header bg-warning-subtle text-warning-emphasis">
-                            <h6 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Danger Zone</h6>
-                        </div>
-                        <div class="card-body">
-                            <p class="text-muted mb-3">Reset club data. This action is destructive and cannot be undone.</p>
-                            <a asp-controller="Admin" asp-action="ResetClub" class="btn btn-outline-warning">
-                                <i class="fas fa-undo"></i> Reset Club...
-                            </a>
-                        </div>
+<h3 class="mt-5">Classes, Seasons, Scoring &amp; Scorekeepers</h3>
+<p class="text-body-secondary">
+    Changes to these lists are saved as you make them and don't use the Save button above.
+</p>
+
+<div class="row g-4">
+    <!-- Classes -->
+    <div class="col-12" id="classes">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Classes</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-body-secondary">
+                    Class refers to the type of boat. A competitor can only belong to one class.
+                    Fleets are on the <a asp-controller="Admin" asp-action="Index">Scorekeeping</a> page.
+                </p>
+                @await Html.PartialAsync("_BoatClassList", Model.BoatClasses)
+            </div>
+        </div>
+    </div>
+
+    <!-- Seasons -->
+    <div class="col-12" id="seasons">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Seasons</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-body-secondary">
+                    Seasons typically repeat each year. Every series must belong to a season. They help with links and statistics.
+                </p>
+                @await Html.PartialAsync("_SeasonList", Model.Seasons)
+            </div>
+        </div>
+    </div>
+
+    <!-- Scoring Systems -->
+    <div class="col-12" id="scoringsystems">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Scoring Systems</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-body-secondary">
+                    Scoring systems created for this club.
+                    The default for new series is chosen under Scoring &amp; Localization above.
+                </p>
+                @await Html.PartialAsync("_ScoringSystems", Model.ScoringSystems)
+            </div>
+        </div>
+    </div>
+
+    <!-- Handicap Systems: shown while Enable Handicap Scoring is ticked -->
+    <div class="col-12" id="handicapsystems">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Handicap Systems</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-body-secondary">
+                    A handicap system sets how finish times are corrected for each boat.
+                    The default is chosen under Scoring &amp; Localization above. Ratings are set on each class and competitor.
+                </p>
+                @await Html.PartialAsync("_HandicapSystemList", Model.HandicapSystems)
+            </div>
+        </div>
+    </div>
+
+    <!-- Scorekeepers -->
+    <div class="col-12" id="scorekeepers">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Scorekeepers</h6>
+            </div>
+            <div class="card-body">
+                <p class="small text-body-secondary">
+                    Allow other users to edit results. Scorekeepers may be added, removed, and edited.
+                </p>
+                @await Html.PartialAsync("_UserList", Model.Users)
+            </div>
+        </div>
+    </div>
+
+    <!-- Danger Zone -->
+    @if (Model.CanSelfReset)
+    {
+        <div class="col-12 mt-4">
+            <button class="btn btn-link btn-sm text-muted text-decoration-none p-0" type="button" data-bs-toggle="collapse" data-bs-target="#dangerZone" aria-expanded="false" aria-controls="dangerZone">
+                <i class="fas fa-chevron-right"></i> Advanced Options
+            </button>
+            <div class="collapse" id="dangerZone">
+                <div class="card border-warning mt-2">
+                    <div class="card-header bg-warning-subtle text-warning-emphasis">
+                        <h6 class="mb-0"><i class="fas fa-exclamation-triangle"></i> Danger Zone</h6>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted mb-3">Reset club data. This action is destructive and cannot be undone.</p>
+                        <a asp-controller="Admin" asp-action="ResetClub" class="btn btn-outline-warning">
+                            <i class="fas fa-undo"></i> Reset Club...
+                        </a>
                     </div>
                 </div>
             </div>
-        }
-    </div>
-</form>
+        </div>
+    }
+</div>
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
@@ -527,12 +627,17 @@
         // help popovers (to be touch screen friendly.)
         $(function () {
             $('[data-bs-toggle="popover"]').popover();
+            $('[data-bs-toggle="tooltip"]').tooltip();
         });
 
         (function () {
             var cb = document.getElementById('EnableHandicapScoring');
             var row = document.getElementById('defaultHandicapSystemRow');
-            function toggle() { row.style.display = cb.checked ? '' : 'none'; }
+            var list = document.getElementById('handicapsystems');
+            function toggle() {
+                row.style.display = cb.checked ? '' : 'none';
+                if (list) { list.style.display = cb.checked ? '' : 'none'; }
+            }
             toggle();
             cb.addEventListener('change', toggle);
         })();
@@ -598,6 +703,30 @@
                 } finally {
                     checkbox.disabled = false;
                 }
+            });
+        })();
+
+        (function () {
+            const removeButton = document.getElementById('removeLogoButton');
+            if (!removeButton) {
+                return;
+            }
+
+            const idInput = document.getElementById('logoFileIdInput');
+            const currentLogo = removeButton.parentElement;
+            const notice = document.getElementById('logoRemovedNotice');
+            const originalId = idInput.value;
+
+            removeButton.addEventListener('click', function () {
+                idInput.value = '';
+                currentLogo.style.display = 'none';
+                notice.style.display = 'block';
+            });
+
+            document.getElementById('undoRemoveLogoButton').addEventListener('click', function () {
+                idInput.value = originalId;
+                currentLogo.style.display = '';
+                notice.style.display = 'none';
             });
         })();
 

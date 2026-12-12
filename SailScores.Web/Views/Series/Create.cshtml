@@ -5,276 +5,62 @@
 
 @{
     ViewData["Title"] = "Create";
+    ViewData["SeriesForm"] = "Create";
     Layout = "~/Views/Shared/_ClubLayout.cshtml";
-    var clubInitials = ViewContext.RouteData.Values["clubInitials"]?.ToString()
-        ?? ViewContext.RouteData.Values["ClubInitials"]?.ToString();
 }
 
-<h4>Create a Series</h4>
-<hr />
+<h1 class="h2 mb-3">Create a Series</h1>
 <div class="row">
-    <div class="col-lg-6 col-md-8">
+    <div class="col-12 col-xxl-10">
         <form asp-action="Create"
               asp-route-returnurl="@ViewData["ReturnUrl"]">
             <input type="hidden" asp-for="ClubId" />
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <div class="mb-3">
-                <label asp-for="Name" class="control-label"></label>
-                <input asp-for="Name" class="form-control" />
-                <span asp-validation-for="Name" class="text-danger"></span>
-                <span class="small">
-                    Include a class name if other classes have similar series, e.g. <em>Laser Championship</em><br />
-                    Don't include the season in the series name; it will be added automatically.
-                </span>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-            </div>
-            <div class="mb-3">
-                <label asp-for="Description" class="control-label"></label>
-                <span class="small"><em>Optional</em></span>
-                <input asp-for="Description" class="form-control" />
-                <span asp-validation-for="Description" class="text-danger"></span>
-            </div>
-            <div id="seasonSelectGroup" class="mb-3">
-                <label asp-for="SeasonId" class="control-label">Season</label>
-                <select asp-for="SeasonId" class="form-select">
-                    <option selected="selected">Select a season...</option>
-                    @foreach (var season in Model.SeasonOptions)
-                    {
-                        <option value="@season.Id">
-                            @season.Name
-                        </option>
-                    }
-                </select>
-                <span asp-validation-for="SeasonId" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Type">Series Type</label>
-                <select id="Type" asp-for="Type" class="form-select">
-                    <option value="1">Standard</option>
-                    <option value="3">Summary Series</option>
-                </select>
-                <span asp-validation-for="Type" class="text-danger"></span>
-            </div>
-
-            <div id="summarySeriesNote" class="alert alert-info" style="display:none;">
-                After saving, you will be redirected to the Edit page where you can select the Children series.
-            </div>
-            <div id="advancedFields" role="tablist">
-                <div class="card">
-                    <div class="card-header" role="tab" id="advancedHeading">
-                        <h5 class="mb-0">
-                            <a class="collapsed" data-bs-toggle="collapse" href="#collapseAdvanced" aria-expanded="false" aria-controls="collapseAdvanced">
-                                Additional Settings <span class="fas fa-chevron-down"></span></a>
-                                <span class="small"><em>&ensp;Optional</em></span>
-                        </h5>
+            <div class="border rounded p-2 p-md-3 mb-4 bg-almost">
+                <div class="row g-3">
+                    <div class="col-12 col-md-8">
+                        <label asp-for="Name" class="form-label"></label>
+                        <partial name="_HelpIcon" model="@("If other classes have similar series, include the class, e.g. Laser Championship.")" />
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger"></span>
+                        <div class="form-text">Leave out the season; it's added automatically.</div>
                     </div>
-                    <div id="collapseAdvanced" class="collapse" role="tabpanel" aria-labelledby="advancedHeading" data-parent="#advancedFields">
-                        <div class="card-body">
-
-                            <!-- Appearance & Presentation -->
-                            <div class="settings-section mb-4">
-                                <h4 class="mb-3">Appearance &amp; Presentation</h4>
-                                <div class="row g-3">
-                                    <div class="col-12 col-md-6 settings-group">
-                                        <div class="form-check">
-                                            <input class="form-check-input" asp-for="IsImportantSeries" />
-                                            <label class="form-check-label">List as Top Series</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 col-md-6 settings-group">
-                                        <label asp-for="TrendOption">Show Rank Trend</label>
-                                        <select asp-for="TrendOption" class="form-select">
-                                            @foreach (var trendOption in EnumHelper<TrendOption>.GetValues(TrendOption.None))
-                                            {
-                                                <option value="@trendOption">
-                                                    @(EnumHelper<TrendOption>.GetDisplayValue(trendOption))
-                                                </option>
-                                            }
-                                        </select>
-                                        <span asp-validation-for="TrendOption" class="text-danger"></span>
-                                    </div>
-                                    @if (Model.TemplateOptions != null && Model.TemplateOptions.Any())
-                                    {
-                                        <div class="col-12 col-md-6 settings-group">
-                                            <label asp-for="SeriesResultsTemplateId" class="control-label">
-                                                View Template
-                                                <a class="text-primary"
-                                                   data-bs-container="body"
-                                                   data-bs-toggle="popover"
-                                                   data-bs-placement="top"
-                                                   data-bs-trigger="focus hover"
-                                                   data-bs-content="Choose a template that controls which columns appear in the series results table and their visibility on different screen sizes.">
-                                                    <span class="far fa-question-circle"></span>
-                                                </a>
-                                            </label>
-                                            <select asp-for="SeriesResultsTemplateId" class="form-select">
-                                                <option value="">-Use club default-</option>
-                                                @foreach (var template in Model.TemplateOptions)
-                                                {
-                                                    <option value="@template.Id">@template.Name</option>
-                                                }
-                                            </select>
-                                            <span asp-validation-for="SeriesResultsTemplateId" class="text-danger"></span>
-                                            <small class="form-text text-muted">
-                                                Create
-                                                <a asp-controller="SeriesResultsTemplate"
-                                                   asp-action="Index"
-                                                   asp-route-clubInitials="@clubInitials"
-                                                   class="text-primary">templates</a>
-                                                in the
-                                                <a asp-controller="Admin"
-                                                   asp-action="Edit"
-                                                   asp-route-clubInitials="@clubInitials"
-                                                   class="text-primary">Club Info page</a>.
-                                            </small>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-
-                            <!-- Date Restrictions -->
-                            <div class="settings-section mb-4" id="standardRegattaOnly" style="display: @(Model.Type == SailScores.Core.Model.SeriesType.Standard || Model.Type == SailScores.Core.Model.SeriesType.Regatta ? "block" : "none");">
-                                <h4 class="mb-3">Date Restrictions</h4>
-                                <div class="row g-3">
-                                    <div class="col-12 settings-group">
-                                        <div class="form-check">
-                                            <input type="checkbox" class="form-check-input" id="DateRestricted" name="DateRestricted" value="true" @(Model.DateRestricted == true ? "checked" : "") />
-                                            <label class="form-check-label" for="DateRestricted">Restrict Series Dates</label>
-                                            <small class="form-text text-muted d-block">Limit when this series appears in race creation/editing.</small>
-                                        </div>
-                                    </div>
-                                    <div id="dateRestrictionFields" class="col-12" style="display: none;">
-                                        <div class="row g-3">
-                                            <div class="col-12 col-md-6 settings-group">
-                                                <label asp-for="EnforcedStartDate" class="control-label">Start Date</label>
-                                                <input asp-for="EnforcedStartDate" type="date" class="form-control" />
-                                                <span asp-validation-for="EnforcedStartDate" class="text-danger"></span>
-                                            </div>
-                                            <div class="col-12 col-md-6 settings-group">
-                                                <label asp-for="EnforcedEndDate" class="control-label">End Date</label>
-                                                <input asp-for="EnforcedEndDate" type="date" class="form-control" />
-                                                <span asp-validation-for="EnforcedEndDate" class="text-danger"></span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Scoring -->
-                            <div class="settings-section mb-4">
-                                <h4 class="mb-3">Scoring</h4>
-                                <div class="row g-3">
-                                    @if (Model.SummarySeriesOptions != null && Model.SummarySeriesOptions.Any())
-                                    {
-                                        <div class="col-12 settings-group" id="parentSeriesSelection" style="display: @(Model.Type == SailScores.Core.Model.SeriesType.Standard ? "block" : "none");">
-                                            <label asp-for="ParentSeriesIds" class="control-label">Include in Summary Series</label>
-                                            <select id="ParentSeriesIds" asp-for="ParentSeriesIds" class="form-select" multiple>
-                                                @foreach (var series in Model.SummarySeriesOptions)
-                                                {
-                                                    <option value="@series.Id">
-                                                        @series.Name (@series.Season.Name)
-                                                    </option>
-                                                }
-                                            </select>
-                                            <span asp-validation-for="ParentSeriesIds" class="text-danger"></span>
-                                            <span class="small">Select one or more summary series that this series should be included in.</span>
-                                        </div>
-                                    }
-                                    <div class="col-12 col-md-6 settings-group">
-                                        <label asp-for="ScoringSystemId">Scoring System</label>
-                                        <select id="ScoringSystemId" asp-for="ScoringSystemId" class="form-select">
-                                            @foreach (var scoringSystem in Model.ScoringSystemOptions)
-                                            {
-                                                <option value="@scoringSystem.Id">
-                                                    @scoringSystem.Name
-                                                </option>
-                                            }
-                                        </select>
-                                        <span asp-validation-for="ScoringSystemId" class="text-danger"></span>
-                                    </div>
-                                    @if (Model.HandicapSystemOptions != null && Model.HandicapSystemOptions.Any())
-                                    {
-                                        <div class="col-12 col-md-6 settings-group">
-                                            <label asp-for="HandicapSystemId">Handicap System</label>
-                                            <select asp-for="HandicapSystemId" class="form-select">
-                                                @foreach (var hs in Model.HandicapSystemOptions)
-                                                {
-                                                    <option value="@hs.Id">@hs.Name</option>
-                                                }
-                                            </select>
-                                            <span asp-validation-for="HandicapSystemId" class="text-danger"></span>
-                                            <small class="form-text text-muted">Select a handicap system to enable corrected-time scoring for this series.</small>
-                                        </div>
-                                    }
-                                    <div class="col-12 col-md-6 settings-group">
-                                        <div class="form-check">
-                                            <input class="form-check-input" asp-for="ExcludeFromCompetitorStats" />
-                                            <label class="form-check-label">Exclude from Competitor Statistics</label>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Fleet -->
-                            <div class="settings-section mb-4">
-                                <h4 class="mb-3">Fleet</h4>
-                                <div class="row g-3">
-                                    <div class="col-12 settings-group">
-                                        <label asp-for="FleetId" class="control-label">
-                                            Fleet Competitor Filter
-                                            <a class="text-primary"
-                                               data-bs-container="body"
-                                               data-bs-toggle="popover"
-                                               data-bs-placement="top"
-                                               data-bs-trigger="focus hover"
-                                               data-bs-content="Limit series results to include only competitors of a specific fleet. E.g., create a Women's Series from races that include all sailors. (Race could be assigned to multiple series.)">
-                                                <span class="far fa-question-circle"></span>
-                                            </a>
-                                        </label>
-                                        <select id="FleetId" asp-for="FleetId" class="form-select">
-                                            <option value="">-Allow any competitors-</option>
-                                            @if (Model.FleetOptions != null)
-                                            {
-                                                @foreach (var fleet in Model.FleetOptions)
-                                                {
-                                                    <option value="@fleet.Id">
-                                                        @fleet.Name @(fleet.IsActive ? "" : " (Inactive)")
-                                                    </option>
-                                                }
-                                            }
-                                        </select>
-                                        <span asp-validation-for="FleetId" class="text-danger"></span>
-                                        <span class="small">Only competitors in this fleet will appear in series standings.</span>
-                                    </div>
-                                    <div id="useFullRaceScoresField" class="col-12 settings-group" style="display: none; margin-left: 2rem;">
-                                        <div class="form-check">
-                                            <input type="hidden" name="UseFullRaceScores" value="false" />
-                                            <input type="checkbox" class="form-check-input" id="UseFullRaceScores" name="UseFullRaceScores" value="true" @(Model.UseFullRaceScores == true ? "checked" : "") />
-                                            <input type="hidden" name="UseFullRaceScores" value="false" />
-                                            <label class="form-check-label" for="UseFullRaceScores">
-                                                Use Original Race Positions
-                                                <a class="text-primary"
-                                                       data-bs-container="body"
-                                                       data-bs-toggle="popover"
-                                                       data-bs-placement="top"
-                                                       data-bs-trigger="focus hover"
-                                                       data-bs-content="Unchecked (default): Rank competitors only against others in the fleet. Checked: Use original race ranking even if non-fleet competitors placed higher.">
-                                                    <span class="far fa-question-circle"></span>
-                                                </a>
-                                            </label>
-                                            <small class="form-text text-muted d-block">Finishing positions include all race competitors if selected.</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
+                    <div class="col-12 col-md-4">
+                        <label asp-for="SeasonId" class="form-label">Season</label>
+                        <select asp-for="SeasonId" class="form-select">
+                            <option selected="selected">Select a season...</option>
+                            @foreach (var season in Model.SeasonOptions)
+                            {
+                                <option value="@season.Id">@season.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="SeasonId" class="text-danger"></span>
                     </div>
+                    <div class="col-12 col-md-8">
+                        <label asp-for="Description" class="form-label"></label>
+                        <span class="small text-body-secondary">(optional)</span>
+                        <input asp-for="Description" class="form-control" />
+                        <span asp-validation-for="Description" class="text-danger"></span>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label asp-for="Type" class="form-label">Series type</label>
+                        <partial name="_HelpIcon" model="@("A summary series combines the results of other series, such as a season championship.")" />
+                        <select id="Type" asp-for="Type" class="form-select">
+                            <option value="1">Standard</option>
+                            <option value="3">Summary Series</option>
+                        </select>
+                        <span asp-validation-for="Type" class="text-danger"></span>
+                    </div>
+                    <partial name="_SeriesMainSettings" model="Model" />
+                </div>
+                <div id="summarySeriesNote" class="alert alert-info mt-3 mb-0" style="display:none;">
+                    After creating it, you'll choose the series it combines.
                 </div>
             </div>
 
-            <br/>
+            <partial name="_SeriesSettings" model="Model" />
+
             @{
                 var cancelUrl = ViewData["ReturnUrl"]?.ToString();
                 if (string.IsNullOrWhiteSpace(cancelUrl))
@@ -285,7 +71,7 @@
                     cancelUrl = $"{adminIndexUrl}#series";
                 }
             }
-            <div class="mb-3">
+            <div class="d-flex flex-wrap gap-2 mb-3">
                 <input type="submit" value="Create" class="btn btn-primary" />
                 <a href="@cancelUrl"
                    class="btn btn-outline-primary">Cancel</a>
@@ -302,11 +88,7 @@
         function toggleUseFullRaceScores() {
             var fleetIdSelect = document.getElementById('FleetId');
             var useFullRaceScoresField = document.getElementById('useFullRaceScoresField');
-            if (fleetIdSelect.value) {
-                useFullRaceScoresField.style.display = 'block';
-            } else {
-                useFullRaceScoresField.style.display = 'none';
-            }
+            useFullRaceScoresField.style.display = fleetIdSelect.value ? 'block' : 'none';
         }
 
         document.getElementById('FleetId').addEventListener('change', toggleUseFullRaceScores);
@@ -321,35 +103,21 @@
     <script src="~/js/seriesParentSeriesOptions.js"></script>
     <script>
         function toggleSummarySeriesNote() {
-            var typeSelect = document.getElementById('Type');
+            var isSummary = document.getElementById('Type').value === "3";
             var note = document.getElementById('summarySeriesNote');
             var parentSeriesSelection = document.getElementById('parentSeriesSelection');
             var standardRegattaOnly = document.getElementById('standardRegattaOnly');
-            if (typeSelect.value === "3") {
-                note.style.display = 'block';
-                if (parentSeriesSelection) {
-                    parentSeriesSelection.style.display = 'none';
-                }
-                if (standardRegattaOnly) {
-                    standardRegattaOnly.style.display = 'none';
-                }
-            } else {
-                note.style.display = 'none';
-                if (parentSeriesSelection) {
-                    parentSeriesSelection.style.display = 'block';
-                }
-                if (standardRegattaOnly) {
-                    standardRegattaOnly.style.display = 'block';
-                }
+            note.style.display = isSummary ? 'block' : 'none';
+            if (parentSeriesSelection) {
+                parentSeriesSelection.style.display = isSummary ? 'none' : 'block';
+            }
+            if (standardRegattaOnly) {
+                standardRegattaOnly.style.display = isSummary ? 'none' : 'block';
             }
         }
-        
+
         document.getElementById('Type').addEventListener('change', toggleSummarySeriesNote);
-        var dateRestrictedCheckbox = document.getElementById('DateRestricted');
-        if (dateRestrictedCheckbox) {
-            dateRestrictedCheckbox.addEventListener('change', toggleDateRestrictionFields);
-        }
-        
+
         // Run on page load in case of validation errors
         toggleSummarySeriesNote();
         toggleDateRestrictionFields();

@@ -33,6 +33,9 @@ namespace SailScores.Core.FlatModel
         public int? RacesRequired { get; set; }
         public string ScoringSystemName { get; set; }
 
+        // Team racing (a system scoring matches): the teams' results; null otherwise.
+        public FlatTeamResults Teams { get; set; }
+
         public String UpdatedBy { get; set; }
         public Dictionary<string, ScoreCodeSummary> ScoreCodesUsed { get; set; }
         public IList<AppliedScoreCodeGroupSummary> AppliedScoreCodeGroupSummaries { get; set; }

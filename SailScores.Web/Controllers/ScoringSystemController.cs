@@ -131,7 +131,7 @@ public class ScoringSystemController : Controller
         await _scoringService.SaveScoringSystemAsync(
             ToScoringSystemForSave(model, parent));
 
-        return RedirectToAction("Index", "Admin");
+        return RedirectToAction("Edit", "Admin", null, "scoringsystems");
 
     }
 
@@ -172,7 +172,7 @@ public class ScoringSystemController : Controller
         }
 
         await _scoringService.DeleteScoringSystemAsync(id);
-        return RedirectToAction("Index", "Admin");
+        return RedirectToAction("Edit", "Admin", null, "scoringsystems");
     }
 
     // Discard pattern and calculator settings are validated against what the

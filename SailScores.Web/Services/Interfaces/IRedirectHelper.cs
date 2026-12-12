@@ -17,6 +17,7 @@ public interface IRedirectHelper
     /// <param name="defaultAction">The default action to redirect to if returnUrl is invalid</param>
     /// <param name="defaultController">The default controller to redirect to if returnUrl is invalid</param>
     /// <param name="defaultRouteValues">Route values for the default action, such as its id</param>
+    /// <param name="defaultFragment">The fragment for the default action, such as a section anchor</param>
     /// <returns>An ActionResult that redirects to a validated local URL</returns>
     ActionResult SafeRedirect(
         IUrlHelper urlHelper,
@@ -24,5 +25,15 @@ public interface IRedirectHelper
         string returnUrl,
         string defaultAction,
         string defaultController,
-        object defaultRouteValues = null);
+        object defaultRouteValues = null,
+        string defaultFragment = null);
+
+    /// <summary>
+    /// Returns the return URL as a local URL if it leads back to this site, otherwise null. Use this before
+    /// putting a user-supplied return URL into a link, such as a Cancel button.
+    /// </summary>
+    string GetSafeReturnUrl(
+        IUrlHelper urlHelper,
+        HttpRequest request,
+        string returnUrl);
 }

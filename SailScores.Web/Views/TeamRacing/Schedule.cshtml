@@ -1,0 +1,246 @@
+@model TeamScheduleViewModel
+
+@{
+    ViewData["Title"] = "Suggest a round robin";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var stageName = Model.SeriesOptions.FirstOrDefault(s => s.Selected)?.Name;
+}
+
+<div class="team-schedule">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+        <h1 class="h3 mb-0">Suggest a round robin</h1>
+        <a href="@Model.RegattaPath" class="small"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@Model.RegattaName</a>
+        <a asp-action="Index" asp-route-regattaId="@Model.RegattaId" class="small">Team Racing</a>
+        <partial name="_HelpLink" model='("/Help/TeamRacing", "Scoring team racing")' />
+    </div>
+    <p class="text-muted small mb-3">
+        A team sails every other team once in a round robin, with starting sides shared evenly; a second
+        round robin flips the sides. Flights indicate which races might be concurrent. These are a
+        suggestion; races that don't match
+        the suggestions can be scored as well.
+    </p>
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    @if (TempData[SailScores.Web.Controllers.TeamRacingController.ErrorKey] is string error
+         && !String.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    @if (Model.SeriesOptions.Count == 0)
+    {
+        @* A new regatta has no series until its first race: name its first stage here. *@
+        <form asp-action="AddStage" method="post" class="row g-2 align-items-end mb-3">
+            <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+            <input type="hidden" name="toSchedule" value="true" />
+            <div class="col-12">
+                <label class="form-label mb-0" for="firstStageName">
+                    This is the regatta's first team racing stage. Enter a name, such as "Round Robin 1".
+                </label>
+            </div>
+            <div class="col-12 col-sm-6 col-md-4">
+                <input class="form-control" id="firstStageName" name="Name" placeholder="Round Robin 1"
+                       required autofocus maxlength="@SailScores.Core.Services.TeamService.MaxStageNameLength" />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Add the stage</button>
+            </div>
+        </form>
+        return;
+    }
+
+    <form method="get" asp-action="Schedule" class="card mb-3">
+        <div class="card-body">
+            <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+            <div class="row g-2">
+                <div class="col-12 col-md-6">
+                    <label class="form-label small mb-0" for="SeriesId">Stage</label>
+                    <select class="form-select" id="SeriesId" name="SeriesId" onchange="this.form.submit()">
+                        @foreach (var option in Model.SeriesOptions)
+                        {
+                            <option value="@option.Id" selected="@option.Selected">@option.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label small mb-0" for="FleetId">Fleet</label>
+                    <select class="form-select" id="FleetId" name="FleetId">
+                        @foreach (var option in Model.FleetOptions)
+                        {
+                            <option value="@option.Id" selected="@option.Selected">@option.Name</option>
+                        }
+                    </select>
+                </div>
+                @if (Model.SeedOptions.Count > 0)
+                {
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small mb-0" for="SeedSeriesId">Seed the teams from</label>
+                        <select class="form-select" id="SeedSeriesId" name="SeedSeriesId" onchange="this.form.submit()">
+                            @foreach (var option in Model.SeedOptions)
+                            {
+                                <option value="@option.Id" selected="@option.Selected">@option.Name standings</option>
+                            }
+                            <option value="@Guid.Empty" selected="@(Model.SeedSeriesId == Guid.Empty)">Nothing: the teams' own order</option>
+                        </select>
+                    </div>
+                    <div class="w-100"></div>
+                }
+                <div class="col-6 col-md-3">
+                    <label class="form-label small mb-0" for="RoundRobins">Round robins</label>
+                    <input class="form-control" id="RoundRobins" name="RoundRobins" type="number" min="1"
+                           max="@SailScores.Core.Scoring.TeamRacing.RoundRobinScheduler.MaxRoundRobins"
+                           value="@Model.RoundRobins" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small mb-0" for="RacesAtOnce">Races at once</label>
+                    <input class="form-control" id="RacesAtOnce" name="RacesAtOnce" type="number" min="1"
+                           value="@Model.RacesAtOnce" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small mb-0" for="FirstFlight">First flight</label>
+                    <input class="form-control" id="FirstFlight" name="FirstFlight" type="number" min="1"
+                           value="@Model.FirstFlight" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small mb-0" for="Date">Date</label>
+                    <input class="form-control" id="Date" name="Date" type="date"
+                           value="@Model.Date?.ToString("yyyy-MM-dd")" />
+                </div>
+            </div>
+            <fieldset class="mt-2">
+                <legend class="form-label small mb-0">Teams, in seed order</legend>
+                @foreach (var team in Model.TeamOptions)
+                {
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="checkbox" name="TeamIds" value="@team.Id"
+                               id="team-@team.Id" checked="@team.Selected" />
+                        <label class="form-check-label" for="team-@team.Id">@(team.Rank.HasValue ? $"{team.Rank}. " : "")@team.Name</label>
+                    </div>
+                }
+            </fieldset>
+            <button type="submit" class="btn btn-outline-primary mt-2">Suggest</button>
+        </div>
+    </form>
+
+    @if (Model.SeedResults != null)
+    {
+        <details class="mb-3" open>
+            <summary class="h5"><a href="@Model.SeedStagePath">@Model.SeedStageName</a> standings</summary>
+            @await Html.PartialAsync("_TeamResults", new TeamResultsViewModel
+            {
+                Results = Model.SeedResults,
+                ShowStandingsHeading = false,
+                StandingsOnly = true,
+                StagePath = Model.SeedStagePath
+            })
+        </details>
+    }
+
+    @if (Model.Flights.Count > 0)
+    {
+        <h2 class="h5">@Model.RaceCount races in @Model.Flights.Count flights</h2>
+        @if (Model.EarlierRoundRobins > 0)
+        {
+            var done = Model.EarlierRoundRobins;
+            <p class="small text-muted">
+                @stageName already has @(done == 1 ? "a complete round robin" : $"{done} complete round robins").
+                These continue as round robin @(done + 1), with sides swapped.
+            </p>
+        }
+        else if (Model.ExistingRaceCount > 0)
+        {
+            <p class="small text-warning-emphasis">
+                @stageName already has @Model.ExistingRaceCount race@(Model.ExistingRaceCount == 1 ? "" : "s")
+                between teams. These would be added to them.
+            </p>
+        }
+        <div class="table-responsive">
+            <table class="table table-sm w-auto">
+                <thead>
+                    <tr>
+                        <th scope="col">Flight</th>
+                        <th scope="col">Races, port v starboard</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var f = 0; f < Model.Flights.Count; f++)
+                    {
+                        var flight = Model.Flights[f];
+                        var startsRoundRobin = Model.RoundRobins > 1
+                            && (f == 0 || flight.Races[0].RoundRobin != Model.Flights[f - 1].Races[0].RoundRobin);
+                        <tr>
+                            <th scope="row">@flight.Number</th>
+                            <td>
+                                @if (startsRoundRobin)
+                                {
+                                    <span class="badge text-bg-light border me-1">Round robin @flight.Races[0].RoundRobin</span>
+                                }
+                                @for (var i = 0; i < flight.Races.Count; i++)
+                                {
+                                    var race = flight.Races[i];
+                                    <span class="text-nowrap"><span class="text-muted">@flight.Number.@(i + 1)</span> @race.Port v @race.Starboard</span>
+                                    @if (i < flight.Races.Count - 1)
+                                    {
+                                        <span class="text-muted"> · </span>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <h2 class="h6">Each team</h2>
+        <div class="table-responsive">
+            <table class="table table-sm w-auto small">
+                <thead>
+                    <tr>
+                        <th scope="col">Team</th>
+                        <th scope="col" class="text-end">Port</th>
+                        <th scope="col" class="text-end">Starboard</th>
+                        <th scope="col" class="text-end" title="Races in the flight straight after one of the team's races">Back to back</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var summary in Model.Summaries)
+                    {
+                        <tr>
+                            <th scope="row">@summary.Name</th>
+                            <td class="text-end">@summary.Port</td>
+                            <td class="text-end">@summary.Starboard</td>
+                            <td class="text-end">@summary.BackToBack</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.SeriesId.HasValue)
+        {
+            <form method="post" asp-action="Schedule" class="mb-3">
+                <input type="hidden" name="RegattaId" value="@Model.RegattaId" />
+                <input type="hidden" name="SeriesId" value="@Model.SeriesId" />
+                <input type="hidden" name="FleetId" value="@Model.FleetId" />
+                <input type="hidden" name="RoundRobins" value="@Model.RoundRobins" />
+                <input type="hidden" name="RacesAtOnce" value="@Model.RacesAtOnce" />
+                <input type="hidden" name="FirstFlight" value="@Model.FirstFlight" />
+                <input type="hidden" name="Date" value="@Model.Date?.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="SeedSeriesId" value="@Model.SeedSeriesId" />
+                @foreach (var teamId in Model.TeamIds)
+                {
+                    <input type="hidden" name="TeamIds" value="@teamId" />
+                }
+                <button type="submit" class="btn btn-primary">Create these @Model.RaceCount races</button>
+                <span class="small text-muted ms-2">
+                    Scheduled, in @stageName, on @Model.Date?.ToString("d MMM yyyy").
+                </span>
+            </form>
+        }
+    }
+    else if (Model.TeamIds.Count < 2)
+    {
+        <p>Choose two teams or more.</p>
+    }
+</div>

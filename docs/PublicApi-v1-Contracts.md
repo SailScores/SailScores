@@ -121,6 +121,15 @@ Response contract: `PublicSeriesDetailResponseDto`
 - `races` appears only for `?include=races`
   - each race includes: `id`, `dateUtc`, `order`, `state`, `name`, `url`, `htmlUrl`
   - weather/header fields: `windSpeed`, `windSpeedUnits`, `windDirectionDegrees`, `weatherIcon`
+  - the items are the results columns. In an event run in heats (HMS) a column is a RaceSet
+    (an MYA race): `id` and `raceSetId` are the RaceSet's id, `raceSetNumber` its number, and
+    `url` and `htmlUrl` are null; its heats are in `starts` (`id`, `startName`, `startRank`,
+    `state`, `url`, `htmlUrl`), each a race with its own race detail. These fields are left out
+    for other races.
+  - competitor results in a RaceSet column include `startName`, the heat the boat was scored in
+  - in an SHRS event a RaceSet column also has `stage`, `Qualifying` or `Final`, and is named
+    "Race 2" or "Final 1". A finals column covers every fleet that sailed it; its `starts` are the
+    fleets (`startName` "Gold", `startRank` 1), and competitor results in it leave `startName` out
 - `scoreCodesUsed` appears only for `?include=races`
   - each score code item includes: `code`, `description`, `formula`
 
@@ -134,6 +143,8 @@ Fields include:
 
 - identity: `id`, `clubInitials`, `name`
 - timing/state: `dateUtc`, `order`, `state`
+- RaceSet start (an HMS heat), when set: `raceSetId`, `startName` (e.g. "A"), `startRank` (1 = top
+  heat; not the sailing order)
 - text/meta: `description`, `htmlUrl`, `updatedUtc`, `updatedBy`
 - weather/header values: `windSpeed`, `windSpeedUnits`, `windDirectionDegrees`, `weatherIcon`
 

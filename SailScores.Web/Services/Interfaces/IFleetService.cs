@@ -9,6 +9,7 @@ public interface IFleetService
     Task<FleetSummary> GetFleet(string clubInitials, string fleetShortName);
     Task<Fleet> GetFleet(Guid fleetId);
     Task SaveNew(FleetWithOptionsViewModel fleet);
+    Task<bool> IsClubRegattaAsync(Guid clubId, Guid regattaId);
     Task Delete(Guid fleetId);
     Task Update(FleetWithOptionsViewModel fleet);
     Task<FleetWithOptionsViewModel> GetBlankFleetWithOptionsAsync(

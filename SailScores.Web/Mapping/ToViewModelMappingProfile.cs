@@ -18,6 +18,7 @@ namespace SailScores.Web.Mapping
         {
             CreateMap<Model.Club, ClubSummaryViewModel>()
                 .ForMember(d => d.CanEdit, o => o.Ignore())
+                .ForMember(d => d.IsClubAdmin, o => o.Ignore())
                 .ForMember(d => d.RecentRaces, o => o.Ignore())
                 .ForMember(d => d.RecentSeries, o => o.Ignore())
                 .ForMember(d => d.ImportantSeries, o => o.Ignore())
@@ -80,6 +81,7 @@ namespace SailScores.Web.Mapping
                 .ForMember(d => d.CompetitorIds, o => o.MapFrom(s =>
                     s.Competitors.Select(c => c.Id)))
                 .ForMember(d => d.CompetitorBoatClassOptions, o => o.Ignore())
+                .ForMember(d => d.FleetFilterOptions, o => o.Ignore())
                 .ForMember(d => d.SuggestedFullName, o => o.Ignore())
                 .ReverseMap();
             CreateMap<Model.Fleet, FleetDeleteViewModel>()

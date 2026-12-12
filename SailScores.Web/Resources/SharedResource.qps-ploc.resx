@@ -129,6 +129,9 @@
   <data name="Club Settings" xml:space="preserve">
     <value>[!! ⚙️🏛️ Ƈļûɓ Šéţţïñĝš !!]</value>
   </data>
+  <data name="Scorekeeping" xml:space="preserve">
+    <value>[!! 🏁 Šçöŕéķééþïñĝ !!]</value>
+  </data>
   <data name="Club Web Site" xml:space="preserve">
     <value>[!! 🌐 Ƈļûɓ Ŵéɓ Šïţé !!]</value>
   </data>
@@ -219,9 +222,6 @@
   <data name="Upcoming Races" xml:space="preserve">
     <value>[!! 🏁 Ûpçõmïñĝ Ŕâçéŝ !!]</value>
   </data>
-  <data name="Admin Page" xml:space="preserve">
-    <value>[!! 🛠️ Ãđmïñ Pâĝé !!]</value>
-  </data>
   <data name="New Competitor" xml:space="preserve">
     <value>[!! 🏃 Ñéŵ Ƈõmpéţïţõř !!]</value>
   </data>
@@ -275,9 +275,6 @@
   </data>
   <data name="Log out" xml:space="preserve">
     <value>[!! 🔓 Ļõĝ õûţ !!]</value>
-  </data>
-  <data name="Club Admin" xml:space="preserve">
-    <value>[!! 🏛️ Ƈļûɓ Ãđmïñ !!]</value>
   </data>
   <data name="Club Stats" xml:space="preserve">
     <value>[!! 🏛️📊 Ƈļûɓ Šţãţš !!]</value>

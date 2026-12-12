@@ -24,6 +24,18 @@ namespace SailScores.Api.Dtos.Public
 
         public RaceState? State { get; set; }
 
+        // Set when the race is one start of a RaceSet (an HMS heat): the RaceSet, the start's
+        // name ("A") and rank in it (1 = top; not the sailing order).
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? RaceSetId { get; set; }
+
+        [StringLength(20)]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string StartName { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public int? StartRank { get; set; }
+
         [StringLength(1000)]
         public string Description { get; set; }
 

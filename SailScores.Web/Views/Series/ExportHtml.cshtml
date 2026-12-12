@@ -105,7 +105,10 @@
 
             @await Html.PartialAsync("_ResultsTable", tableModel)
 
-            @await Html.PartialAsync("_CodeGlossary", Model)
+            @if (tableModel.ShowRaceColumns)
+            {
+                @await Html.PartialAsync("_CodeGlossary", Model)
+            }
             <br />
             <div class="row">
                 @if (Model.UpdatedDate.HasValue)

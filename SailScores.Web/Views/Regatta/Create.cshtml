@@ -48,38 +48,35 @@
             </div>
             <div class="mb-3">
                 <label asp-for="StartDate" class="control-label"></label>
-                <input asp-for="StartDate" class="form-control" />
+                <input asp-for="StartDate" class="form-control"
+                       data-val="true" data-val-required="@SailScores.Web.Controllers.RegattaController.StartDateRequired" />
                 <span asp-validation-for="StartDate" class="text-danger"></span>
             </div>
             <div class="mb-3">
                 <label asp-for="EndDate" class="control-label"></label>
-                <input asp-for="EndDate" class="form-control" />
+                <input asp-for="EndDate" class="form-control"
+                       data-val="true" data-val-required="@SailScores.Web.Controllers.RegattaController.EndDateRequired" />
                 <span asp-validation-for="EndDate" class="text-danger"></span>
             </div>
-            <div id="fleets" class="mb-3">
-                <label asp-for="FleetIds" class="control-label">Fleets</label>
-                                <a class="text-primary"
-                   data-bs-container="body"
-                   data-bs-toggle="popover"
-                   data-bs-placement="top"
-                   data-bs-trigger="focus hover"
-                   data-bs-content="Not required. May be created later.">
+            <div class="mb-3">
+                <label asp-for="ScoringSystemId">Scoring System</label><a
+                    class="text-primary"
+                    data-bs-container="body"
+                    data-bs-toggle="popover"
+                    data-bs-placement="top"
+                    data-bs-trigger="focus hover"
+                    data-bs-content="May be changed later.">
                     <span class="far fa-question-circle"></span>
                 </a>
-                <p><small>If regatta fleets have not been created, <strong>do not</strong> select
-                    fleets here. Create fleets after creating the regatta. (Each
-                    fleet will be scored separately.)
-                    </small>
-                </p>
-                <select multiple asp-for="FleetIds" class="form-select form-select">
-                    @foreach (var fleet in Model.FleetOptions.OrderBy(c => c.Name))
+                <select id="ScoringSystemId" asp-for="ScoringSystemId" class="form-select">
+                    @foreach (var scoringSystem in Model.ScoringSystemOptions)
                     {
-                        <option value="@fleet.Id">
-                            @fleet.Name
+                        <option value="@scoringSystem.Id">
+                            @scoringSystem.Name
                         </option>
                     }
                 </select>
-                <span asp-validation-for="FleetIds" class="text-danger"></span>
+                <span asp-validation-for="ScoringSystemId" class="text-danger"></span>
             </div>
             <div id="advancedFields" role="tablist">
                 <div class="card">
@@ -94,25 +91,30 @@
                     <div id="collapseAdvanced" class="collapse" role="tabpanel" aria-labelledby="advancedHeading" data-parent="#advancedFields">
                         <div class="card-body">
                             <div class="row">
-                            <div class="mb-3">
-                                <label asp-for="ScoringSystemId">Default Scoring System</label><a
-                                    class="text-primary"
-                                    data-bs-container="body"
-                                    data-bs-toggle="popover"
-                                    data-bs-placement="top"
-                                    data-bs-trigger="focus hover"
-                                    data-bs-content="May be changed later.">
+                            <div id="fleets" class="mb-3">
+                                <label asp-for="FleetIds" class="control-label">Fleets</label>
+                                <a class="text-primary"
+                                   data-bs-container="body"
+                                   data-bs-toggle="popover"
+                                   data-bs-placement="top"
+                                   data-bs-trigger="focus hover"
+                                   data-bs-content="Not required. May be created later.">
                                     <span class="far fa-question-circle"></span>
                                 </a>
-                                <select id="ScoringSystemId" asp-for="ScoringSystemId" class="form-select">
-                                    @foreach (var scoringSystem in Model.ScoringSystemOptions)
+                                <p><small>If regatta fleets have not been created, <strong>do not</strong> select
+                                    fleets here. Create fleets after creating the regatta. (Each
+                                    fleet will be scored separately.)
+                                    </small>
+                                </p>
+                                <select multiple asp-for="FleetIds" class="form-select form-select">
+                                    @foreach (var fleet in Model.FleetOptions.OrderBy(c => c.Name))
                                     {
-                                        <option value="@scoringSystem.Id">
-                                            @scoringSystem.Name
+                                        <option value="@fleet.Id">
+                                            @fleet.Name
                                         </option>
                                     }
                                 </select>
-                                <span asp-validation-for="ScoringSystemId" class="text-danger"></span>
+                                <span asp-validation-for="FleetIds" class="text-danger"></span>
                             </div>
                             </div>
                             <div class="row">
@@ -152,6 +154,7 @@
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
     <script src="~/vendor/bootstrap-select/js/bootstrap-select.min.js"></script>
+    <script src="~/js/regattaDates.js" asp-append-version="true"></script>
         <script>
         $(function () {
             $('[data-bs-toggle="popover"]').popover()

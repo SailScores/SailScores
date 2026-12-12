@@ -58,6 +58,33 @@ dotnet test SailScores.Test.Playwright.csproj --filter "ReadOnly=True"
 
 ## Configuration
 
+### Test Logins
+
+`appSettings.json` holds placeholder logins. Tests that log in need working values for a local
+database, set in one of these ways. Both override `appSettings.json`.
+
+#### Option 1: appSettings.Local.json
+
+Create `appSettings.Local.json` next to `appSettings.json`. Git ignores this file.
+
+```json
+{
+  "SailScores": {
+    "TestEmail": "your-test-user@example.com",
+    "TestPassword": "your-test-password",
+    "PermissionTestPassword": "your-scorekeeper-test-password"
+  }
+}
+```
+
+#### Option 2: Environment Variables
+
+```powershell
+$env:SAILSCORES_TEST_SailScores__TestEmail = "your-test-user@example.com"
+$env:SAILSCORES_TEST_SailScores__TestPassword = "your-test-password"
+$env:SAILSCORES_TEST_SailScores__PermissionTestPassword = "your-scorekeeper-test-password"
+```
+
 ### Headless Mode (Browser Window Visibility)
 
 By default, tests run in headless mode (no visible browser window). This is suitable for CI/CD environments.

@@ -65,7 +65,7 @@ public class SeasonController : Controller
             }
             await _seasonService.SaveNew(season);
 
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Edit", "Admin", null, "seasons");
         }
         catch
         {
@@ -124,7 +124,7 @@ public class SeasonController : Controller
             }
             await _seasonService.Update(season);
 
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Edit", "Admin", null, "seasons");
         }
         catch
         {
@@ -164,7 +164,7 @@ public class SeasonController : Controller
         try
         {
             await _seasonService.Delete(id);
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Edit", "Admin", null, "seasons");
         }
         catch
         {

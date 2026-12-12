@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SailScores.Core.Model;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
+using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 using ICompetitorFieldService = SailScores.Core.Services.Interfaces.ICompetitorFieldService;
@@ -12,6 +13,8 @@ namespace SailScores.Web.Controllers;
 
 public class RegattaController : Controller
 {
+    public const string StartDateRequired = "Start date is required.";
+    public const string EndDateRequired = "End date is required.";
 
     private readonly IRegattaService _regattaService;
     private readonly Core.Services.IClubService _clubService;
@@ -20,6 +23,9 @@ public class RegattaController : Controller
     private readonly IForwarderService _forwarderService;
     private readonly ICustomViewService _customViewService;
     private readonly ICompetitorFieldService _competitorFieldService;
+    private readonly IRegattaShareService _shareService;
+    private readonly IRaceSetPageService _raceSetPageService;
+    private readonly ITeamPageService _teamPageService;
 
     public RegattaController(
         IRegattaService regattaService,
@@ -28,7 +34,10 @@ public class RegattaController : Controller
         IAuthorizationService authService,
         IMapper mapper,
         ICustomViewService customViewService,
-        ICompetitorFieldService competitorFieldService)
+        ICompetitorFieldService competitorFieldService,
+        IRegattaShareService shareService,
+        IRaceSetPageService raceSetPageService,
+        ITeamPageService teamPageService)
     {
         _regattaService = regattaService;
         _clubService = clubService;
@@ -37,6 +46,9 @@ public class RegattaController : Controller
         _mapper = mapper;
         _customViewService = customViewService;
         _competitorFieldService = competitorFieldService;
+        _shareService = shareService;
+        _raceSetPageService = raceSetPageService;
+        _teamPageService = teamPageService;
     }
 
     [ResponseCache(Duration = 900)]
@@ -72,18 +84,37 @@ public class RegattaController : Controller
                 return Redirect($"/{Uri.EscapeDataString(forward.NewClubInitials)}/Regatta/" +
                     $"{forward.NewSeasonUrlName}/{forward.NewRegattaUrlName}");
             }
-            var club = await _clubService.GetMinimalClub(clubInitials);
-            ViewData["DefaultDateFormat"] = club.DefaultDateFormat;
+            var missingClub = await _clubService.GetMinimalClub(clubInitials);
+            ViewData["DefaultDateFormat"] = missingClub.DefaultDateFormat;
             return NotFound();
         }
 
+        var club = await _clubService.GetMinimalClub(clubInitials);
         var canEdit = false;
+        var isClubAdmin = false;
         if (User != null && (User.Identity?.IsAuthenticated ?? false))
         {
             canEdit = await _authService.CanUserEdit(User, clubInitials);
+            isClubAdmin = canEdit
+                && (await _authService.IsUserClubAdministrator(User, regatta.ClubId)
+                    || await _authService.IsUserFullAdmin(User));
         }
 
         await PopulateCompetitorCustomFieldValuesAsync(regatta);
+        SetLinkPreview(_shareService.GetLinkPreview(regatta, club), clubInitials);
+
+        // Fleets whose races are heats (HMS): the scorer's buttons and the fleet board link.
+        var fleetHeats = await _raceSetPageService.GetRegattaFleetHeatsAsync(clubInitials, regatta);
+        ViewData["FleetHeats"] = fleetHeats;
+        // New Race makes one start, one results column; heats start from each fleet's buttons.
+        ViewData["OffersNewRace"] = canEdit
+            && await _raceSetPageService.TakesSingleStartRacesAsync(regatta, fleetHeats);
+        // Team racing: the scorer sets up the teams before entering races.
+        ViewData["IsTeamRacing"] = canEdit && await _teamPageService.IsTeamRacingAsync(regatta);
+        // Team racing: New Race offers the next scheduled race first.
+        ViewData["NextTeamRace"] = canEdit ? await _teamPageService.GetNextRaceToSailAsync(regatta) : null;
+        // Team racing: the Competitors tab lists each team's boats.
+        ViewData["Teams"] = await _teamPageService.GetRegattaTeamsAsync(regatta);
 
         var regattaVm = _mapper.Map<RegattaViewModel>(regatta);
 
@@ -95,8 +126,28 @@ public class RegattaController : Controller
         {
             Item = regattaVm,
             ClubInitials = clubInitials,
-            CanEdit = canEdit
+            CanEdit = canEdit,
+            IsClubAdmin = isClubAdmin
         });
+    }
+
+    private void SetLinkPreview(RegattaLinkPreview preview, string clubInitials)
+    {
+        ViewData["ogTitle"] = preview.Title;
+        ViewData["ogDescription"] = preview.Description;
+        ViewData["MetaDescription"] = preview.MetaDescription;
+        if (preview.ImageVersion != null)
+        {
+            ViewData["ogImagePath"] = SeriesShareImagePaths.GetPath(
+                clubInitials,
+                preview.ImageSeasonUrlName,
+                preview.ImageSeriesUrlName,
+                preview.ImageVersion,
+                SeriesShareImageVariant.Wide);
+            ViewData["ogImageWidth"] = SeriesShareImagePaths.WideWidth;
+            ViewData["ogImageHeight"] = SeriesShareImagePaths.WideHeight;
+            ViewData["ogImageAlt"] = preview.ImageAlt;
+        }
     }
 
     private async Task PopulateCompetitorCustomFieldValuesAsync(Regatta regatta)
@@ -149,6 +200,15 @@ public class RegattaController : Controller
         try
         {
             model.ClubId = clubId;
+            // A new regatta needs its dates: the start date picks its season.
+            if (!model.StartDate.HasValue)
+            {
+                ModelState.AddModelError(nameof(model.StartDate), StartDateRequired);
+            }
+            if (!model.EndDate.HasValue)
+            {
+                ModelState.AddModelError(nameof(model.EndDate), EndDateRequired);
+            }
             if (!ModelState.IsValid)
             {
                 var blank = await _regattaService.GetBlankRegattaWithOptions(clubId);
@@ -226,7 +286,16 @@ public class RegattaController : Controller
                 return Unauthorized();
             }
 
-            if (!ModelState.IsValid)
+            // A scoring system without heats scores each heat as its own race: ask first.
+            string heatsWarning = null;
+            if (!model.ConfirmHeatsAsRaces && model.ScoringSystemId != regatta.ScoringSystemId)
+            {
+                heatsWarning = await _raceSetPageService.GetRegattaHeatsAsRacesWarningAsync(
+                    regatta, model.ScoringSystemId, model.SeasonId);
+                ViewData["HeatsAsRacesWarning"] = heatsWarning;
+            }
+
+            if (!ModelState.IsValid || heatsWarning != null)
             {
                 var blankVm = await _regattaService.GetBlankRegattaWithOptions(clubId);
                 model.SeasonOptions = blankVm.SeasonOptions;

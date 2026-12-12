@@ -1,0 +1,20 @@
+@* Shown once, after saving a race whose codes aren't in one of its series' scoring systems.
+   The layout only renders this for signed-in users. *@
+@{
+    var warnings = RaceScoreCodeWarning.Read(TempData);
+}
+
+@if (warnings.Count > 0)
+{
+    <div class="alert alert-warning alert-dismissible mt-3" role="alert">
+        <div class="fw-bold">The race was saved, but some of its codes aren't set up for every series.</div>
+        <ul class="mb-1">
+            @foreach (var warning in warnings)
+            {
+                <li>@warning.Message</li>
+            }
+        </ul>
+        <div class="small">Fix this by changing the series' scoring system, or by adding the code to that system.</div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}

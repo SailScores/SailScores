@@ -8,6 +8,9 @@ public class RegattaWithOptionsViewModel : Core.Model.Regatta
 
     public IList<ScoringSystem> ScoringSystemOptions { get; set; }
 
+    // The scorer has seen that the new scoring system scores the heats as separate races.
+    public bool ConfirmHeatsAsRaces { get; set; }
+
     private Guid _seasonId;
     public Guid SeasonId
     {

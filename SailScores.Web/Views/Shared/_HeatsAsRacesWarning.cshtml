@@ -1,0 +1,16 @@
+@model string
+@* Shown when a scoring system change would score heats (HMS) as separate races. Saving again
+   with the box ticked makes the change. The form's model has ConfirmHeatsAsRaces. *@
+@if (!String.IsNullOrWhiteSpace(Model))
+{
+    <div class="alert alert-warning" role="alert">
+        <p class="mb-2">@Model To change it anyway, tick the box and save again.</p>
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="ConfirmHeatsAsRaces"
+                   name="ConfirmHeatsAsRaces" value="true" />
+            <label class="form-check-label" for="ConfirmHeatsAsRaces">
+                Change the scoring system anyway
+            </label>
+        </div>
+    </div>
+}

@@ -37,6 +37,10 @@ SELECT @SystemType = CAST(SystemType AS INT)
 FROM HandicapSystems
 WHERE Id = @HandicapSystemId
 
+-- The competitor's corrected places, worked out once: the rank numbering below reads them
+-- for each rank, and each read would rank the season's races again.
+DECLARE @MyPlaces TABLE (Place BIGINT NOT NULL)
+
 ;WITH
 ExcludedRaces AS (
     SELECT sr.RaceId
@@ -83,6 +87,10 @@ ScoredRaces AS (
       AND sc.ElapsedTime IS NOT NULL
       AND sc.Code IS NULL
       AND r.Id NOT IN (SELECT RaceId FROM ExcludedRaces)
+      -- RaceSet starts (HMS heats) are left out: their places are within the heat.
+      AND r.RaceSetId IS NULL
+      -- Only the races the competitor sailed: a race's ranks don't depend on the others.
+      AND r.Id IN (SELECT RaceId FROM Scores WHERE CompetitorId = @CompetitorId)
 ),
 
 WithCorrected AS (
@@ -107,28 +115,25 @@ RaceRanks AS (
         RANK() OVER (PARTITION BY RaceId ORDER BY CorrectedSec ASC) AS CorrectedPlace
     FROM WithCorrected
     WHERE CorrectedSec IS NOT NULL
-),
+)
+INSERT INTO @MyPlaces (Place)
+SELECT CorrectedPlace
+FROM RaceRanks
+WHERE CompetitorId = @CompetitorId
 
-MyPlaces AS (
-    SELECT CorrectedPlace AS Place
-    FROM RaceRanks
-    WHERE CompetitorId = @CompetitorId
-),
+DECLARE @MaxRank BIGINT = (SELECT ISNULL(MAX(Place) + 5, 10) FROM @MyPlaces)
 
-MaxPlace AS (
-    SELECT ISNULL(MAX(Place) + 5, 10) AS MaxRank FROM MyPlaces
-),
-
+;WITH
 RankGenerator AS (
     SELECT 1 AS Rank
     UNION ALL
     SELECT Rank + 1 FROM RankGenerator
-    WHERE Rank < (SELECT MaxRank FROM MaxPlace)
+    WHERE Rank < @MaxRank
 ),
 
 PlaceGroups AS (
     SELECT Place, COUNT(*) AS Count
-    FROM MyPlaces
+    FROM @MyPlaces
     GROUP BY Place
 ),
 

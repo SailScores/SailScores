@@ -35,8 +35,13 @@
                     <li>
                         A panel at the bottom of the screen will show sail numbers. Click on buttons in this panel to add
                         finishers in order. For large fleets, dismiss the button panel with <strong>X</strong> and
-                        type partial sail numbers into the entry box, choose from autocomplete,
-                        and press Enter to add the competitor.
+                        type partial sail numbers into the <strong>Add result</strong> box, choose from
+                        autocomplete, and press Enter to add the competitor.
+                    </li>
+                    <li>
+                        If the finish order is already written down in a spreadsheet, a text file or an email,
+                        copy the sail numbers and paste them into the <strong>Add result</strong> box. See
+                        <a asp-page="/Help/EnteringRaceResults" asp-fragment="paste">Pasting a list of sail numbers</a> below.
                     </li>
                     <li>
                       Supporter clubs have Handwriting recognition (Camera) and speech recognition (Microphone) enabled.
@@ -51,9 +56,57 @@
                         results as provisional until confirmed.
                     </li>
                     <li>
-                        Save the race. Series results are recalculated automatically after save.
+                        Save the race with <strong>Create</strong>, or with <strong>Create &amp; Add
+                        Another</strong> if you have more races to enter. Series results are recalculated
+                        automatically after save.
                     </li>
                 </ol>
+            </section>
+
+            <section class="mt-3" id="paste">
+                <h2>Pasting a list of sail numbers</h2>
+                <p>
+                    Paste several lines, or several spreadsheet cells, into the <strong>Add result</strong>
+                    box and SailScores adds each one in order. Each entry is matched to a sail number, then
+                    to an alternative sail number, ignoring capitals and spaces. Pasting a single sail number
+                    works as before: it goes into the box for autocomplete.
+                </p>
+                <p>
+                    If an entry needs a decision, SailScores stops and asks:
+                </p>
+                <ul>
+                    <li>
+                        <strong>No match:</strong> skip it, stop there, or <strong>Add competitor</strong>
+                        to create the boat and carry on.
+                    </li>
+                    <li><strong>Already in the results:</strong> skip it or stop there.</li>
+                    <li><strong>Several boats share the sail number:</strong> choose which one.</li>
+                </ul>
+                <p>
+                    A line under the box then says how many were added, and which were skipped or not
+                    reached. Copy only the sail number column: every pasted line or cell is treated as a
+                    sail number, so names or score codes would come up as entries with no match. Pasted
+                    boats are added as finishers, so set any score codes afterward.
+                </p>
+            </section>
+
+            <section class="mt-3" id="add-another">
+                <h2>Entering several races in a row</h2>
+                <p>
+                    <strong>Create &amp; Add Another</strong> saves the race and opens a new one with the
+                    same date, fleet, series or regatta, race state, track times setting and weather.
+                    The start time, name, comments and results start empty.
+                </p>
+                <p>
+                    On the new race, the buttons for boats that sailed the race you just saved are marked
+                    with a ring and a corner marker, so the usual finishers are easy to find. Boats you add
+                    show the normal added state. If you change the fleet, check that the selected series
+                    still apply.
+                </p>
+                <p>
+                    If a save fails, the form comes back with your results, series and weather still
+                    entered, so nothing needs to be typed again.
+                </p>
             </section>
 
             <section class="mt-3">

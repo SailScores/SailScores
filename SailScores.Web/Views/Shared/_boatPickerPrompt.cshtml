@@ -1,0 +1,28 @@
+@* Asks what to do with a pasted sail number the boat picker can't add on its own: skip it, stop,
+   choose one of the boats that share it, or create a competitor where the page allows it. Filled
+   in and shown by Scripts/boatPicker.ts; one per page. *@
+<div class="modal fade" id="boatPickerPrompt" tabindex="-1" role="dialog"
+     aria-labelledby="boatPickerPromptTitle" aria-hidden="true"
+     data-bs-backdrop="static">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="boatPickerPromptTitle" data-prompt-title></h5>
+                <button type="button" class="btn-close" data-paste-choice="stop" aria-label="Stop"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-1">
+                    <strong data-prompt-entry></strong>
+                    <span class="text-muted small" data-prompt-position></span>
+                </p>
+                <p class="mb-2" data-prompt-message></p>
+                <div class="list-group" data-prompt-choices></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" data-paste-choice="add">Add competitor</button>
+                <button type="button" class="btn btn-outline-danger" data-paste-choice="stop">Stop</button>
+                <button type="button" class="btn btn-primary" data-paste-choice="skip">Skip</button>
+            </div>
+        </div>
+    </div>
+</div>

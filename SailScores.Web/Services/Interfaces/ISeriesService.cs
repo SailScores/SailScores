@@ -20,5 +20,10 @@ public interface ISeriesService
     Task<MultipleSeriesWithOptionsViewModel> GetBlankVmForCreateMultiple(string clubInitials);
     Task<IList<Guid>> CreateMultipleAsync(string clubInitials, Guid clubId, MultipleSeriesWithOptionsViewModel model, string updatedBy);
     Task<IEnumerable<string>> GetSeriesNamesAsync(Guid clubId, Guid seasonId);
+    Task<string> GetSummaryRollupErrorAsync(
+        Guid clubId,
+        Guid seasonId,
+        Guid? scoringSystemId,
+        Api.Enumerations.SummaryRollupMode mode);
     Task<IcalImportResult> ImportIcalAsync(string clubInitials, Guid seasonId, IFormFile file, string url);
 }

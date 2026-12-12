@@ -28,6 +28,15 @@ namespace SailScores.Core.FlatModel
 
         public RaceState? State { get; set; }
 
+        // A RaceSet column (HMS race): the RaceSet's id (also Id) and Number. Its heats are
+        // races of their own. Null for other columns and results saved before this existed.
+        public Guid? RaceSetId { get; set; }
+        public int? RaceSetNumber { get; set; }
+        // An SHRS RaceSet's stage: "Qualifying" or "Final". Null when the RaceSet has none.
+        public string Stage { get; set; }
+        // The RaceSet's starts (HMS heats), top start first.
+        public System.Collections.Generic.IList<FlatRaceStart> Starts { get; set; }
+
         public DateTime? UpdatedDate { get; set; }
         public String UpdatedBy { get; set; }
 

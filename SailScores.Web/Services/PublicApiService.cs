@@ -212,6 +212,9 @@ public class PublicApiService : IPublicApiService
             DateUtc = GetUtcOffset(race.Date),
             Order = race.Order,
             State = race.State,
+            RaceSetId = race.RaceSetId,
+            StartName = race.StartName,
+            StartRank = race.StartRank,
             Description = race.Description,
             HtmlUrl = BuildRaceHtmlUrl(club.ClubInitials, race.Id),
             WindSpeed = race.Weather?.WindSpeedString,
@@ -493,6 +496,7 @@ public class PublicApiService : IPublicApiService
                 RaceId = s.RaceId,
                 Place = s.Place,
                 Code = s.Code,
+                StartName = s.StartName,
                 ScoreValue = s.ScoreValue,
                 PerfectScoreValue = s.PerfectScoreValue,
                 Discard = s.Discard,
@@ -533,6 +537,7 @@ public class PublicApiService : IPublicApiService
                         CompetitorId = x.CompetitorId,
                         Place = x.Result.Place,
                         Code = x.Result.Code,
+                        StartName = x.Result.StartName,
                         ScoreValue = x.Result.ScoreValue,
                         PerfectScoreValue = x.Result.PerfectScoreValue,
                         Discard = x.Result.Discard,
@@ -554,8 +559,22 @@ public class PublicApiService : IPublicApiService
                 WeatherIcon = r.WeatherIcon,
                 Name = r.Name ?? string.Empty,
                 ShortName = GetRaceShortName(r),
-                Url = BuildRaceApiUrl(clubInitials, r.Id),
-                HtmlUrl = BuildRaceHtmlUrl(clubInitials, r.Id),
+                Url = r.RaceSetId == null ? BuildRaceApiUrl(clubInitials, r.Id) : null,
+                HtmlUrl = r.RaceSetId == null ? BuildRaceHtmlUrl(clubInitials, r.Id) : null,
+                RaceSetId = r.RaceSetId,
+                RaceSetNumber = r.RaceSetNumber,
+                Stage = r.Stage,
+                Starts = r.Starts?
+                    .Select(start => new PublicRaceStartDto
+                    {
+                        Id = start.Id,
+                        StartName = start.StartName,
+                        StartRank = start.StartRank,
+                        State = start.State?.ToString(),
+                        Url = BuildRaceApiUrl(clubInitials, start.Id),
+                        HtmlUrl = BuildRaceHtmlUrl(clubInitials, start.Id)
+                    })
+                    .ToList(),
                 CompetitorResults = includeCompetitorResults
                     ? (scoresByRaceId.TryGetValue(r.Id, out var raceResults)
                         ? raceResults

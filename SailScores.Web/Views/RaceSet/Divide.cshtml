@@ -1,0 +1,430 @@
+@using SailScores.Core.Scoring.RaceSets
+@using SailScores.Core.Services
+@model HeatDivisionViewModel
+
+@{
+    ViewData["Title"] = Model.Title;
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var heatWord = Model.RaceLabel.ToLowerInvariant();
+    var raceWord = Model.RaceSetLabel;
+    var seeding = Model.Kind == HeatDivisionKind.Seeding;
+    // SHRS: the finals fleets, or a qualifying race's heats.
+    var shrsFinals = Model.IsShrs && Model.ShrsKind == ShrsDivisionKind.Finals;
+    var placeWord = shrsFinals ? "fleet" : heatWord;
+    var targetName = Model.IsShrs ? Model.TargetTitle : $"{raceWord} {Model.TargetNumber}";
+    // Race 1 has no withdrawals unless the scorer has some (HMS 1.3 starts after Race 1). SHRS has
+    // none: a withdrawn boat stays in its heat, scored DNC.
+    var showWithdrawn = !Model.IsShrs && (!seeding || Model.WithdrawnBoats.Count > 0);
+    var placeNames = Model.Heats.Select((h, i) => (Key: i.ToString(), Name: h.Title ?? $"{Model.RaceLabel} {h.StartName}")).ToList();
+    if (showWithdrawn)
+    {
+        placeNames.Add((HeatDivisionForm.WithdrawnKey, "Withdrawn"));
+    }
+
+    static string ScheduleText(HmsSchedule schedule) =>
+        $"{schedule}: {HmsSchedules.PromoteCount(schedule)} boats move up";
+
+    static string CountText(int count, bool sailsFirst) =>
+        $"· {count} {(count == 1 ? "boat" : "boats")}{(sailsFirst ? " · sails first" : "")}";
+
+    string UnplacedText(int count) =>
+        $"{count} {(count == 1 ? "boat" : "boats")} in the fleet {(count == 1 ? "isn't" : "aren't")} in a {placeWord} and won't sail {targetName}.";
+}
+
+@* One boat in a heat, Withdrawn or Not in a heat (placeKey ""). Its select is the posted
+   placement, so moving a boat works without the script too; Scripts/heatDivision.ts moves the
+   row when it changes. Not in a heat posts an empty value. *@
+@functions {
+    private async Task BoatRow(HeatDivisionBoatViewModel boat, string placeKey,
+        IList<(string Key, string Name)> places)
+    {
+        <li class="list-group-item d-flex align-items-center gap-2 py-1 px-2 small" data-boat-id="@boat.Id">
+            <span class="flex-grow-1 text-break">
+                @boat.Label
+                @if (!String.IsNullOrWhiteSpace(boat.Detail))
+                {
+                    <span class="text-muted">· @boat.Detail</span>
+                }
+            </span>
+            <select class="form-select form-select-sm w-auto" name="Placement" aria-label="Move @boat.Label" data-placement>
+                @foreach (var place in places)
+                {
+                    <option value="@($"{place.Key}:{boat.Id}")" selected="@(place.Key == placeKey)">@place.Name</option>
+                }
+                <option value="" selected="@(placeKey == "")">Not in a @(places.Count > 0 && !places[0].Name.StartsWith(Model.RaceLabel) ? "fleet" : "heat")</option>
+            </select>
+        </li>
+    }
+}
+
+<div class="heat-division">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+        <h1 class="h3 mb-0">@Model.Title</h1>
+        <a href="@Model.IndexPath" class="small">@($"{raceWord}s and {heatWord}s")</a>
+        <partial name="_HelpLink" model='Model.IsShrs ? ("/Help/HeatRacingShrs", "Scoring an SHRS event") : ("/Help/HeatRacingHms", "Scoring an HMS event")' />
+    </div>
+    <p class="text-muted small mb-3">
+        @Model.SeriesName.
+        @if (Model.IsShrs)
+        {
+            @(Model.ShrsKind switch
+            {
+                ShrsDivisionKind.Seeding => $"Seeded: the seeding list dealt across the {heatWord}s, 1, 2, 2, 1 (SHRS 3.1(i)).",
+                ShrsDivisionKind.Planned => $"Planned ahead (SHRS 3.2): each {heatWord} gets one boat from each band of {Model.FromTitle}'s seeding, mixed so boats meet as evenly as they can.",
+                ShrsDivisionKind.Movement => Model.Method == ShrsMovementMethod.OddEven
+                    ? $"From {Model.FromTitle}'s results: odd places to {heatWord} 1, even places to {heatWord} 2 (SHRS Part II)."
+                    : $"From {Model.FromTitle}'s results by the Heat Movement Table: each {heatWord}'s winner stays, the others move (SHRS 3.1(ii)).",
+                _ => "The qualifying ranking cut into fleets of equal size, larger first (SHRS 4.1). Each fleet sails its own finals races."
+            })
+            @if (Model.ShrsKind is ShrsDivisionKind.Seeding or ShrsDivisionKind.Movement && Model.CanDivideIntoFinals)
+            {
+                <a asp-action="Divide" asp-route-seriesId="@Model.SeriesId" asp-route-Finals="true">Divide into finals instead</a>
+            }
+            else if (Model.ShrsKind == ShrsDivisionKind.Finals && !Model.QualifyingComplete)
+            {
+                <a asp-action="Divide" asp-route-seriesId="@Model.SeriesId" asp-route-Finals="false">Divide the next qualifying race instead</a>
+            }
+        }
+        else if (seeding)
+        {
+            @($"Seeded: each {heatWord} gets a mix of abilities (HMS 2.1).")
+        }
+        else if (Model.FromNumber != null)
+        {
+            @($"From {raceWord} {Model.FromNumber}'s results by schedule {Model.Schedule} (HMS {(Model.Kind == HeatDivisionKind.AfterSeeded ? "3.1" : "3.5")}).")
+        }
+        @if (Model.ReplacesExisting)
+        {
+            @($" Replaces {targetName}'s {heatWord}s, which have no results yet.")
+        }
+    </p>
+
+    @if (!String.IsNullOrWhiteSpace(Model.Error))
+    {
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
+    }
+    @if (!String.IsNullOrWhiteSpace(Model.Problem) && Model.Heats.Count == 0)
+    {
+        <div class="alert alert-warning" role="alert">@Model.Problem</div>
+    }
+
+    @if (seeding || Model.Heats.Count > 0)
+    {
+        <form method="get" asp-action="Divide" class="card mb-3">
+            <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+            @if (Model.IsShrs && Model.Query.Finals != null)
+            {
+                <input type="hidden" name="Finals" value="@(Model.Query.Finals == true ? "true" : "false")" />
+            }
+            @if (Model.ShrsKind == ShrsDivisionKind.Planned)
+            {
+                <input type="hidden" name="Ahead" value="true" />
+            }
+            <div class="card-body py-2">
+                <div class="row g-2 align-items-end">
+                    @if (seeding)
+                    {
+                        <div class="col-12 col-sm-5">
+                            <label class="form-label small mb-0" for="FleetId">Fleet</label>
+                            <select class="form-select form-select-sm" id="FleetId" name="FleetId">
+                                @foreach (var fleet in Model.FleetOptions)
+                                {
+                                    <option value="@fleet.Id" selected="@(fleet.Id == Model.FleetId)">@fleet.Name</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else if (Model.IsShrs)
+                    {
+                        if (Model.MethodOptions.Count > 1)
+                        {
+                            <div class="col-7 col-sm-5">
+                                <label class="form-label small mb-0" for="Method">Movement</label>
+                                <select class="form-select form-select-sm" id="Method" name="Method">
+                                    <option value="@ShrsMovementMethod.Table" selected="@(Model.Method == ShrsMovementMethod.Table)">Heat Movement Table</option>
+                                    <option value="@ShrsMovementMethod.OddEven" selected="@(Model.Method == ShrsMovementMethod.OddEven)">Odd places to @heatWord 1, even to @heatWord 2</option>
+                                </select>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="col-7 col-sm-5">
+                            <label class="form-label small mb-0" for="Schedule">Schedule</label>
+                            <select class="form-select form-select-sm" id="Schedule" name="Schedule">
+                                @foreach (var schedule in Model.ScheduleOptions)
+                                {
+                                    <option value="@schedule" selected="@(schedule == Model.Schedule)">@ScheduleText(schedule)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    @if (!Model.IsShrs || Model.HeatCountOptions.Count > 1)
+                    {
+                        <div class="col-5 col-sm-3">
+                            <label class="form-label small mb-0" for="Heats">@(shrsFinals ? "Fleets" : $"{Model.RaceLabel}s")</label>
+                            <select class="form-select form-select-sm" id="Heats" name="Heats">
+                                @foreach (var count in Model.HeatCountOptions)
+                                {
+                                    <option value="@count" selected="@(count == Model.HeatCount)">@count</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    @if (seeding)
+                    {
+                        <div class="col-12 mt-3" data-seeded>
+                            <h2 class="h6 mb-1">Seeding <span class="fw-normal text-muted small">(optional)</span></h2>
+                            <p class="small mb-2">
+                                Seeding helps SailScores separate the fleet into even @(heatWord)s. List the strongest
+                                boats from earlier results, strongest first: they're spread across the @(heatWord)s
+                                before the other boats, which follow by sail number (@(Model.IsShrs ? "SHRS 3" : "HMS 2.1")). If you already have
+                                @heatWord lists, skip this and paste them under The @(heatWord)s.
+                            </p>
+                            <div class="small fw-bold mb-1">Seeded boats, strongest first</div>
+                            <ol class="list-group list-group-numbered mb-2" data-seeded-list>
+                                @foreach (var boat in Model.SeededBoats)
+                                {
+                                    <li class="list-group-item d-flex align-items-center gap-2 py-1 px-2 small" data-boat-id="@boat.Id">
+                                        <span class="flex-grow-1">@boat.Label</span>
+                                        <input type="hidden" name="Seeded" value="@boat.Id" />
+                                        <button type="button" class="btn btn-sm btn-link p-0" data-seeded-remove aria-label="Remove @boat.Label">Remove</button>
+                                    </li>
+                                }
+                            </ol>
+                            <label class="form-label small mb-0" for="seededPicker">Add a seeded boat</label>
+                            <input type="text" class="form-control form-control-sm" id="seededPicker" autocomplete="off"
+                                   placeholder="Sail number or name, or paste a list, strongest first" data-seeded-picker />
+                            <div class="small mt-1" role="status" aria-live="polite" data-seeded-result></div>
+                        </div>
+                    }
+                    @if (Model.Candidates.Count > 0 && Model.IsShrs)
+                    {
+                        <fieldset class="col-12">
+                            <legend class="small mb-0">Withdrawn from the event: to the lowest fleet (SHRS 4.2). DNC in the last qualifying race:</legend>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var boat in Model.Candidates)
+                                {
+                                    <label class="form-check form-check-inline small mb-0">
+                                        <input class="form-check-input" type="checkbox" name="Withdraw" value="@boat.Id" checked="@boat.Selected" />
+                                        @boat.Label
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+                    }
+                    else if (Model.Candidates.Count > 0)
+                    {
+                        <fieldset class="col-12">
+                            <legend class="small mb-0">Withdraw (DNC in the lowest @heatWord, HMS 1.3)</legend>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var boat in Model.Candidates)
+                                {
+                                    <label class="form-check form-check-inline small mb-0">
+                                        <input class="form-check-input" type="checkbox" name="Withdraw" value="@boat.Id" checked="@boat.Selected" />
+                                        @boat.Label
+                                    </label>
+                                }
+                            </div>
+                            <input type="hidden" name="WithdrawChosen" value="true" />
+                            @if (Model.WithdrawalRequired)
+                            {
+                                <div class="form-text">
+                                    The lowest @heatWord would have twice the boats promoted or fewer able to sail, so HMS 1.3(b) withdraws them.
+                                </div>
+                            }
+                        </fieldset>
+                    }
+                    @if (Model.Withdrawn.Count > 0)
+                    {
+                        <fieldset class="col-12">
+                            <legend class="small mb-0">Withdrawn: returning to the lowest @heatWord (HMS 1.3(e))</legend>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var boat in Model.Withdrawn)
+                                {
+                                    <label class="form-check form-check-inline small mb-0">
+                                        <input class="form-check-input" type="checkbox" name="Returning" value="@boat.Id" checked="@boat.Selected" />
+                                        @boat.Label
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+                    }
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">@(seeding ? $"Deal the {heatWord}s" : $"Update the {placeWord}s")</button>
+                        <div class="form-text">This replaces The @(placeWord)s below, including boats you moved.</div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    }
+
+    @if (Model.Notes.Count > 0)
+    {
+        <ul class="small text-warning-emphasis mb-3 ps-3">
+            @foreach (var note in Model.Notes)
+            {
+                <li>@note</li>
+            }
+        </ul>
+    }
+
+    @if (shrsFinals && Model.Ranking.Count > 0)
+    {
+        <details class="card mb-3" open>
+            <summary class="card-header py-2 h6 mb-0">Qualifying ranking</summary>
+            <div class="card-body py-2">
+                <p class="small text-muted mb-2">
+                    @($"{String.Join(", ", Model.RankingRaces)}, ")
+                    @(Model.RankingDiscards == 0
+                        ? "no scores excluded."
+                        : $"{Model.RankingDiscards} worst {(Model.RankingDiscards == 1 ? "score" : "scores")} excluded"
+                            + (Model.TemporaryDiscard ? ", one more than the series excludes, for this division only (SHRS 4.3)." : "."))
+                    Ties by the SHRS tie-break. A score changed by a protest after this division doesn't move a boat between fleets: move it by hand.
+                </p>
+                <table class="table table-sm small mb-0 w-auto">
+                    <thead>
+                        <tr><th scope="col">Rank</th><th scope="col">Boat</th><th scope="col">Points</th><th scope="col">Excluded</th><th scope="col">Fleet</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Ranking)
+                        {
+                            <tr>
+                                <td>@row.Rank</td>
+                                <th scope="row">@row.Label</th>
+                                <td>@row.Total.ToString("0.##")</td>
+                                <td>@String.Join(", ", row.Excluded)</td>
+                                <td>@row.Fleet@(row.Withdrawn ? " (withdrawn)" : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+
+    @if (Model.Heats.Count > 0)
+    {
+        <form method="post" asp-action="Divide" class="card mb-3">
+            <input type="hidden" name="seriesId" value="@Model.SeriesId" />
+            @if (Model.IsShrs)
+            {
+                <input type="hidden" name="Method" value="@Model.Method" />
+                <input type="hidden" name="Finals" value="@(shrsFinals ? "true" : "false")" />
+                <input type="hidden" name="Ahead" value="@(Model.ShrsKind == ShrsDivisionKind.Planned ? "true" : "false")" />
+                @foreach (var id in Model.Query.Withdraw)
+                {
+                    <input type="hidden" name="Withdraw" value="@id" />
+                }
+            }
+            <input type="hidden" name="Schedule" value="@Model.Schedule" />
+            <input type="hidden" name="Heats" value="@Model.HeatCount" />
+            <input type="hidden" name="FleetId" value="@Model.FleetId" />
+            @foreach (var boat in Model.SeededBoats)
+            {
+                <input type="hidden" name="Seeded" value="@boat.Id" />
+            }
+            @if (Model.Query.WithdrawChosen)
+            {
+                <input type="hidden" name="WithdrawChosen" value="true" />
+                @foreach (var id in Model.Query.Withdraw)
+                {
+                    <input type="hidden" name="Withdraw" value="@id" />
+                }
+            }
+            @foreach (var id in Model.Query.Returning)
+            {
+                <input type="hidden" name="Returning" value="@id" />
+            }
+            <div class="card-header py-2 d-flex flex-wrap align-items-center gap-2">
+                <h2 class="h5 mb-0 me-auto">The @(placeWord)s</h2>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-empty-heats>Empty the @(placeWord)s</button>
+            </div>
+            <div class="card-body py-2">
+                <p class="small text-muted mb-2">
+                    Use a boat's list to move it, or add boats under a @placeWord by sail number or name, or paste a
+                    list: they move to the end of it, from wherever they are. To use your own @placeWord lists, empty
+                    the @(placeWord)s, then paste each one. @(Model.IsShrs ? "" : $"{Model.RaceLabel}s sail from the lowest up.")
+                </p>
+                <div class="row g-2">
+                    @for (int i = 0; i < Model.Heats.Count; i++)
+                    {
+                        var heat = Model.Heats[i];
+                        var sailsFirst = !Model.IsShrs && i == Model.Heats.Count - 1 && Model.Heats.Count > 1;
+                        <div class="col-12 col-sm-6 col-lg-4" data-place-box>
+                            <div class="small fw-bold mb-1">
+                                @(heat.Title ?? $"{Model.RaceLabel} {heat.StartName}")
+                                <span class="fw-normal text-muted" data-place-count data-sails-first="@(sailsFirst ? "true" : "false")">@CountText(heat.Count, sailsFirst)</span>
+                            </div>
+                            <ol class="list-group list-group-numbered heat-division-list" data-place="@i">
+                                @foreach (var boat in heat.Boats)
+                                {
+                                    await BoatRow(boat, i.ToString(), placeNames);
+                                }
+                            </ol>
+                            <partial name="_HeatDivisionPicker" model="@(heat.Title ?? $"{Model.RaceLabel} {heat.StartName}")" />
+                        </div>
+                    }
+                    @if (showWithdrawn)
+                    {
+                        <div class="col-12 col-sm-6 col-lg-4" data-place-box>
+                            <div class="small fw-bold mb-1">
+                                Withdrawn
+                                <span class="fw-normal text-muted" data-place-count data-sails-first="false">@CountText(Model.WithdrawnBoats.Count, false)</span>
+                            </div>
+                            <ol class="list-group heat-division-list" data-place="@HeatDivisionForm.WithdrawnKey">
+                                @foreach (var boat in Model.WithdrawnBoats)
+                                {
+                                    await BoatRow(boat, HeatDivisionForm.WithdrawnKey, placeNames);
+                                }
+                            </ol>
+                            <div class="form-text">Enter them as WDN in the lowest @heatWord.</div>
+                            <partial name="_HeatDivisionPicker" model="@("Withdrawn")" />
+                        </div>
+                    }
+                    <div class="col-12 col-sm-6 col-lg-4" data-place-box>
+                        <div class="small fw-bold mb-1">
+                            Not in a @placeWord
+                            <span class="fw-normal text-muted" data-place-count data-sails-first="false">@CountText(Model.UnplacedBoats.Count, false)</span>
+                        </div>
+                        <ol class="list-group heat-division-list" data-place="">
+                            @foreach (var boat in Model.UnplacedBoats)
+                            {
+                                await BoatRow(boat, "", placeNames);
+                            }
+                        </ol>
+                        <div class="form-text">The fleet's boats not in a @placeWord: late entries, and boats you took out.</div>
+                    </div>
+                </div>
+                <div class="row g-2 align-items-end mt-1">
+                    @if (!Model.ReplacesExisting)
+                    {
+                        <div class="col-7 col-sm-4">
+                            <label class="form-label small mb-0" for="Date">Date</label>
+                            <input class="form-control form-control-sm" id="Date" name="Date" type="date"
+                                   value="@Model.Date.ToString("yyyy-MM-dd")" required />
+                        </div>
+                    }
+                    <div class="col-12 col-sm-auto">
+                        <button type="submit" class="btn btn-primary">@(shrsFinals ? $"Create {Model.TargetTitle} with these fleets" : $"Confirm the {heatWord}s for {targetName}")</button>
+                    </div>
+                    <div class="col-12">
+                        <div class="alert alert-warning small py-1 px-2 mb-0" role="status" data-unplaced-warning
+                             data-race-word="@targetName" data-heat-word="@placeWord"
+                             hidden="@(Model.UnplacedBoats.Count == 0)">@UnplacedText(Model.UnplacedBoats.Count)</div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    }
+</div>
+
+@* The boats the page can add and paste: no other text becomes a boat. *@
+<script type="application/json" id="heatDivisionBoats">@Json.Serialize(Model.FleetBoats.Select(b => new { id = b.Id, label = b.Label, sailNumber = b.Key, alternativeSailNumber = b.AlternativeKey }))</script>
+
+@await Html.PartialAsync("_boatPickerPrompt")
+
+@section Scripts {
+    <script src="~/vendor/devbridge-autocomplete/jquery.autocomplete.js"></script>
+    <script src="~/js/heatDivision.min.js" asp-append-version="true"></script>
+}

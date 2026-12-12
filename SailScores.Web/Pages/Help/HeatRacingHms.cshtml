@@ -1,0 +1,179 @@
+@page
+@model SailScores.Web.Pages.Help.HeatRacingHmsModel
+@{
+    Layout = "/Pages/Help/_HelpLayout.cshtml";
+    ViewData["Title"] = "Scoring an HMS event";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<partial name="_AvailableOnRequest" model="@("HMS heat racing")" />
+
+<p class="lead">
+    The MYA Heat Management System (HMS) sails a large fleet in heats, with the leaders of each
+    heat moving up to the heat above. SailScores divides the fleet, marks the boats moving up and
+    scores the event under HMS 2022.
+</p>
+<p>
+    The rules are at
+    <a href="https://www.mya-uk.org.uk/kb/mya-heat-management-system-hms-current/" rel="noopener">mya-uk.org.uk</a>.
+</p>
+
+<section class="mt-4">
+    <h2 class="h4">Terms</h2>
+    <p>
+        A <strong>race</strong> is one round of the event: every boat sails once, or more if it
+        moves up. Each race is sailed in <strong>heats</strong>: A is the top heat, then B, C and
+        so on. Heats sail from the lowest up, so with three heats, C sails first. Each heat is
+        entered like an ordinary SailScores race, and the results combine the heats into one
+        result per boat for the HMS race.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Set up the event</h2>
+    <ol>
+        <li>
+            <strong>Once per club:</strong> in Club Settings &gt; Scoring Systems, create a system
+            with <strong>HMS 2022</strong> as its parent. It has the HMS discards and score codes,
+            including <strong>WDN</strong> for a boat withdrawn from a race (HMS 1.3). Later
+            events can reuse the same scoring system.
+        </li>
+        <li>
+            Create a regatta as usual (see <a asp-page="/Help/CreatingARegatta">Creating A Regatta</a>)
+            selecting the club's HMS scoring system. The regatta page is public from the start, so
+            its link can go in the notice of race.
+        </li>
+        <li>
+            Add a fleet for each class sailing heats, and add boats as they register. Each fleet is
+            scored on its own. Usually HMS events have one fleet (one class) per regatta.
+        </li>
+    </ol>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">On race day</h2>
+    <p>
+        Check the fleet against the boats that came: every boat in the fleet is part of the event.
+        Take out boats that didn't come and add late entries. A boat left in the fleet is DNC in
+        Race 1.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Results from another system</h2>
+    <p>
+        If the heats were run in another system or on paper, you don't need to divide the fleet.
+        On <strong>Races and heats</strong>, use <strong>Add Race N</strong> for each race, then
+        enter each heat with the boats that sailed in it. SailScores scores the event the same way.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Race 1: seed the heats</h2>
+    <p>From the fleet on the regatta page, or <strong>Races and heats</strong>, choose <strong>Divide the fleet for Race 1</strong>.</p>
+    <ol>
+        <li>Pick the fleet and the number of heats. The counts offered are those the HMS schedules list for the fleet's size.</li>
+        <li>
+            <strong>Seeding</strong> is optional: add the strongest boats from earlier results,
+            strongest first, by typing or pasting sail numbers. The rest follow by sail number.
+        </li>
+        <li>
+            Choose <strong>Deal the heats</strong>. Boats are dealt A, B, C, C, B, A&hellip; so
+            each heat gets a mix of abilities (HMS 2.1). Move a boat with the list beside it, or
+            add boats under a heat as on the race form.
+        </li>
+        <li>Set the date and choose <strong>Confirm the heats for Race 1</strong>.</li>
+    </ol>
+    <p>
+        Have your own heat lists? Deal the heats, choose <strong>Empty the heats</strong>, and
+        paste each heat's sail numbers under it.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Enter each heat</h2>
+    <ol>
+        <li>On <strong>Races and heats</strong>, choose <strong>Enter results</strong> next to the heat, lowest first.</li>
+        <li>
+            The boats scheduled for the heat are outlined on the quick-add buttons. Enter them in
+            finishing order, then give the rest a code. Enter every scheduled boat, including DNC.
+        </li>
+        <li>Save. The heat is <strong>Preliminary</strong> until you mark the race not preliminary.</li>
+    </ol>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Race 2 and later: promotion</h2>
+    <ol>
+        <li>
+            Choose <strong>Divide the fleet for Race 2</strong> and pick the schedule (A4, A6, B4,
+            B6): 4 or 6 boats move up. Race 2's heats come from Race 1's places (HMS 3.1); later
+            races' from the race before's points (HMS 3.5).
+        </li>
+        <li>
+            <strong>Withdrawals (HMS 1.3):</strong> boats DNC in the lowest heat of the race before
+            are listed, and ticked when the lowest heat would be too small. Untick any the race
+            committee keeps. Withdrawn boats are entered as WDN. A boat that comes back joins the
+            end of the lowest heat.
+        </li>
+        <li>A tie split by a heat boundary is reported for the race committee to settle. Move the lines to match.</li>
+        <li>Confirm. Until a heat has results you can divide again, and the new heats replace them.</li>
+    </ol>
+    <p>Then enter the heats from the lowest up:</p>
+    <ul>
+        <li>The lowest heat's form lists the withdrawn boats to enter as WDN.</li>
+        <li>
+            The form says how many finishers move up. In the heat above they're first on the
+            buttons, marked <span class="badge text-bg-warning">UP</span>. Their lower result is
+            kept but not scored: a boat is scored in the highest heat it sailed.
+        </li>
+        <li>If a boat moving up gets a penalty before the heat above has results, the next boat moves up instead, and the form says so.</li>
+    </ul>
+    <p>Places run on across the heats: heat A's places first, then heat B's boats that didn't move up, and so on (HMS 3.3).</p>
+    <p>
+        Each race's card on Races and heats has <strong>Settings</strong>, for how its heats are
+        scored and how many boats are promoted. Change them only to correct a mistake or when the
+        race committee changes schedule (HMS 1.1(c)).
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Check and mark not preliminary</h2>
+    <p>
+        Once a race has results, its card on Races and heats lists checks: problems in red, such
+        as a scheduled boat with no result or a boat in two heats, and notes in gray, such as a
+        boat moved up out of order.
+    </p>
+    <p>
+        When every heat has results, the race's page shows the checks again with a
+        <strong>Mark as not preliminary</strong> button. Its heats then change from Preliminary to
+        Raced, and the results lose their preliminary notice. The checks don't stop you: you
+        decide. To do every race whose heats all have results at once, use
+        <strong>Mark Races 1&ndash;3 not preliminary</strong> at the top of Races and heats.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">The fleet board</h2>
+    <p>
+        The <strong>Fleet board</strong> is a public page for competitors and the race committee.
+        It shows the current race's heats in sailing order: finished heats with their boats moving
+        up, the heat sailing now, the next heat, and the boats scheduled in each. It updates every
+        30 seconds. While heats are still to sail, the series and regatta pages show a
+        <strong>Fleet board: heats live</strong> button.
+    </p>
+    <p>
+        For a public screen on shore, choose <strong>Show on a screen</strong>, then <strong>Full screen</strong>:
+        large type with just the heat sailing and the next one.
+    </p>
+</section>
+
+<section class="mt-4">
+    <h2 class="h4">Results</h2>
+    <ul>
+        <li>The results have one column per race, with the heat letter beside each score. Discards, totals and ties follow HMS.</li>
+        <li>Each race header links to the race's page: every heat's finishing order side by side.</li>
+        <li>Competitor stats count each race once, with the boat's place in the race.</li>
+    </ul>
+</section>

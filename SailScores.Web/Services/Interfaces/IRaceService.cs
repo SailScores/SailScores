@@ -19,7 +19,14 @@ public interface IRaceService
         Guid? seriesId,
         Guid? fleetId = null,
         bool includeInactive = false);
+    Task<RaceWithOptionsViewModel> GetNextRaceWithOptions(
+        string clubInitials,
+        Guid previousRaceId,
+        bool includeInactive = false);
     Task SaveAsync(RaceWithOptionsViewModel race);
+    // After SaveAsync: one for each of the race's series whose scoring system doesn't
+    // define one of the race's codes.
+    Task<IList<RaceScoreCodeWarning>> GetScoreCodeWarningsAsync(RaceWithOptionsViewModel race);
     Task Delete(Guid id, string userName);
     Task AddOptionsToRace(RaceWithOptionsViewModel raceWithOptions, bool includeInactive = false);
     Task<Season> GetCurrentSeasonAsync(string clubInitials);

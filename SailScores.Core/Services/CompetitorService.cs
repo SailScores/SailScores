@@ -516,6 +516,18 @@ public class CompetitorService : ICompetitorService
             .ConfigureAwait(false);
         _dbContext.CompetitorFieldValues.RemoveRange(customFieldValues);
 
+        var entries = await _dbContext.RaceEntries
+            .Where(e => e.CompetitorId == competitorId)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        _dbContext.RaceEntries.RemoveRange(entries);
+
+        var memberships = await _dbContext.TeamMembers
+            .Where(m => m.CompetitorId == competitorId)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        _dbContext.TeamMembers.RemoveRange(memberships);
+
         _dbContext.Competitors.Remove(dbComp);
         await _dbContext.SaveChangesAsync()
             .ConfigureAwait(false);

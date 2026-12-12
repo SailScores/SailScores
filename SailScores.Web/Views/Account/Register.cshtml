@@ -7,7 +7,7 @@
 @inject AppSettingsService AppSettingsService
 @{
     ViewData["Title"] = "Register";
-    var loginProviders = AppSettingsService.IsExternalAuthenticationEnabled()
+    var loginProviders = AppSettingsService.IsExternalRegistrationEnabled()
         ? (await SignInManager.GetExternalAuthenticationSchemesAsync()).ToList()
         : new List<AuthenticationScheme>();
 }

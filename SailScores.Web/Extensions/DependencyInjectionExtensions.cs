@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SailScores.Web.Resources;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Services.ShareStories;
 
 namespace SailScores.Web.Extensions;
 
@@ -13,8 +14,17 @@ public static class DependencyInjectionExtensions
     {
         services.AddScoped<IClubService, ClubService>();
         services.AddScoped<ISeriesService, SeriesService>();
+        services.AddScoped<ISeriesShareService, SeriesShareService>();
+        services.AddScoped<IRegattaShareService, RegattaShareService>();
+        services.AddShareStories();
+        services.AddScoped<ISeriesShareImageService, SeriesShareImageService>();
+        services.AddSingleton<ISeriesShareImageRenderer, SeriesShareImageRenderer>();
+        services.AddSingleton<SeriesShareImageCache>();
         services.AddScoped<IFleetService, FleetService>();
         services.AddScoped<IRaceService, RaceService>();
+        services.AddScoped<IRaceSetPageService, RaceSetPageService>();
+        services.AddScoped<ITeamPageService, TeamPageService>();
+        services.AddScoped<IHeatDivisionPageService, HeatDivisionPageService>();
         services.AddScoped<ICompetitorService, CompetitorService>();
         services.AddScoped<IAuthorizationService, AuthorizationService>();
         services.AddScoped<IBoatClassService, BoatClassService>();

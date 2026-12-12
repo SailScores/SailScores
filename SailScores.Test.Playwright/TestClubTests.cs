@@ -51,8 +51,7 @@ public class TestClubTests
         var page = await browser.NewPageAsync();
         await LoginAndGoToHiddenTestClubAsync(page);
 
-        await page.Locator("a:has-text('Admin page')").ClickAsync();
-        await ExpandSectionAsync(page, "classes");
+        await GoToClubSettingsAsync(page);
         var createLink = page.Locator("a:has-text('New Class')");
         await createLink.ClickAsync();
         var className = $"AutoTest Class {DateTime.Now.ToString("yyyyMMdd Hmmss")}";
@@ -71,9 +70,8 @@ public class TestClubTests
         var page = await browser.NewPageAsync();
         await LoginAndGoToHiddenTestClubAsync(page);
 
-        await page.Locator("a:has-text('Admin page')").ClickAsync();
-        await ExpandSectionAsync(page, "competitors");
-        await page.Locator("a:has-text('Competitor page')").ClickAsync();
+        await GoToScorekeepingAsync(page);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Competitors", Exact = true }).ClickAsync();
         var createLink = page.Locator("a:has-text('Create')");
         await createLink.ClickAsync();
         var compName = $"AutoTest Comp {DateTime.Now.ToString("yyyyMMdd Hmmss")}";
@@ -100,7 +98,7 @@ public class TestClubTests
         var page = await browser.NewPageAsync();
         await LoginAndGoToHiddenTestClubAsync(page);
 
-        await page.Locator("a:has-text('Admin page')").ClickAsync();
+        await GoToScorekeepingAsync(page);
         await ExpandSectionAsync(page, "fleets");
         var createLink = page.Locator("a:has-text('New Fleet')");
         await createLink.ClickAsync();
@@ -130,8 +128,7 @@ public class TestClubTests
         var page = await browser.NewPageAsync();
         await LoginAndGoToHiddenTestClubAsync(page);
 
-        await page.Locator("a:has-text('Admin page')").ClickAsync();
-        await ExpandSectionAsync(page, "seasons");
+        await GoToClubSettingsAsync(page);
         var createLink = page.Locator("a:has-text('New Season')");
         await createLink.ClickAsync();
         var startDate = DateTime.Today.AddYears(1);
@@ -159,7 +156,7 @@ public class TestClubTests
 
         var seriesName = $"Test Series {DateTime.Now.ToString("yyyyMMdd Hmmss")}";
 
-        await page.Locator("a:has-text('Admin page')").ClickAsync();
+        await GoToScorekeepingAsync(page);
         await ExpandSectionAsync(page, "series");
         var createLink = page.Locator("a:has-text('New Series')");
         await createLink.ClickAsync();
@@ -183,7 +180,7 @@ public class TestClubTests
         await LoginAndGoToHiddenTestClubAsync(page);
 
         var regattaName = $"Test Regatta {DateTime.Now.ToString("yyyyMMdd Hmmss")}";
-        await page.Locator("a:has-text('Admin page')").ClickAsync();
+        await GoToScorekeepingAsync(page);
         await ExpandSectionAsync(page, "regattas");
         var createLink = page.Locator("a:has-text('New Regatta')");
         await createLink.ClickAsync();
@@ -193,7 +190,7 @@ public class TestClubTests
         await page.Locator("input[value='Create']").ClickAsync();
         await page.Locator("a:has-text('Edit Regatta')").ClickAsync();
         await page.Locator("input[value='Save']").ClickAsync();
-        await page.Locator("a:has-text('Club Admin')").ClickAsync();
+        await GoToScorekeepingAsync(page);
         var deleteButton = await GetAdminSectionDeleteLinkAsync(page, "regattas", regattaName);
         await deleteButton.ClickAsync();
         await page.Locator("input[value='Delete']").ClickAsync();
@@ -255,16 +252,26 @@ public class TestClubTests
         await page.CloseAsync();
     }
 
-    private async Task ExpandSectionAsync(IPage page, string sectionName)
+    private static async Task GoToScorekeepingAsync(IPage page)
     {
-        await GetAdminSectionToggleAsync(page, sectionName).ClickAsync();
-        await page.WaitForTimeoutAsync(300);
+        await page.GetByRole(AriaRole.Link, new() { Name = "Scorekeeping", Exact = true }).ClickAsync();
     }
 
-    private ILocator GetAdminSectionToggleAsync(IPage page, string sectionName)
+    private static async Task GoToClubSettingsAsync(IPage page)
     {
-        var buttonText = char.ToUpper(sectionName[0]) + sectionName.Substring(1);
-        return page.Locator($"button:has-text('{buttonText}')");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Club Settings", Exact = true }).ClickAsync();
+    }
+
+    // Series, fleets and regattas are tabs on Scorekeeping. Lists on Club Settings
+    // (classes, seasons and so on) are always open, so they have no tab to click.
+    private static async Task ExpandSectionAsync(IPage page, string sectionName)
+    {
+        var tab = page.Locator($"#tab-{sectionName}");
+        if (await tab.CountAsync() > 0)
+        {
+            await tab.ClickAsync();
+            await page.WaitForTimeoutAsync(300);
+        }
     }
 
     private async Task<ILocator> GetAdminSectionItemContainerAsync(

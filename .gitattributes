@@ -3,6 +3,9 @@
 ###############################################################################
 * text=auto
 
+# libman restores these with LF; check them out the same way so restores don't show as changes
+SailScores.Web/wwwroot/vendor/** eol=lf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

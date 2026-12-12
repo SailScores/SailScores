@@ -74,7 +74,7 @@ public class AdminController : Controller
             if (!ModelState.IsValid)
             {
                 var club = await _adminService.GetClubForEdit(clubInitials);
-                clubAdmin.Seasons = club.Seasons;
+                CopySettingsLists(clubAdmin, club);
                 clubAdmin.ScoringSystemOptions = club.ScoringSystemOptions;
                 clubAdmin.SpeedUnitOptions = club.SpeedUnitOptions;
                 clubAdmin.TemperatureUnitOptions = club.TemperatureUnitOptions;
@@ -95,7 +95,7 @@ public class AdminController : Controller
             {
                 ModelState.AddModelError("LogoFile", $"Error processing logo file: {ex.Message}");
                 var club = await _adminService.GetClubForEdit(clubInitials);
-                clubAdmin.Seasons = club.Seasons;
+                CopySettingsLists(clubAdmin, club);
                 clubAdmin.ScoringSystemOptions = club.ScoringSystemOptions;
                 clubAdmin.SpeedUnitOptions = club.SpeedUnitOptions;
                 clubAdmin.TemperatureUnitOptions = club.TemperatureUnitOptions;
@@ -127,13 +127,22 @@ public class AdminController : Controller
         catch
         {
             var club = await _adminService.GetClubForEdit(clubInitials);
-            clubAdmin.Seasons = club.Seasons;
+            CopySettingsLists(clubAdmin, club);
             clubAdmin.ScoringSystemOptions = club.ScoringSystemOptions;
             clubAdmin.SpeedUnitOptions = club.SpeedUnitOptions;
             clubAdmin.TemperatureUnitOptions = club.TemperatureUnitOptions;
             clubAdmin.HandicapSystemOptions = club.HandicapSystemOptions;
             return View(clubAdmin);
         }
+    }
+
+    private static void CopySettingsLists(AdminEditViewModel target, AdminViewModel source)
+    {
+        target.BoatClasses = source.BoatClasses;
+        target.Seasons = source.Seasons;
+        target.ScoringSystems = source.ScoringSystems;
+        target.Users = source.Users;
+        target.HandicapSystems = source.HandicapSystems;
     }
 
     [HttpPost]

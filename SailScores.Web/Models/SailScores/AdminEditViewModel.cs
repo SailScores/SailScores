@@ -32,6 +32,9 @@ public class AdminEditViewModel
     public bool IsHidden { get; set; }
     public bool ShowClubInResults { get; set; }
 
+    [Display(Name = "Show results in link previews")]
+    public bool ShowResultsInLinkPreviews { get; set; } = true;
+
     [Display(Name = "Show Calendar in Navigation")]
     public bool ShowCalendarInNav { get; set; }
 
@@ -51,7 +54,11 @@ public class AdminEditViewModel
 
     public String Url { get; set; }
 
+    public IList<BoatClassDeleteViewModel> BoatClasses { get; set; }
     public IList<SeasonDeleteViewModel> Seasons { get; set; }
+    public IList<ScoringSystemDeleteViewModel> ScoringSystems { get; set; }
+    public IList<UserViewModel> Users { get; set; }
+    public IList<HandicapSystemSummary> HandicapSystems { get; set; }
 
     public string DefaultScoringSystemName { get; set; }
     public Guid? DefaultScoringSystemId { get; set; }

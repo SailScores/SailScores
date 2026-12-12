@@ -14,6 +14,10 @@ namespace SailScores.Api.Dtos.Public
         [StringLength(20)]
         public string Code { get; set; }
 
+        // In a RaceSet: the start the boat was scored in (HMS: its heat, "B").
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string StartName { get; set; }
+
         public decimal? ScoreValue { get; set; }
 
         public decimal? PerfectScoreValue { get; set; }

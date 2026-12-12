@@ -14,6 +14,8 @@ class TestHelper
         return new ConfigurationBuilder()
             .SetBasePath(outputPath)
             .AddJsonFile("appsettings.json", optional: true)
+            .AddJsonFile("appSettings.Local.json", optional: true)
+            .AddEnvironmentVariables("SAILSCORES_TEST_")
             .Build();
     }
 

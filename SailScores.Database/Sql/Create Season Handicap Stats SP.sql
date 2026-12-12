@@ -111,6 +111,8 @@ BEGIN
         WHERE r.ClubId = @ClubId
           AND sc.ElapsedTime IS NOT NULL
           AND sc.Code IS NULL          -- only finishers
+          -- RaceSet starts (HMS heats) are left out: their places are within the heat.
+          AND r.RaceSetId IS NULL
           AND NOT EXISTS (
               SELECT 1 FROM ExcludedRaces er WHERE er.RaceId = r.Id
           )

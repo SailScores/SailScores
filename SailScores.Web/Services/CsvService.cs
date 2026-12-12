@@ -143,13 +143,21 @@ public class CsvService : ICsvService, IDisposable
             {
                 sb.Append(GetEscapedValue("Aband"));
             }
+            else if (series.FlatResults.GetScore(comp, race) is not { } raceScore)
+            {
+                // No score in this column: an SHRS finals race the boat's fleet didn't sail.
+            }
             else
             {
-                var raceScore = series.FlatResults.GetScore(comp, race);
                 var cellSb = new StringBuilder();
                 cellSb.Append(raceScore.Code);
                 cellSb.Append(" ");
                 cellSb.Append((raceScore.ScoreValue ?? raceScore.Place)?.ToString("N1"));
+                if (!String.IsNullOrEmpty(raceScore.StartName))
+                {
+                    cellSb.Append(' ');
+                    cellSb.Append(raceScore.StartName);
+                }
                 if (series.FlatResults.IsPercentSystem && raceScore.Place.HasValue)
                 {
                     cellSb.Append(" (");

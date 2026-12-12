@@ -7,6 +7,8 @@
 @{
     ViewBag.Title = Model.ClubInitials + " " + localizer.GetFullRaceName(Model.Item);
     ViewData["MetaDescription"] = $"{Model.ClubInitials} {localizer.GetFullRaceName(Model.Item)} Race Results";
+    ViewData["ogTitle"] = ViewData["MetaDescription"];
+    ViewData["ogDescription"] = Model.Item.LinkPreviewDescription;
     Layout = "_ClubLayout";
     var incomingReturnUrl = ViewData["ReturnUrl"] as string;
     var returnUrl = incomingReturnUrl;
@@ -46,6 +48,12 @@
             <h4>
                 @Model.Item.Fleet?.Name
             </h4>
+            @if (Model.Item.RaceSetId.HasValue)
+            {
+                <p class="mb-1">
+                    <a asp-controller="RaceSet" asp-action="Details" asp-route-id="@Model.Item.RaceSetId">All heats and the race result</a>
+                </p>
+            }
             <div class="mt-2">
                 @if (Model.Item.StartTime.HasValue)
                 {

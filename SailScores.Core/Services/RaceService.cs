@@ -116,7 +116,9 @@ namespace SailScores.Core.Services
                         .ToList(),
                     Series = r.SeriesRaces
                         .Select(sr => new RaceSummarySeries { UrlName = sr.Series.UrlName, Name = sr.Series.Name })
-                        .ToList()
+                        .ToList(),
+                    RaceSetNumber = r.RaceSet == null ? null : r.RaceSet.Number,
+                    StartRank = r.StartRank
                 })
                 .AsSplitQuery()
                 .ToListAsync()
@@ -336,7 +338,7 @@ namespace SailScores.Core.Services
 
             dbRace.Name = race.Name;
             dbRace.Order = race.Order;
-            dbRace.Date = race.Date ?? DateTime.Today;
+            dbRace.Date = race.Date?.Date ?? DateTime.Today;
             dbRace.Description = race.Description;
             dbRace.State = race.State;
             dbRace.TrackingUrl = race.TrackingUrl;

@@ -8,6 +8,19 @@
 <h2>Create a Fleet</h2>
 
 <h4>@(Model.Regatta != null ? " for " + Model.Regatta.Name : "")</h4>
+@if (Model.IsTeamRacing)
+{
+    <div class="alert alert-info small py-2" role="note">
+        Team racing: one fleet holds every team's boats. Split them into teams afterwards, on the
+        regatta's Team Racing page.
+    </div>
+}
+@if (Model.IsShrs)
+{
+    <div class="alert alert-info small py-2" role="note">
+        One fleet per class. It will later be divided to Gold, Silver, and others if needed.
+    </div>
+}
 <hr />
 <div class="row">
     <div class="col-lg-6 col-md-8">
@@ -64,7 +77,14 @@
                 <label asp-for="FleetType" class="control-label"></label>
                 @if (Model.Regatta != null)
                 {
-                        <small>For a regatta, usually set to 'Selected Boats'.</small>
+                    <a class="text-primary"
+                   data-bs-container="body"
+                   data-bs-toggle="popover"
+                   data-bs-placement="top"
+                   data-bs-trigger="focus hover"
+                   data-bs-content="For a regatta, usually Selected Boats.">
+                    <span class="far fa-question-circle"></span>
+                </a>
                 }
                 <select id="fleetType" asp-for="FleetType" class="form-select"
                         asp-items="(Html.GetEnumSelectList<SailScores.Api.Enumerations.FleetType>())"
@@ -86,29 +106,36 @@
                 <span asp-validation-for="BoatClassIds" class="text-danger"></span>
             </div>
             <div id="boatSelectGroup" class="mb-3">
-                <div class="row">
-                    <div class="col-8 col-md-6">
-                        <label asp-for="CompetitorIds" class="control-label">Competitors</label>
-                    </div>
-                    <div class="col-4 col-md-6">
-                        <button type="button" class="btn btn-outline-warning btn-sm" id="inactiveCompButton">
-                            Remove Inactive
-                        </button>
-                    </div>
-                </div>
+                <label asp-for="CompetitorIds" class="control-label">Competitors</label>
+                @if (Model.IsTeamRacing)
+                {
+                    <a class="text-primary"
+                   data-bs-container="body"
+                   data-bs-toggle="popover"
+                   data-bs-placement="top"
+                   data-bs-trigger="focus hover"
+                   data-bs-content="Choose the boats racing in the event. You can add more later.">
+                    <span class="far fa-question-circle"></span>
+                </a>
+                }
                 <select multiple asp-for="CompetitorIds" id="competitorIds" class="form-select form-select">
                     @foreach (var competitor in Model.CompetitorOptions)
                     {
-                        <option value="@competitor.Id" data-active="@competitor.IsActive">
+                        <option value="@competitor.Id"
+                                data-class-id="@competitor.BoatClassId"
+                                data-sail-number="@competitor.SailNumber"
+                                data-alt-sail-number="@competitor.AlternativeSailNumber" data-active="@competitor.IsActive">
                             @(!String.IsNullOrEmpty(competitor.SailNumber)? competitor.SailNumber : "")
                             - @competitor.Name (@competitor.BoatClass.Name)
                         </option>
                     }
                 </select>
                 <span asp-validation-for="CompetitorIds" class="text-danger"></span>
+                <partial name="_competitorFilter" model="Model" />
+                <partial name="_competitorPaste" />
             </div>
             <div id="compCreateGroup" class="mb-3">
-                <input id="createCompButton" type="button" value="Create New Competitor" class="btn btn-outline-primary btn-block" data-bs-toggle="modal" data-bs-target="#createCompetitor" />
+                <input id="createCompButton" type="button" value="Create New Competitor" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#createCompetitor" />
             </div>
             <div class="mb-3">
                 <input type="submit" value="Create" class="btn btn-primary" />
@@ -148,11 +175,6 @@
             }
         };
         checkFleetOptionVisibility();
-        function removeInactiveComps() {
-             $('#competitors option[data-active="False"]').remove();
-             // $('#competitors').selectpicker('refresh');
-        }
-        document.getElementById("inactiveCompButton").onclick = removeInactiveComps;
 
         // Character counter for NickName
         const nickNameInput = document.querySelector('input[id*="NickName"]');
@@ -168,6 +190,7 @@
     </script>
     
     <script src="~/js/fleetEditor.min.js" asp-append-version="true"></script>
+    <script src="~/js/fleetCompetitorFilterPage.min.js" asp-append-version="true"></script>
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
     <script src="~/vendor/bootstrap-select/js/bootstrap-select.min.js"></script>
     <script>

@@ -1,0 +1,11 @@
+@* Adds competitors to the Competitors list (#competitorIds) by pasted sail numbers. Goes under
+   the list on Fleet Create and Edit; Scripts/fleetCompetitorFilterPage.ts shows it and does the work. *@
+<div class="mt-2" data-competitor-paste hidden>
+    <label class="form-label small mb-0" for="competitorFilterPaste">Or paste sail numbers</label>
+    <div class="input-group input-group-sm">
+        <textarea class="form-control" id="competitorFilterPaste" rows="1" spellcheck="false"
+                  placeholder="A column from a spreadsheet" data-filter-paste></textarea>
+        <button type="button" class="btn btn-outline-secondary" data-filter-paste-add>Add</button>
+    </div>
+    <div class="small mt-1" role="status" data-filter-result></div>
+</div>

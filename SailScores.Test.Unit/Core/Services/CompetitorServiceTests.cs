@@ -204,5 +204,45 @@ namespace SailScores.Test.Unit.Core.Services
             Assert.Contains(result, c => c.Id == activeCompetitor.Id);
         }
 
+        [Fact]
+        public async Task DeleteCompetitorAsync_WithHeatEntries_RemovesThem()
+        {
+            var competitor = new SailScores.Database.Entities.Competitor { Id = Guid.NewGuid(), ClubId = _clubId, SailNumber = "E1", Name = "Entry only" };
+            _context.Competitors.Add(competitor);
+            _context.RaceEntries.Add(new SailScores.Database.Entities.RaceEntry
+            {
+                Id = Guid.NewGuid(),
+                RaceId = _context.Races.First().Id,
+                CompetitorId = competitor.Id,
+                Order = 1
+            });
+            await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            await _service.DeleteCompetitorAsync(competitor.Id);
+
+            Assert.False(_context.RaceEntries.Any(e => e.CompetitorId == competitor.Id));
+        }
+
+        [Fact]
+        public async Task DeleteCompetitorAsync_InATeam_RemovesTheMembership()
+        {
+            var competitor = new SailScores.Database.Entities.Competitor { Id = Guid.NewGuid(), ClubId = _clubId, SailNumber = "T1", Name = "Team boat" };
+            _context.Competitors.Add(competitor);
+            var team = new SailScores.Database.Entities.Team
+            {
+                Id = Guid.NewGuid(), ClubId = _clubId, RegattaId = _context.Regattas.First().Id, Name = "Red"
+            };
+            _context.Teams.Add(team);
+            _context.TeamMembers.Add(new SailScores.Database.Entities.TeamMember
+            {
+                Id = Guid.NewGuid(), TeamId = team.Id, CompetitorId = competitor.Id
+            });
+            await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            await _service.DeleteCompetitorAsync(competitor.Id);
+
+            Assert.False(_context.TeamMembers.Any(m => m.CompetitorId == competitor.Id));
+            Assert.True(_context.Teams.Any(t => t.Id == team.Id));
+        }
     }
 }

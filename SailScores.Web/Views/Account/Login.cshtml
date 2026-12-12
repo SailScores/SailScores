@@ -59,7 +59,6 @@
     </div>
     @if (loginProviders.Count > 0)
     {
-        var providerListText = string.Join(", ", loginProviders.Select(provider => provider.DisplayName ?? provider.Name));
         <div class="col-md-5 col-md-offset-1">
             <section>
                 <h4>Or</h4>
@@ -126,17 +125,9 @@
                         }
                     </div>
                 </form>
-                <div class="external-auth-help alert alert-info mt-3 mb-0" role="note">
-                    <h5 class="h6 mb-2">Sign in faster with @providerListText</h5>
-                    <p class="mb-2">
-                        If you already have a SailScores account, first sign in once with your SailScores email and
-                        password, then link your external provider in
-                        <span class="link-primary">My Account &gt; External logins.</span>
-                    </p>
-                    <p class="mb-0">
-                        After linking, you can use either method to sign in.
-                    </p>
-                </div>
+                <p class="text-muted small mt-3 mb-0">
+                    Have a SailScores login? You'll link it on the next page.
+                </p>
             </section>
         </div>
     }

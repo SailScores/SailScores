@@ -1,0 +1,42 @@
+@using Microsoft.Extensions.Localization
+@using SailScores.Web.Resources
+@inject IStringLocalizer<SharedResource> localizer
+@model TeamNextRaceViewModel
+
+@* Team racing's race button: Next Race opens the next scheduled race, with New Race in its menu;
+   plain New Race when nothing is scheduled. On the regatta's fleet, its Team Racing page and a
+   stage's page. *@
+@if (Model.NextRace != null)
+{
+    <div class="btn-group">
+        <a asp-controller="Race"
+           asp-action="Edit"
+           asp-route-id="@Model.NextRace.RaceId"
+           asp-route-returnUrl="@Model.ReturnUrl"
+           title="Race @Model.NextRace.Label"
+           class="btn @Model.ButtonClass">@localizer["Next Race"]</a>
+        <button type="button" class="btn @Model.ButtonClass dropdown-toggle dropdown-toggle-split"
+                data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="visually-hidden">More ways to add a race</span>
+        </button>
+        <ul class="dropdown-menu">
+            <li>
+                <a class="dropdown-item"
+                   asp-controller="Race"
+                   asp-action="Create"
+                   asp-route-regattaId="@Model.RegattaId"
+                   asp-route-seriesId="@Model.SeriesId"
+                   asp-route-returnUrl="@Model.ReturnUrl">@localizer["New Race"]</a>
+            </li>
+        </ul>
+    </div>
+}
+else
+{
+    <a asp-controller="Race"
+       asp-action="Create"
+       asp-route-regattaId="@Model.RegattaId"
+       asp-route-seriesId="@Model.SeriesId"
+       asp-route-returnUrl="@Model.ReturnUrl"
+       class="btn @Model.ButtonClass">@localizer["New Race"]</a>
+}

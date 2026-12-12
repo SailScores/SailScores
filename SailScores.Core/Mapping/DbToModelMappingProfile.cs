@@ -39,8 +39,10 @@ namespace SailScores.Core.Mapping
                 .ForMember(d => d.HideDncDiscards, o => o.MapFrom(s => (s.HideDncDiscards ?? false)))
                 .ForMember(d => d.ChildrenSeriesIds, o => o.MapFrom(s => s.ChildLinks.Select(cs => cs.ChildSeriesId).ToList()))
                 .ForMember(d => d.ParentSeriesIds, o => o.MapFrom(s => s.ParentLinks.Select(ps => ps.ParentSeriesId).ToList()))
+                .ForMember(d => d.RaceSets, o => o.Ignore())
                 .ReverseMap()
-                .ForMember(d => d.RaceSeries, o => o.Ignore());
+                .ForMember(d => d.RaceSeries, o => o.Ignore())
+                .ForMember(d => d.RaceSets, o => o.Ignore());
             CreateMap<Db.Fleet, Model.Fleet>()
                 .ForMember(d => d.Competitors, o => o.MapFrom(s => s.CompetitorFleets.Select(cf => cf.Competitor)))
                 .ForMember(d => d.BoatClasses, o => o.MapFrom(s => s.FleetBoatClasses.Select(fbc => fbc.BoatClass)))
@@ -57,6 +59,8 @@ namespace SailScores.Core.Mapping
                 .ForMember(d => d.Competitor, o => o.Ignore())
                 .ForMember(d => d.PresetScoreValue, o => o.Ignore())
                 .ReverseMap()
+                // Written by SeriesService when the RaceSet's series is scored.
+                .ForMember(d => d.RaceSetPlace, o => o.Ignore())
                 .ForSourceMember(s => s.PresetScoreValue, opt => opt.DoNotValidate())
                 // CorrectedTime and HandicapValue are computed at scoring time; not persisted.
                 .ForSourceMember(s => s.CorrectedTime, opt => opt.DoNotValidate())

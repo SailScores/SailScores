@@ -1,0 +1,93 @@
+@using System.Text.Json
+@model RaceWithOptionsViewModel
+
+@* A team race's two teams and flight. raceEditor.ts reads the teams from data-teams: once both
+   sides are chosen, the quick-add buttons show only their boats, and a boat from another team
+   is flagged. *@
+@{
+    var teamRace = Model.TeamRace;
+    var teamsJson = JsonSerializer.Serialize(
+        teamRace.Teams.Select(t => new { id = t.Id, name = t.Name, shortName = t.ShortName, memberIds = t.MemberIds }));
+    var portId = Model.PortTeamId ?? teamRace.PortTeamId;
+    var starboardId = Model.StarboardTeamId ?? teamRace.StarboardTeamId;
+    var flight = Model.Flight ?? teamRace.Flight;
+    var stageId = Model.StageSeriesId ?? teamRace.StageSeriesId;
+    // A new race chooses its stage; an edited race's series are on the Series list.
+    var chooseStage = teamRace.Stages.Count > 1 && Model.Id == Guid.Empty;
+    // A new race for a pairing that's scheduled points to the scheduled race.
+    var racesToSailJson = Model.Id != Guid.Empty ? "[]" : JsonSerializer.Serialize(
+        teamRace.RacesToSail.Select(r => new
+        {
+            label = r.Label,
+            portTeamId = r.PortTeamId,
+            starboardTeamId = r.StarboardTeamId,
+            stageId = r.StageSeriesId,
+            url = Url.Action("Edit", "Race", new { id = r.RaceId, returnUrl = ViewData["ReturnUrl"] as string })
+        }));
+}
+
+<fieldset class="card mb-3" id="teamRaceContext" data-teams="@teamsJson" data-races-to-sail="@racesToSailJson">
+    <legend class="h6 px-3 pt-2 mb-2">Teams</legend>
+    <div class="card-body pt-0 pb-2">
+        @if (teamRace.Teams.Count < 2)
+        {
+            <p class="small mb-0">
+                Set up the <a asp-controller="TeamRacing" asp-action="Index" asp-route-regattaId="@teamRace.RegattaId">teams</a> first.
+            </p>
+        }
+        else
+        {
+            <div class="row g-2 align-items-end">
+                @if (chooseStage)
+                {
+                    <div class="col-12">
+                        <label class="form-label small mb-0" for="stageSeriesId">Stage</label>
+                        <select class="form-select" id="stageSeriesId" name="StageSeriesId" required>
+                            @foreach (var stage in teamRace.Stages)
+                            {
+                                <option value="@stage.Id" selected="@(stage.Id == stageId)">@stage.Name</option>
+                            }
+                        </select>
+                        <span asp-validation-for="StageSeriesId" class="text-danger small"></span>
+                    </div>
+                }
+                <div class="col-12 col-sm">
+                    <label class="form-label small mb-0" for="portTeamId">Port</label>
+                    <select class="form-select" id="portTeamId" name="PortTeamId" required>
+                        <option value="">Choose a team</option>
+                        @foreach (var team in teamRace.Teams)
+                        {
+                            <option value="@team.Id" selected="@(team.Id == portId)">@team.Name</option>
+                        }
+                    </select>
+                </div>
+                @* Swaps the two teams on the form; nothing is saved until Save. *@
+                <div class="col-auto align-self-end">
+                    <button type="button" class="btn btn-sm btn-link px-1" id="swapTeamSides"
+                            title="Swap port and starboard" aria-label="Swap port and starboard">
+                        @* Up and down on a phone, where the two lists stack. *@
+                        <span class="fas fa-exchange-alt fa-rotate-90 d-sm-none" aria-hidden="true"></span>
+                        <span class="fas fa-exchange-alt d-none d-sm-inline" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <div class="col-12 col-sm">
+                    <label class="form-label small mb-0" for="starboardTeamId">Starboard</label>
+                    <select class="form-select" id="starboardTeamId" name="StarboardTeamId" required>
+                        <option value="">Choose a team</option>
+                        @foreach (var team in teamRace.Teams)
+                        {
+                            <option value="@team.Id" selected="@(team.Id == starboardId)">@team.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-sm-2">
+                    <label class="form-label small mb-0" for="flight">Flight</label>
+                    <input class="form-control" id="flight" name="Flight" type="number" min="1" max="999"
+                           value="@flight" />
+                </div>
+            </div>
+            <span asp-validation-for="PortTeamId" class="text-danger small"></span>
+            <div id="teamRaceWarning" class="small text-warning-emphasis mt-1" role="status"></div>
+        }
+    </div>
+</fieldset>

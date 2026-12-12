@@ -20,7 +20,20 @@ public class RaceBackup
     public string UpdatedBy { get; set; }
     public DateTime? StartTime { get; set; }
     public bool TrackTimes { get; set; }
-    
+    public decimal? CourseDistance { get; set; }
+
+    /// <summary>
+    /// RaceSet this race is a start of, with the start's name and rank in it (1 = top).
+    /// </summary>
+    public Guid? RaceSetId { get; set; }
+    public string StartName { get; set; }
+    public int? StartRank { get; set; }
+
+    /// <summary>
+    /// The flight the race is in, numbered in its series.
+    /// </summary>
+    public int? Flight { get; set; }
+
     /// <summary>
     /// Fleet ID reference.
     /// </summary>
@@ -35,7 +48,17 @@ public class RaceBackup
     /// Scores for this race.
     /// </summary>
     public IList<ScoreBackup> Scores { get; set; }
-    
+
+    /// <summary>
+    /// The boats a confirmed heat division scheduled in this race (an HMS heat).
+    /// </summary>
+    public IList<RaceEntryBackup> Entries { get; set; }
+
+    /// <summary>
+    /// The two teams sailing this race and their sides (team racing).
+    /// </summary>
+    public IList<RaceTeamBackup> Teams { get; set; }
+
     /// <summary>
     /// Series IDs this race is associated with.
     /// </summary>

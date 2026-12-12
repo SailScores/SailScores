@@ -23,6 +23,12 @@ namespace SailScores.Web.Controllers;
 public class AccountController : Controller
 {
     private const string RETURN_URL_NAME = "ReturnUrl";
+
+    /// <summary>
+    /// TempData key set when an external sign-in creates an account; the layout shows
+    /// _NewExternalAccountNotice once, on the next page.
+    /// </summary>
+    public const string NewExternalAccountProviderKey = "NewExternalAccountProvider";
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IEmailSender _emailSender;
@@ -367,11 +373,10 @@ public class AccountController : Controller
 
         if (result.Succeeded)
         {
-            // Refresh locally stored profile fields with any fresher data from the provider.
             var existingUser = await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
             if (existingUser != null)
             {
-                await RefreshUserProfileFromExternalLoginAsync(existingUser, info);
+                await FillBlankNamesFromExternalLoginAsync(existingUser, info);
                 await UpdateLastSuccessfulLoginAsync(existingUser);
             }
             _logger.LogInformation("User logged in with {Name} provider.", info.LoginProvider);
@@ -382,37 +387,133 @@ public class AccountController : Controller
             return RedirectToAction(nameof(Lockout));
         }
 
-        // The user has no external-login record yet.
-        // Auto-link to an existing local account if the email matches.
-        var email = info.Principal.FindFirstValue(ClaimTypes.Email);
-        if (!string.IsNullOrEmpty(email))
+        // Not linked to any account. Ask for a SailScores login to link before offering a new
+        // account, so people who've used SailScores before don't end up with a second one.
+        // A matching email is never linked without the password: SailScores doesn't confirm
+        // emails at registration, and not every provider verifies the email it sends.
+        return RedirectToAction(nameof(ExternalLoginLink), new { returnUrl });
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> ExternalLoginLink(string returnUrl = null)
+    {
+        if (!_appSettingsService.IsExternalAuthenticationEnabled())
         {
-            var localUser = await _userManager.FindByEmailAsync(email);
-            if (localUser != null)
-            {
-                // Link the external provider to the existing account and sign in.
-                var addResult = await _userManager.AddLoginAsync(localUser, info);
-                if (addResult.Succeeded)
-                {
-                    await RefreshUserProfileFromExternalLoginAsync(localUser, info);
-                    await _signInManager.SignInAsync(localUser, isPersistent: false);
-                    await UpdateLastSuccessfulLoginAsync(localUser);
-                    _logger.LogInformation(
-                        "Linked {Provider} external login to existing account for {Email}.",
-                        info.LoginProvider, email);
-                    return RedirectToLocal(returnUrl);
-                }
-                // AddLoginAsync can fail if the login is already linked to a different account.
-                foreach (var error in addResult.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-            }
+            return NotFound();
         }
 
-        // No existing account — ask the user to confirm / complete their profile.
+        var info = await _signInManager.GetExternalLoginInfoAsync();
+        if (info == null)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
         ViewData[RETURN_URL_NAME] = returnUrl;
-        ViewData["LoginProvider"] = info.LoginProvider;
+        return View(await BuildExternalLoginLinkModelAsync(
+            info, info.Principal.FindFirstValue(ClaimTypes.Email)));
+    }
+
+    /// <summary>
+    /// Links the pending external sign-in to the SailScores account whose password is given,
+    /// then signs that account in.
+    /// </summary>
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExternalLoginLink(
+        ExternalLoginLinkViewModel model,
+        string returnUrl = null)
+    {
+        if (!_appSettingsService.IsExternalAuthenticationEnabled())
+        {
+            return NotFound();
+        }
+
+        var info = await _signInManager.GetExternalLoginInfoAsync();
+        if (info == null)
+        {
+            ErrorMessage = "Your sign-in expired. Please try again.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        ViewData[RETURN_URL_NAME] = returnUrl;
+        if (!ModelState.IsValid)
+        {
+            return View(await BuildExternalLoginLinkModelAsync(info, model.Email));
+        }
+
+        var user = await _userManager.FindByEmailAsync(model.Email);
+        if (user == null)
+        {
+            ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+            return View(await BuildExternalLoginLinkModelAsync(info, model.Email));
+        }
+
+        var check = await _signInManager.CheckPasswordSignInAsync(
+            user, model.Password, lockoutOnFailure: false);
+        if (check.IsLockedOut)
+        {
+            return RedirectToAction(nameof(Lockout));
+        }
+        if (!check.Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+            return View(await BuildExternalLoginLinkModelAsync(info, model.Email));
+        }
+
+        // An external sign-in skips two-factor, so linking one here on a password alone
+        // would let a password stand in for the second factor.
+        if (await _userManager.GetTwoFactorEnabledAsync(user))
+        {
+            ModelState.AddModelError(string.Empty,
+                $"Your account uses two-factor authentication. Log in, then link " +
+                $"{GetProviderDisplayName(info)} on your account page.");
+            return View(await BuildExternalLoginLinkModelAsync(info, model.Email));
+        }
+
+        var addResult = await _userManager.AddLoginAsync(user, info);
+        if (!addResult.Succeeded)
+        {
+            AddErrors(addResult);
+            return View(await BuildExternalLoginLinkModelAsync(info, model.Email));
+        }
+
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        await _signInManager.SignInAsync(user, isPersistent: false);
+        await UpdateLastSuccessfulLoginAsync(user);
+        _logger.LogInformation(
+            "User with ID {UserId} linked a {Provider} login after entering their password.",
+            user.Id, info.LoginProvider);
+        return RedirectToLocal(returnUrl);
+    }
+
+    /// <summary>
+    /// Shows the form that creates a new SailScores account for the pending external sign-in.
+    /// </summary>
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> ExternalLoginRegister(string returnUrl = null)
+    {
+        if (!_appSettingsService.IsExternalRegistrationEnabled())
+        {
+            return NotFound();
+        }
+
+        var info = await _signInManager.GetExternalLoginInfoAsync();
+        if (info == null)
+        {
+            return RedirectToAction(nameof(Login));
+        }
+
+        var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+        if (!string.IsNullOrEmpty(email) && await _userManager.FindByEmailAsync(email) != null)
+        {
+            return RedirectToAction(nameof(ExternalLoginLink), new { returnUrl });
+        }
+
+        ViewData[RETURN_URL_NAME] = returnUrl;
+        ViewData["LoginProvider"] = GetProviderDisplayName(info);
         var (firstName, lastName) = GetNamesFromExternalClaims(info.Principal);
         return View("ExternalLogin", new ExternalLoginViewModel
         {
@@ -427,7 +528,7 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ExternalLoginConfirmation(ExternalLoginViewModel model, string returnUrl = null)
     {
-        if (!_appSettingsService.IsExternalAuthenticationEnabled())
+        if (!_appSettingsService.IsExternalRegistrationEnabled())
         {
             return NotFound();
         }
@@ -458,7 +559,9 @@ public class AccountController : Controller
                 Email = model.Email,
                 FirstName = firstName,
                 LastName = lastName,
-                EnableAppInsights = model.EnableAppInsights
+                EnableAppInsights = model.EnableAppInsights,
+                CreatedUtc = DateTimeOffset.UtcNow,
+                EmailConfirmed = IsEmailVerifiedByProvider(info, model.Email)
             };
             var result = await _userManager.CreateAsync(user);
             if (result.Succeeded)
@@ -466,9 +569,20 @@ public class AccountController : Controller
                 result = await _userManager.AddLoginAsync(user, info);
                 if (result.Succeeded)
                 {
+                    if (!user.EmailConfirmed)
+                    {
+                        var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+                        var callbackUrl = Url.EmailConfirmationLink(user.Id, code, Request.Scheme);
+                        await _emailSender.SendEmailConfirmationAsync(model.Email, callbackUrl);
+                    }
+
                     await _signInManager.SignInAsync(user, isPersistent: false);
                     await UpdateLastSuccessfulLoginAsync(user);
                     _logger.LogInformation("User created an account using {Name} provider.", info.LoginProvider);
+
+                    // A new account has no clubs yet. If it's a second account by mistake, this
+                    // is the moment to say so, while the old login is easy to go back to.
+                    TempData[NewExternalAccountProviderKey] = GetProviderDisplayName(info);
 
                     // Redirect to profile update when placeholder names were used.
                     if (needsProfileUpdate)
@@ -480,6 +594,7 @@ public class AccountController : Controller
                 }
             }
             AddErrors(result);
+            ViewData["LoginProvider"] = GetProviderDisplayName(info);
         }
 
         ViewData[RETURN_URL_NAME] = returnUrl;
@@ -681,21 +796,79 @@ public class AccountController : Controller
     // ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Updates FirstName / LastName on the local user record when the external
-    /// provider supplies fresher values.  No-ops when claims are absent.
+    /// Providers whose <c>email_verified</c> claim SailScores trusts. Microsoft work accounts
+    /// carry an email their organization set, unverified, and Facebook sends no such claim.
     /// </summary>
-    private async Task RefreshUserProfileFromExternalLoginAsync(
+    private static readonly HashSet<string> EmailVerifyingProviders =
+        new(StringComparer.OrdinalIgnoreCase) { "Google", "Apple" };
+
+    /// <summary>
+    /// True when a trusted provider says it verified this email address. An address the user
+    /// typed over the provider's is never verified here; it gets a confirmation email instead.
+    /// </summary>
+    private static bool IsEmailVerifiedByProvider(ExternalLoginInfo info, string email)
+    {
+        var providerEmail = info.Principal.FindFirstValue(ClaimTypes.Email);
+        return EmailVerifyingProviders.Contains(info.LoginProvider)
+            && !string.IsNullOrWhiteSpace(providerEmail)
+            && string.Equals(providerEmail.Trim(), email?.Trim(), StringComparison.OrdinalIgnoreCase)
+            && string.Equals(
+                info.Principal.FindFirstValue("email_verified"), "true",
+                StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetProviderDisplayName(ExternalLoginInfo info) =>
+        string.IsNullOrWhiteSpace(info.ProviderDisplayName)
+            ? info.LoginProvider
+            : info.ProviderDisplayName;
+
+    private async Task<ExternalLoginLinkViewModel> BuildExternalLoginLinkModelAsync(
+        ExternalLoginInfo info, string email)
+    {
+        var model = new ExternalLoginLinkViewModel
+        {
+            Email = email,
+            ProviderDisplayName = GetProviderDisplayName(info),
+            CanRegisterWithProvider = _appSettingsService.IsExternalRegistrationEnabled()
+        };
+
+        var providerEmail = info.Principal.FindFirstValue(ClaimTypes.Email);
+        var existing = string.IsNullOrEmpty(providerEmail)
+            ? null
+            : await _userManager.FindByEmailAsync(providerEmail);
+        if (existing != null)
+        {
+            model.AccountExists = true;
+            if (!await _userManager.HasPasswordAsync(existing))
+            {
+                model.ExistingAccountProviders = (await _userManager.GetLoginsAsync(existing))
+                    .Select(l => string.IsNullOrWhiteSpace(l.ProviderDisplayName)
+                        ? l.LoginProvider
+                        : l.ProviderDisplayName)
+                    .Distinct()
+                    .ToList();
+            }
+        }
+
+        return model;
+    }
+
+    /// <summary>
+    /// Fills a blank FirstName or LastName from the external provider's claims.
+    /// A name already in SailScores is the user's to change, so it is never overwritten.
+    /// </summary>
+    private async Task FillBlankNamesFromExternalLoginAsync(
         ApplicationUser user, ExternalLoginInfo info)
     {
         var (firstName, lastName) = GetNamesFromExternalClaims(info.Principal);
         var changed = false;
 
-        if (!string.IsNullOrWhiteSpace(firstName) && user.FirstName != firstName)
+        if (string.IsNullOrWhiteSpace(user.FirstName) && !string.IsNullOrWhiteSpace(firstName))
         {
             user.FirstName = firstName;
             changed = true;
         }
-        if (!string.IsNullOrWhiteSpace(lastName) && user.LastName != lastName)
+        if (string.IsNullOrWhiteSpace(user.LastName) && !string.IsNullOrWhiteSpace(lastName))
         {
             user.LastName = lastName;
             changed = true;

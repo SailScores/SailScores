@@ -1,51 +1,31 @@
 @model IList<SailScores.Web.Models.SailScores.HandicapSystemSummary>
 
-<p>
-    <a asp-controller="HandicapSystem"
-       asp-action="Create"
-       asp-route-clubInitials="@ViewContext.RouteData.Values["clubInitials"]"
-       class="btn btn-outline-primary btn-sm">Create Handicap System</a>
-</p>
-
-@if (Model != null && Model.Any())
-{
-    <table class="table table-sm table-striped">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Base System</th>
-                <th>Type</th>
-                <th>Description</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var system in Model)
-            {
-                <tr>
-                    <td>@system.Name</td>
-                    <td>@(string.IsNullOrWhiteSpace(system.ParentSystemName) ? "-" : system.ParentSystemName)</td>
-                    <td>@system.SystemType</td>
-                    <td>@system.Description</td>
-                    <td class="text-nowrap">
-                        <a asp-controller="HandicapSystem"
-                           asp-action="Edit"
-                           asp-route-id="@system.Id"
-                           asp-route-clubInitials="@ViewContext.RouteData.Values["clubInitials"]">Edit</a>
-                        |
-                        <a asp-controller="HandicapSystem"
-                           asp-action="Delete"
-                           asp-route-id="@system.Id"
-                           asp-route-clubInitials="@ViewContext.RouteData.Values["clubInitials"]">Delete</a>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
-else
-{
-    <div class="small text-muted">
-        No club handicap systems configured yet. Create one from a base system to enable handicap selection in series.
+<div id="handicapsystemsdiv">
+    <div class="admin-list-toolbar">
+        <partial name="_CreateButton" model="@(new AdminCreateButton("HandicapSystem", "New Handicap System"))" />
     </div>
-}
+    @if (Model != null && Model.Any())
+    {
+        @foreach (var system in Model)
+        {
+            <div class="row border-bottom mt-1 mb-1 pt-1 pb-1 ms-md-2">
+                <div class="col-12 col-md-5 admin-list-name">
+                    <partial name="_RowActions" model="@(new AdminRowActions("HandicapSystem", system.Id, system.Name))" />
+                    <span>@system.Name</span>
+                </div>
+                <div class="col-6 col-md-3">
+                    <span class="small text-body-secondary">Based on</span>
+                    @(string.IsNullOrWhiteSpace(system.ParentSystemName) ? "-" : system.ParentSystemName)
+                </div>
+                <div class="col-6 col-md-2">@system.SystemType</div>
+                <div class="col-12 col-md-2 small text-body-secondary">@system.Description</div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="small text-body-secondary">
+            No club handicap systems yet. Make one from a base system so series can use it.
+        </div>
+    }
+</div>

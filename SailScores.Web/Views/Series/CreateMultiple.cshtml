@@ -152,12 +152,7 @@
                                         <label asp-for="SummaryRollupMode" class="control-label"></label>
                                         <select asp-for="SummaryRollupMode" class="form-select"
                                                 asp-items="Html.GetEnumSelectList<SummaryRollupMode>()"></select>
-                                        <p class="small mx-3">Use child series races: every race in the child series is a race in this series.
-                                            One race, scored by rank: each child series is one race, with competitors placed by their rank in it.
-                                            One race, scored by its series score: each child series is one race, with each competitor's
-                                            series score (total or average) used as their score for it. Score codes don't apply to these
-                                            races. A competitor with no score from a child series gets a DNC worth what they
-                                            would have scored in that child series for missing every race.</p>
+                                        <partial name="_SummaryRollupModeHelp" />
                                     </div>
                                     <div class="mb-3">
                                         <div class="form-check">
@@ -388,7 +383,7 @@
         <div class="row">
             <div class="col-md-3">
                 <div class="d-grid gap-2">
-                    <input type="submit" value="Create" class="btn btn-primary btn-block my-2" />
+                    <input type="submit" value="Create" class="btn btn-primary my-2" />
                 </div>
             </div>
             <div class="col-md-3">
@@ -404,7 +399,7 @@
                 }
                 <div class="d-grid gap-2">
                     <a href="@cancelUrl"
-                       class="btn btn-outline-primary btn-block my-2">Cancel</a>
+                       class="btn btn-outline-primary my-2">Cancel</a>
                 </div>
             </div>
         </div>

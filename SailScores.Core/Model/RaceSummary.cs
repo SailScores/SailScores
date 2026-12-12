@@ -17,6 +17,11 @@ namespace SailScores.Core.Model
         public String FleetShortName { get; set; }
         public IList<RaceSummaryScore> Scores { get; set; }
         public IList<RaceSummarySeries> Series { get; set; }
+
+        // Set for one start of a RaceSet (an HMS heat): the RaceSet's number and the start's
+        // rank in it, 1 = top (heat A).
+        public int? RaceSetNumber { get; set; }
+        public int? StartRank { get; set; }
     }
 
     public class RaceSummaryScore

@@ -62,7 +62,7 @@
                         </div>
                         <div class="col-4 d-flex justify-content-center">
                             <a class="btn btn-outline-primary" asp-action="Index" asp-controller="Admin">
-                                Club Admin
+                                Scorekeeping
                             </a>
                         </div>
                     </div>
@@ -653,13 +653,9 @@
                         if (btn) {
                             btn.dataset.altSailNumber = data.alternativeSailNumber || '';
                             if (data.alternativeSailNumber) {
-                                btn.classList.remove('btn-outline-secondary');
-                                btn.classList.add('btn-outline-dark');
                                 btn.innerHTML = '<span class="fas fa-hashtag"></span><span class="small ms-1">' + data.alternativeSailNumber + '</span>';
                                 btn.title = 'Change Alternative Sail Number';
                             } else {
-                                btn.classList.remove('btn-outline-dark');
-                                btn.classList.add('btn-outline-secondary');
                                 btn.innerHTML = '<span class="fas fa-hashtag"></span>';
                                 btn.title = 'Set Alternative Sail Number';
                             }

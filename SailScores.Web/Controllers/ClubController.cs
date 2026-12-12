@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Web.Models.SailScores;
+using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
 
 namespace SailScores.Web.Controllers;
@@ -28,6 +29,9 @@ public class ClubController : Controller
         var club = await _clubService.GetClubForClubHome(clubInitials);
         var viewModel = _mapper.Map<ClubSummaryViewModel>(club);
         viewModel.CanEdit = await _authService.CanUserEdit(User, clubInitials);
+        viewModel.IsClubAdmin = viewModel.CanEdit
+            && (await _authService.IsUserClubAdministrator(User, club.Id)
+                || await _authService.IsUserFullAdmin(User));
         return View(viewModel);
     }
 }

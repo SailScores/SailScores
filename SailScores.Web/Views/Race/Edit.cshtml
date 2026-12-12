@@ -8,8 +8,15 @@
 }
 
 <div class="container p-0 justify-content-between">
-    <h4>Update race</h4>
-    <hr />
+    @if (Model.Heat != null)
+    {
+        <partial name="_heatEntry" model="Model.Heat" />
+    }
+    else
+    {
+        <h4>Update race</h4>
+        <hr />
+    }
     <form id="raceform" asp-action="Edit"
           asp-route-returnurl="@ViewData["ReturnUrl"]">
         <input type="hidden" id="clubInitials" asp-for="ClubInitials" />
@@ -21,6 +28,10 @@
         <input type="hidden" id="cloudCover" asp-for="Weather.CloudCoverPercent" />
         <input type="hidden" id="humidity" asp-for="Weather.Humidity" />
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        @if (Model.TeamRace != null)
+        {
+            <partial name="_teamRaceEntry" model="Model" />
+        }
         <div class="mb-3 row">
             <div class="col-md-6">
                 <div class="row">
@@ -320,7 +331,11 @@
     </li>
 }
                 </ul>
-                 
+                @if (Model.Heat?.Promotes == true)
+                {
+                    <p id="heatPromotionNote" class="small mt-2 mb-0" aria-live="polite"></p>
+                }
+
                 <div>
                     @if (ViewData.ModelState["Scores"] != null && ViewData.ModelState["Scores"].Errors.Count > 0)
                     {
@@ -355,6 +370,7 @@
                             </button>
                         }
                     </div>
+                    <div id="pasteResultsSummary" class="form-text" role="status" aria-live="polite"></div>
                 </div>
                 @if (Model.UseAdvancedFeatures)
                 {
@@ -371,31 +387,42 @@
             <div class="col-12 col-lg-3">
                 <div class="mb-3">
                     <label class="d-none d-lg-inline h4">&nbsp;</label>
-                    <input id="createCompButton" type="button" value="Create New Competitor" class="btn btn-outline-primary btn-block" data-bs-toggle="modal" data-bs-target="#createCompetitor" />
+                    <input id="createCompButton" type="button" value="Create New Competitor" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#createCompetitor" />
                 </div>
             </div>
         </div>
         <hr />
         <div class="row">
             <span id="submitDisabledMessage" visble>The Save function is still loading...</span>
-            <div class="col-md-3 d-grid">
+            <div class="col-md-3 d-grid mb-2 mb-md-0">
                 <input id="submitButton" type="submit" value="Save" class="btn btn-primary" disabled="disabled" />
             </div>
+            @if (Model.TeamRace?.RacesToSail.Count > 0)
+            {
+                @* A team regatta's races still to sail: save this one and open the next. *@
+                <div class="col-md-3 d-grid mb-2 mb-md-0">
+                    <input type="hidden" id="saveNext" name="next" value="false" />
+                    <button id="submitNextButton" type="submit" class="btn btn-primary" disabled="disabled">
+                        Save &amp; Next
+                    </button>
+                </div>
+            }
             <div class="col-md-3 d-grid">
                 <a href="@(ViewData["ReturnUrl"] ?? Url.Action("Index", "Admin"))"
                    class="btn btn-outline-primary"
                     type="button">Cancel</a>
             </div>
-            <div class="col-md-3">
-
-            </div>
+            @if (!(Model.TeamRace?.RacesToSail.Count > 0))
+            {
+                <div class="col-md-3"></div>
+            }
             <div class="col-md-3 d-grid">
                 <a asp-controller="Race"
                    asp-action="Delete"
                    asp-route-id="@Model.Id"
                    asp-route-returnUrl="@Context.Request.Path"
                    asp-route-successUrl="@(ViewData["ReturnUrl"] as string)"
-                   class="btn btn-danger btn-block"
+                   class="btn btn-danger"
                     >Delete</a>
             </div>
         </div>
@@ -437,6 +464,7 @@
 </div>
 
 @await Html.PartialAsync("_editAltSailNumberModal")
+@await Html.PartialAsync("_boatPickerPrompt")
 
 <div id="ssWaitingModal" class="waitingModal">
     <span><div class="spinner-border" role="status"></div><br/>

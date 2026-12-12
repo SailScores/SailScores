@@ -88,6 +88,72 @@
     border-style: none;
 }
 
+/* A team race's results (raceEditor.ts, markTeamColumns): each boat's place sits in its
+   team's column, port then starboard, under the teams' short names. The row's own place
+   badge, the row's first cell, is hidden. Fixed widths keep the columns lined up. */
+#results.team-race-results li > .d-flex > div:first-child {
+    display: none;
+}
+
+/* The code list is as wide as its longest option; it shows only the chosen code. */
+#results.team-race-results .select-code {
+    max-width: 11rem;
+}
+
+#results .team-cols,
+.team-results-header .team-cols {
+    display: flex;
+    flex: none;
+    align-self: center;
+    width: 8rem;
+    padding: 0 5px;
+}
+
+.team-col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* On a phone, one narrow column: port places to its left, starboard to its right, under
+   just the side dots. */
+@include media-breakpoint-down(sm) {
+    #results .team-cols,
+    .team-results-header .team-cols {
+        width: 3.75rem;
+    }
+
+    .team-header-name {
+        display: none;
+    }
+
+    .team-col:empty {
+        display: none;
+    }
+
+    .team-col-port {
+        justify-content: flex-start;
+    }
+
+    .team-col-starboard {
+        justify-content: flex-end;
+    }
+}
+
+.team-results-header {
+    display: flex;
+    /* As each row's own 5px (#results div). */
+    padding-left: 5px;
+    color: var(--bs-secondary-color);
+
+    .team-col > span {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
 /* OCR component styling */
 .ocr-cropped-preview {
     position: relative;
@@ -216,4 +282,47 @@
     .ocr-tip-list {
         list-style-position: inside;
     }
+}
+
+/* Team racing race card: a tiny, muted round dot with P (port) before the port team's short
+   name, S (starboard) after the starboard team's. The subtle theme colors keep it quiet in light and dark mode. */
+.team-side-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    font-size: 0.5rem;
+    font-weight: 600;
+    line-height: 1;
+    margin-right: 0.2rem;
+    vertical-align: 0.1em;
+}
+
+.team-side-port {
+    background-color: var(--bs-danger-border-subtle);
+    color: var(--bs-danger-text-emphasis);
+}
+
+.team-side-starboard {
+    margin-right: 0;
+    margin-left: 0.2rem;
+    background-color: var(--bs-success-border-subtle);
+    color: var(--bs-success-text-emphasis);
+}
+
+/* Team racing race cards: as many columns as fit cards at least 22rem wide, so a wide screen
+   gets more of them rather than wider ones (3 at 1280px, 4 at 1600px, 5 at 2000px). Cards are
+   at most about 500px wide; one column on a phone. */
+.team-race-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 0.5rem;
+}
+
+/* Team racing's "Races for" buttons: a btn-group that wraps on a phone. Bootstrap stretches a
+   group's buttons to fill the line, which made the wrapped ones wide; keep each its own width. */
+.team-race-filter-group > .btn {
+    flex: 0 0 auto;
 }

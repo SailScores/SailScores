@@ -1,0 +1,231 @@
+@model FleetBoardViewModel
+@* The fleet board's contents; Board renders it and Scripts/fleetBoard.ts refetches it.
+   Heats are in sailing order. The heat sailing and the one after it are always on screen: first
+   on narrower screens, and in display mode (a shared screen) the only heats shown full size. *@
+@{
+    var heatWord = Model.RaceLabel;
+    var columns = Math.Clamp(Model.Heats.Count, 1, 5);
+
+    static string StatusText(FleetBoardHeatViewModel heat) => heat.Status switch
+    {
+        FleetBoardHeatStatus.Finished => "Finished",
+        FleetBoardHeatStatus.Sailing => "Sailing",
+        FleetBoardHeatStatus.Abandoned => "Abandoned",
+        _ => heat.SailsAfter ? "Next" : "To sail"
+    };
+    static string StatusBadge(FleetBoardHeatViewModel heat) => heat.Status switch
+    {
+        FleetBoardHeatStatus.Finished => "text-bg-success",
+        FleetBoardHeatStatus.Sailing => "text-bg-primary",
+        FleetBoardHeatStatus.Abandoned => "text-bg-secondary",
+        _ => heat.SailsAfter ? "bg-body text-primary border border-primary" : "bg-body-secondary text-body border"
+    };
+    static bool Featured(FleetBoardHeatViewModel heat) => heat.Status == FleetBoardHeatStatus.Sailing || heat.SailsAfter;
+    string HeatTitle(FleetBoardHeatViewModel heat) => heat.Title ?? $"{heatWord} {heat.StartName}";
+    var title = Model.Title ?? $"{Model.RaceSetLabel} {Model.Number}";
+    var nextTitle = Model.NextRaceTitle ?? $"{Model.RaceSetLabel} {Model.Number + 1}";
+
+    void HeatCard(FleetBoardHeatViewModel heat)
+    {
+        var sailing = heat.Status == FleetBoardHeatStatus.Sailing;
+        <section class="card h-100 @(sailing ? "border-primary border-2" : "")" aria-label="@HeatTitle(heat)">
+            <div class="card-header d-flex align-items-center gap-2 py-1">
+                <h3 class="h5 mb-0">@HeatTitle(heat)</h3>
+                <span class="badge @StatusBadge(heat)">@StatusText(heat)</span>
+                @if (heat.RacesSailed is int races)
+                {
+                    <span class="small text-muted">@races @(races == 1 ? "race" : "races")</span>
+                }
+                @if (heat.Boats.Count > 0)
+                {
+                    // Of the boats tied for a place moving up, only TiedFromBelowPlaces sail here.
+                    var boatCount = heat.Status == FleetBoardHeatStatus.Finished
+                        ? heat.Boats.Count
+                        : heat.Boats.Count(b => !b.TiedForUp) + heat.TiedFromBelowPlaces;
+                    <span class="small text-muted ms-auto">@boatCount@(heat.PendingFromBelow > 0 ? $" + {heat.PendingFromBelow}" : "")</span>
+                }
+            </div>
+            <ol class="list-group list-group-flush fleet-board-boats">
+                @foreach (var boat in heat.Boats)
+                {
+                    <li class="list-group-item d-flex align-items-baseline gap-2 py-1">
+                        @if (heat.Status == FleetBoardHeatStatus.Finished)
+                        {
+                            <span class="fleet-board-place text-muted">@(String.IsNullOrWhiteSpace(boat.Code) ? boat.Place?.ToString() : boat.Code)</span>
+                        }
+                        <span class="fw-bold">@boat.SailNumber</span>
+                        <span class="text-truncate">@boat.Name</span>
+                        @if (boat.MovesUp)
+                        {
+                            <span class="badge text-bg-warning ms-auto">UP</span>
+                        }
+                        else if (boat.FromBelow)
+                        {
+                            <span class="badge text-bg-warning ms-auto">from @heat.BelowName</span>
+                        }
+                        else if (boat.TiedForUp)
+                        {
+                            <span class="badge text-bg-secondary ms-auto"
+                                  title="Tied for a place moving up: the race officer decides">tied: UP?</span>
+                        }
+                    </li>
+                }
+                @if (heat.TiedFromBelowPlaces > 0)
+                {
+                    <li class="list-group-item py-1 text-muted fst-italic">
+                        @heat.TiedFromBelowPlaces of the tied boats @(heat.TiedFromBelowPlaces == 1 ? "moves" : "move") up:
+                        the race officer decides.
+                    </li>
+                }
+                @if (heat.PendingFromBelow > 0)
+                {
+                    <li class="list-group-item py-1 text-muted fst-italic">
+                        + @heat.PendingFromBelow from @heatWord @heat.BelowName
+                    </li>
+                }
+                @if (heat.Status != FleetBoardHeatStatus.Finished && heat.NotListed && heat.Boats.Count == 0)
+                {
+                    <li class="list-group-item py-1 text-muted">Boats not listed.</li>
+                }
+            </ol>
+        </section>
+    }
+}
+
+@if (Model.Number == null)
+{
+    <p class="text-muted">No @Model.RaceSetLabel.ToLowerInvariant()s yet.</p>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2 fleet-board-race">
+        <h2 class="h4 mb-0">@title</h2>
+        @if (!Model.Display)
+        {
+            @if (Model.Finished)
+            {
+                <a class="small" asp-action="Details" asp-route-id="@Model.RaceSetId">Result</a>
+            }
+            @if (Model.PreviousRaceSetId != null)
+            {
+                <a class="small" asp-action="Details" asp-route-id="@Model.PreviousRaceSetId">@(Model.PreviousTitle ?? $"{Model.RaceSetLabel} {Model.PreviousNumber}") result</a>
+            }
+        }
+    </div>
+    @if (Model.Finished && Model.IsShrs)
+    {
+        <p class="alert alert-info py-2 mb-2">
+            @title is finished.
+            @(Model.NextRacePlanned
+                ? $"{nextTitle}'s {heatWord.ToLowerInvariant()}s below."
+                : Model.NextHeats.Count > 0
+                ? $"{nextTitle}'s {heatWord.ToLowerInvariant()}s below, by the movement table, until the scorer confirms them."
+                : Model.IsFinal ? "" : "Next: the finals fleets, once the scorer divides the fleet.")
+        </p>
+    }
+    else if (Model.Finished)
+    {
+        <p class="alert alert-info py-2 mb-2">
+            @Model.RaceSetLabel @Model.Number is finished. @Model.RaceSetLabel @(Model.Number + 1): @(heatWord.ToLowerInvariant())s not yet set.
+        </p>
+    }
+    @if (Model.Display)
+    {
+        // The heat sailing and the one after; once the race is finished, the last two sailed.
+        var featured = Model.Heats.Where(Featured).ToList();
+        if (featured.Count == 0)
+        {
+            featured = Model.Heats.Where(h => h.Status != FleetBoardHeatStatus.Abandoned).TakeLast(2).ToList();
+        }
+        var others = Model.Heats.Except(featured).ToList();
+        var rows = featured.Select(h => h.Boats.Count + (h.PendingFromBelow > 0 || h.NotListed ? 1 : 0))
+            .DefaultIfEmpty(1).Max();
+        <div class="fleet-board-featured" style="--fleet-board-rows: @Math.Max(rows, 1)">
+            @foreach (var heat in featured)
+            {
+                <div>@{ HeatCard(heat); }</div>
+            }
+            @if (Model.NextRaceAfterSailing)
+            {
+                <div>
+                    <section class="card h-100 fleet-board-placeholder" aria-label="@nextTitle">
+                        <div class="card-header d-flex align-items-center gap-2 py-1">
+                            <h3 class="h5 mb-0">@nextTitle</h3>
+                            <span class="badge bg-body text-primary border border-primary">Next</span>
+                        </div>
+                        <div class="card-body py-2 text-muted">
+                            @(Model.IsShrs
+                                ? $"{heatWord}s by the movement table, filled in as {title}'s {heatWord.ToLowerInvariant()}s are scored."
+                                : $"{heatWord}s are set once {Model.RaceSetLabel.ToLowerInvariant()} {Model.Number}'s results are in.")
+                        </div>
+                    </section>
+                </div>
+            }
+        </div>
+        @if (others.Count > 0)
+        {
+            <p class="fleet-board-others text-muted mt-2 mb-0">
+                @String.Join(" · ", others.Select(h => $"{HeatTitle(h)}: {StatusText(h).ToLowerInvariant()}"))
+            </p>
+        }
+    }
+    else
+    {
+        <div class="row g-2 row-cols-1 row-cols-md-2 row-cols-xl-@columns">
+            @foreach (var heat in Model.Heats)
+            {
+                @* Below the widest layout, the heat sailing and the next come first. *@
+                <div class="col @(Featured(heat) ? "order-first order-xl-0" : "")">
+                    @{ HeatCard(heat); }
+                </div>
+            }
+        </div>
+    }
+    @if (Model.NextHeats.Any(h => h.Boats.Count > 0))
+    {
+        <section class="mt-3 fleet-board-next" aria-label="@nextTitle">
+            <h2 class="h5 mb-1">@nextTitle</h2>
+            <p class="small text-muted mb-2">
+                @if (Model.NextRacePlanned)
+                {
+                    @("Planned ahead by the scorer.")
+                }
+                else
+                {
+                    @($"By the movement table, until the scorer confirms the {heatWord.ToLowerInvariant()}s.")
+                }
+                @if (Model.NextHeatsWaitingFor.Count > 0)
+                {
+                    @($"Still to come: the boats from {String.Join(", ", Model.NextHeatsWaitingFor)}.")
+                }
+            </p>
+            <div class="row g-2 row-cols-1 row-cols-md-2 row-cols-xl-@Math.Clamp(Model.NextHeats.Count, 1, 5)">
+                @foreach (var next in Model.NextHeats)
+                {
+                    <div class="col">
+                        <section class="card h-100" aria-label="@nextTitle @next.Title">
+                            <div class="card-header d-flex align-items-center gap-2 py-1">
+                                <h3 class="h6 mb-0">@next.Title</h3>
+                                <span class="small text-muted ms-auto">@next.Boats.Count</span>
+                            </div>
+                            <ol class="list-group list-group-flush fleet-board-boats">
+                                @foreach (var boat in next.Boats)
+                                {
+                                    <li class="list-group-item d-flex align-items-baseline gap-2 py-1">
+                                        <span class="fw-bold">@boat.SailNumber</span>
+                                        <span class="text-truncate">@boat.Name</span>
+                                        <span class="small text-muted ms-auto text-nowrap">@boat.From</span>
+                                    </li>
+                                }
+                            </ol>
+                        </section>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+    @if (Model.Withdrawn.Count > 0)
+    {
+        <p class="small text-muted mt-2 mb-0">Withdrawn: @String.Join(", ", Model.Withdrawn)</p>
+    }
+}

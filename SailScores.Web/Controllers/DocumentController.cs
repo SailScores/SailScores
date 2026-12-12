@@ -81,11 +81,7 @@ public class DocumentController : Controller
             model.CreatedDate = DateTime.UtcNow;
             model.CreatedLocalDate = DateTime.UtcNow.AddMinutes(0 - model.TimeOffset);
             await _documentService.SaveNew(model);
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {

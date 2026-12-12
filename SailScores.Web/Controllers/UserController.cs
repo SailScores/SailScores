@@ -72,7 +72,7 @@ public class UserController : Controller
             model.Created = DateTime.UtcNow;
             await _permissionService.UpdatePermission(clubId, model);
 
-            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Edit", "Admin", null, "scorekeepers");
 
         }
         catch
@@ -105,7 +105,7 @@ public class UserController : Controller
         {
             await _permissionService.Delete(id);
 
-            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Edit", "Admin", null, "scorekeepers");
         }
         catch
         {
@@ -160,7 +160,7 @@ public class UserController : Controller
             var clubId = await _clubService.GetClubId(clubInitials);
             await _permissionService.UpdatePermission(clubId, model);
 
-            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Edit", "Admin", null, "scorekeepers");
         }
         catch
         {

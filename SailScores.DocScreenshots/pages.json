@@ -6,7 +6,7 @@
       "X": 0.0,
       "Y": 0.0,
       "Width": 1024.0,
-      "Height": 695.0
+      "Height": 643.0
     }
   },
   {
@@ -21,11 +21,11 @@
   },
   {
     "Name": "add-class",
-    "Url": "https://localhost:5001/LHYC/Admin#classes",
+    "Url": "https://localhost:5001/LHYC/Admin/Edit#classes",
     "Region": {
-      "X": 150.0,
+      "X": 20.0,
       "Y": 0.0,
-      "Width": 800.0,
+      "Width": 965.0,
       "Height": 300.0
     }
   },

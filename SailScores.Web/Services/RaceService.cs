@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SailScores.Api.Dtos;
+using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring;
 using SailScores.Core.Services;
@@ -13,6 +14,8 @@ namespace SailScores.Web.Services;
 
 public class RaceService : IRaceService
 {
+    private const string DidNotComeCode = "DNC";
+
     private readonly Core.Services.IClubService _coreClubService;
     private readonly Core.Services.IRaceService _coreRaceService;
     private readonly Core.Services.ISeriesService _coreSeriesService;
@@ -103,10 +106,8 @@ public class RaceService : IRaceService
                 filters.EndDate,
                 includeScheduled,
                 includeAbandoned,
-                filters.FleetId))
-            .OrderBy(r => r.Date)
-            .ThenBy(r => r.FleetName)
-            .ThenBy(r => r.Order);
+                filters.FleetId));
+        races = InListOrder(races);
 
         // need to get score codes so viewmodel can determine starting boat count.
         var scoreCodes = await _coreScoringService.GetScoreCodesAsync(club.Id);
@@ -123,6 +124,20 @@ public class RaceService : IRaceService
             Filters = filters
         };
     }
+
+    // By date and fleet, then the order on the day. Heats (starts of a RaceSet) go by their
+    // RaceSet's number and then in sailing order, the lowest heat first (HMS 1.2), whatever
+    // their Order: heats added later or divided ahead of time get Orders that don't match.
+    // A day's single-start races come before its heats.
+    public static IList<RaceSummary> InListOrder(IEnumerable<RaceSummary> races) =>
+        (races ?? [])
+            .OrderBy(r => r.Date)
+            .ThenBy(r => r.FleetName)
+            .ThenBy(r => r.RaceSetNumber.HasValue ? 1 : 0)
+            .ThenBy(r => r.RaceSetNumber ?? r.Order)
+            .ThenByDescending(r => r.StartRank ?? 0)
+            .ThenBy(r => r.Order)
+            .ToList();
 
     private static RaceSummaryViewModel ToSummaryViewModel(
         RaceSummary race,
@@ -199,8 +214,175 @@ public class RaceService : IRaceService
             returnRace.FleetId = returnRace.FleetOptions.First().Id;
         }
         returnRace.ClubInitials = clubInitials;
+        if (!regattaId.HasValue)
+        {
+            returnRace.RegattaDateOptions = await GetRegattaDateOptionsAsync(returnRace.ClubId);
+        }
         return returnRace;
 
+    }
+
+    private async Task<IList<RegattaDateOption>> GetRegattaDateOptionsAsync(Guid clubId)
+    {
+        var regattas = await _coreRegattaService.GetAllRegattasAsync(clubId)
+            ?? new List<Regatta>();
+        return regattas
+            .Where(r => r.StartDate.HasValue)
+            .Select(r => new RegattaDateOption
+            {
+                Id = r.Id,
+                Name = r.Name,
+                StartDate = r.StartDate.Value.Date,
+                EndDate = (r.EndDate ?? r.StartDate).Value.Date
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Builds the form for the race after <paramref name="previousRaceId"/>.
+    /// Returns null if that race doesn't exist or belongs to another club.
+    /// </summary>
+    public async Task<RaceWithOptionsViewModel> GetNextRaceWithOptions(
+        string clubInitials,
+        Guid previousRaceId,
+        bool includeInactive = false)
+    {
+        var club = await _coreClubService.GetMinimalClub(clubInitials);
+        var previousRace = await GetClubRaceAsync(club.Id, previousRaceId);
+        if (previousRace == null)
+        {
+            return null;
+        }
+
+        var regatta = await _coreRegattaService.GetRegattaForRace(previousRace.Id);
+        var model = await GetBlankRaceWithOptions(
+            clubInitials,
+            regatta?.Id,
+            null,
+            previousRace.Fleet?.Id,
+            includeInactive);
+
+        if (previousRace.Date.HasValue)
+        {
+            model.Date = previousRace.Date.Value.Date;
+            // The date comes from the previous race, not the club's default offset.
+            model.NeedsLocalDate = false;
+        }
+        if (model.FleetOptions?.Any(f => f.Id == previousRace.Fleet?.Id) ?? false)
+        {
+            model.FleetId = previousRace.Fleet.Id;
+        }
+        if (regatta != null)
+        {
+            model.RegattaId = regatta.Id;
+        }
+        else
+        {
+            await CarrySeriesToNextRaceAsync(model, previousRace);
+        }
+
+        model.State = previousRace.State == RaceState.Abandoned ? null : previousRace.State;
+        model.TrackTimes = previousRace.TrackTimes;
+        await CarryWeatherToNextRaceAsync(model, previousRace);
+
+        SetPreviousRace(model, previousRace);
+        return model;
+    }
+
+    private static void SetPreviousRace(RaceWithOptionsViewModel model, Race previousRace)
+    {
+        model.PreviousRaceId = previousRace?.Id;
+        model.PreviousRaceFleetId = previousRace?.Fleet?.Id;
+        model.PreviousRaceCompetitorIds = previousRace == null
+            ? null
+            : GetPreviousRaceCompetitorIds(previousRace);
+    }
+
+    // Core lookups by race id aren't limited to a club, so callers must check it.
+    private async Task<Race> GetClubRaceAsync(Guid clubId, Guid raceId)
+    {
+        var race = await _coreRaceService.GetRaceAsync(raceId);
+        return race?.ClubId == clubId ? race : null;
+    }
+
+    // The blank form lists today's series, which may not include a backfilled date's series.
+    private async Task<IList<Series>> GetSeriesOptionsForDateAsync(Guid clubId, DateTime? date)
+    {
+        var seriesForDate = await _coreSeriesService.GetAllSeriesAsync(
+            clubId,
+            date ?? DateTime.Today,
+            false,
+            false);
+        return seriesForDate
+            .Where(s => s.Type != SeriesType.Regatta)
+            .ToList();
+    }
+
+    private async Task CarrySeriesToNextRaceAsync(RaceWithOptionsViewModel model, Race previousRace)
+    {
+        model.SeriesOptions = await GetSeriesOptionsForDateAsync(model.ClubId, model.Date);
+
+        var previousSeries = (previousRace.Series ?? new List<Series>())
+            .Where(s => model.SeriesOptions.Any(option => option.Id == s.Id))
+            .ToList();
+        model.SeriesIds = previousSeries.Select(s => s.Id).ToList();
+        model.ScoreCodeOptions = await GetScoreCodeOptionsAsync(
+            model.ClubId,
+            previousSeries.FirstOrDefault()?.ScoringSystemId);
+    }
+
+    private async Task CarryWeatherToNextRaceAsync(RaceWithOptionsViewModel model, Race previousRace)
+    {
+        var previousWeather = await _weatherService.ConvertToLocalizedWeather(
+            previousRace.Weather,
+            model.ClubId);
+
+        // Saved races usually have a weather row even when every field was left blank. On
+        // today's date that keeps the current weather; other dates shouldn't show it.
+        var isToday = model.Date?.Date == DateTime.Today;
+        if (HasWeatherValues(previousWeather) || !isToday)
+        {
+            model.Weather = previousWeather;
+        }
+    }
+
+    private static bool HasWeatherValues(WeatherViewModel weather)
+    {
+        return weather != null
+            && new[]
+            {
+                weather.Icon,
+                weather.Description,
+                weather.Temperature,
+                weather.WindSpeed,
+                weather.WindDirection,
+                weather.WindGust
+            }.Any(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    // Regatta saves give every fleet member a DNC, so DNC doesn't show a boat was in the race.
+    private static List<Guid> GetPreviousRaceCompetitorIds(Race race)
+    {
+        return (race.Scores ?? new List<Score>())
+            .Where(s => !string.Equals(s.Code, DidNotComeCode, StringComparison.OrdinalIgnoreCase))
+            .Select(s => s.CompetitorId)
+            .Distinct()
+            .ToList();
+    }
+
+    private async Task<IList<ScoreCode>> GetScoreCodeOptionsAsync(Guid clubId, Guid? scoringSystemId)
+    {
+        if (!scoringSystemId.HasValue)
+        {
+            return (await _coreScoringService.GetScoreCodesAsync(clubId))
+                .OrderBy(s => s.Name).ToList();
+        }
+
+        var scoreSystem = await _coreScoringService.GetScoringSystemAsync(scoringSystemId.Value);
+        return scoreSystem.ScoreCodes
+            .Union(scoreSystem.InheritedScoreCodes)
+            .OrderBy(s => s.Name)
+            .ToList();
     }
 
     private IList<KeyValuePair<string, string>> GetWeatherIconOptions()
@@ -294,38 +476,25 @@ public class RaceService : IRaceService
 
         model.Regatta = _mapper.Map<RegattaSummaryViewModel>(regatta);
         model.FleetOptions = regatta.Fleets;
-        if (regatta.ScoringSystemId.HasValue)
-        {
-            var scoreSystem = await _coreScoringService
-                .GetScoringSystemAsync(regatta.ScoringSystemId.Value);
-            model.ScoreCodeOptions =
-                scoreSystem.ScoreCodes
-                    .Union(scoreSystem.InheritedScoreCodes)
-                    .OrderBy(s => s.Name)
-                    .ToList();
-        }
-        else
-        {
-            model.ScoreCodeOptions = (await _coreScoringService.GetScoreCodesAsync(model.ClubId))
-                .OrderBy(s => s.Name).ToList();
-        }
+        model.ScoreCodeOptions = await GetScoreCodeOptionsAsync(model.ClubId, regatta.ScoringSystemId);
         model.CompetitorOptions = regatta.Fleets?.FirstOrDefault()?.Competitors;
-        if (regatta.StartDate.HasValue && regatta.EndDate.HasValue
-                                       && DateTime.Today >= regatta.StartDate && DateTime.Today <= regatta.EndDate)
+        var date = RegattaRaceDate.For(DateTime.Today, regatta.StartDate, regatta.EndDate,
+            await _coreRegattaService.GetLastRaceDateAsync(regatta.Id));
+        if (date == DateTime.Today)
         {
-            model.Date = DateTime.Today;
+            // The browser sets its own today, without the club's offset for ordinary races.
+            model.Date = date;
+            model.DefaultRaceDateOffset = 0;
         }
-        else if (regatta.StartDate.HasValue)
+        else if (date.HasValue)
         {
-            model.Date = regatta.StartDate.Value;
+            model.Date = date;
             model.NeedsLocalDate = false;
-            if (regatta.StartDate.Value.Date != DateTime.Today.Date)
-            {
-                model.Weather = default;
-            }
-        } // otherwise use the default date for typical club races, already filled in. 
+            model.Weather = default;
+        } // otherwise use the default date for typical club races, already filled in.
         return model;
     }
+
 
 
     private async Task<RaceWithOptionsViewModel> CreateSeriesRaceAsync(
@@ -393,21 +562,7 @@ public class RaceService : IRaceService
             model.SeriesOptions.Add(series);
         }
 
-        if (series.ScoringSystemId.HasValue)
-        {
-            var scoreSystem = await _coreScoringService
-                .GetScoringSystemAsync(series.ScoringSystemId.Value);
-            model.ScoreCodeOptions =
-                scoreSystem.ScoreCodes
-                    .Union(scoreSystem.InheritedScoreCodes)
-                    .OrderBy(s => s.Name)
-                    .ToList();
-        }
-        else
-        {
-            model.ScoreCodeOptions = (await _coreScoringService.GetScoreCodesAsync(model.ClubId))
-                .OrderBy(s => s.Name).ToList();
-        }
+        model.ScoreCodeOptions = await GetScoreCodeOptionsAsync(model.ClubId, series.ScoringSystemId);
 
         return model;
     }
@@ -644,6 +799,7 @@ public class RaceService : IRaceService
 
     public async Task SaveAsync(RaceWithOptionsViewModel race)
     {
+        race.Date = race.Date?.Date;
         CleanUpRaceTimes(race);
         await EnsureSeasonExists(race.ClubId, race.Date);
         var fleets = await _coreClubService.GetAllFleets(race.ClubId);
@@ -657,8 +813,9 @@ public class RaceService : IRaceService
         if (race.FleetId != default)
         {
             race.Fleet = fleets.Single(f => f.Id == race.FleetId);
-            // if a regatta race, give everyone in the fleet a result
-            if (race.RegattaId.HasValue)
+            // if a regatta race, give everyone in the fleet a result; a heat, or a team race, has
+            // only its own boats
+            if (race.RegattaId.HasValue && !race.RaceSetId.HasValue && race.TeamRace == null)
             {
                 foreach (var competitor in race.Fleet.Competitors)
                 {
@@ -672,6 +829,20 @@ public class RaceService : IRaceService
                         });
                     }
                 }
+            }
+        }
+        // A scheduled race saved with results has been sailed: a heat is Preliminary until the
+        // scorer makes the race final (RaceSet Details); a team race is Raced. Any other state is
+        // the scorer's choice and stays.
+        if (race.State == RaceState.Scheduled && race.Scores?.Count > 0)
+        {
+            if (race.RaceSetId.HasValue)
+            {
+                race.State = RaceState.Preliminary;
+            }
+            else if (race.TeamRace != null)
+            {
+                race.State = RaceState.Raced;
             }
         }
         if (race.Order == 0)
@@ -718,11 +889,50 @@ public class RaceService : IRaceService
         if (race.RegattaId.HasValue)
         {
             await _coreRegattaService.AddRaceToRegattaAsync(
-                _mapper.Map<Race>(race), race.RegattaId.Value);
+                _mapper.Map<Race>(race), race.RegattaId.Value, race.StageSeriesId);
         }
     }
 
-    
+    // Uses race.Series, which SaveAsync fills in. Saving scored those series, which cached
+    // their scoring systems, so this normally makes no database queries.
+    public async Task<IList<RaceScoreCodeWarning>> GetScoreCodeWarningsAsync(RaceWithOptionsViewModel race)
+    {
+        var codes = race?.Scores?
+            .Select(s => s.Code?.Trim())
+            .Where(c => !String.IsNullOrWhiteSpace(c))
+            .Distinct(StringComparer.InvariantCultureIgnoreCase)
+            .OrderBy(c => c, StringComparer.InvariantCultureIgnoreCase)
+            .ToList();
+        if (codes == null || codes.Count == 0 || race.Series == null || race.Series.Count == 0)
+        {
+            return [];
+        }
+
+        var systems = await _coreScoringService.GetScoringSystemsFromCacheAsync(race.Series);
+        var warnings = new List<RaceScoreCodeWarning>();
+        foreach (var series in race.Series.OrderBy(s => s.Name))
+        {
+            if (!systems.TryGetValue(series.Id, out var system))
+            {
+                continue;
+            }
+            var missing = codes.Where(c => !ScoreCodeDefinitions.IsDefined(system, c)).ToList();
+            if (missing.Count == 0)
+            {
+                continue;
+            }
+            warnings.Add(new RaceScoreCodeWarning
+            {
+                SeriesId = series.Id,
+                SeriesName = series.Name,
+                ScoringSystemName = system.Name,
+                Codes = missing
+            });
+        }
+        return warnings;
+    }
+
+
     private async Task EnsureSeasonExists(
         Guid clubId,
         DateTime? raceDate)
@@ -835,21 +1045,69 @@ public class RaceService : IRaceService
         var blankRace = await GetBlankRaceWithOptions(
             clubInitials,
             race.RegattaId,
-            race.SeriesIds?.FirstOrDefault(),
+            race.SeriesIds?.Select(id => (Guid?)id).FirstOrDefault(),
             race.FleetId,
             includeInactive);
+        race.ClubId = blankRace.ClubId;
+        race.ClubInitials = clubInitials;
+        race.Regatta = blankRace.Regatta;
+        race.RegattaDateOptions = blankRace.RegattaDateOptions;
         race.ScoreCodeOptions = blankRace.ScoreCodeOptions;
         race.FleetOptions = blankRace.FleetOptions;
         race.CompetitorBoatClassOptions = blankRace.CompetitorBoatClassOptions;
-        race.SeriesOptions = blankRace.SeriesOptions;
+        race.CompetitorOptions = blankRace.CompetitorOptions;
+        race.SeriesOptions = race.RegattaId.HasValue
+            ? blankRace.SeriesOptions
+            : (await GetSeriesOptionsForDateAsync(race.ClubId, race.Date))
+                .UnionBy(blankRace.SeriesOptions ?? new List<Series>(), s => s.Id)
+                .ToList();
         race.WeatherIconOptions = blankRace.WeatherIconOptions;
         race.UseAdvancedFeatures = blankRace.UseAdvancedFeatures;
         race.EnableHandicapScoring = blankRace.EnableHandicapScoring;
-        foreach (var score in race?.Scores ?? new List<ScoreViewModel>())
-        {
-            score.Competitor = race.CompetitorOptions.First(c => c.Id == score.CompetitorId);
-        }
+        await AddCompetitorsToScoresAsync(race);
+        await RestorePreviousRaceAsync(race);
 
         return race;
+    }
+
+    // Posted scores only carry ids. The list for the form may be empty, and a race can include
+    // a competitor who has since left the fleet, so look them up across the whole club.
+    private async Task AddCompetitorsToScoresAsync(RaceWithOptionsViewModel race)
+    {
+        if (race.Scores == null || race.Scores.Count == 0)
+        {
+            return;
+        }
+
+        var clubCompetitors = (await _coreCompetitorService.GetCompetitorsAsync(race.ClubId, null, true))
+            .ToDictionary(c => c.Id);
+        race.Scores = race.Scores
+            .Where(s => clubCompetitors.ContainsKey(s.CompetitorId))
+            .ToList();
+        foreach (var score in race.Scores)
+        {
+            score.Competitor = clubCompetitors[score.CompetitorId];
+            score.CodePoints ??= ParseCodePoints(score.CodePointsString);
+        }
+    }
+
+    private static decimal? ParseCodePoints(string codePoints)
+    {
+        if (decimal.TryParse(codePoints, out var parsed)
+            || decimal.TryParse(codePoints, NumberStyles.Any, CultureInfo.InvariantCulture, out parsed))
+        {
+            return parsed;
+        }
+        return null;
+    }
+
+    private async Task RestorePreviousRaceAsync(RaceWithOptionsViewModel race)
+    {
+        if (!race.PreviousRaceId.HasValue)
+        {
+            return;
+        }
+
+        SetPreviousRace(race, await GetClubRaceAsync(race.ClubId, race.PreviousRaceId.Value));
     }
 }

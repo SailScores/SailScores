@@ -21,6 +21,10 @@ public sealed class FormulaContext
 
     // The competitor's results so far. Set for Series and Average formulas.
     public SeriesCompetitorResults Competitor { get; init; }
+
+    // The boat counts of the heat the score is in, when the race is a heat of a RaceSet
+    // (HEAT+, HEAT+ LOW, EVT+). Null for a race that isn't in a RaceSet.
+    public RaceSets.HeatCounts Heat { get; init; }
 }
 
 // What a formula can ask of the calculator scoring the series. The answers depend on the

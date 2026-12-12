@@ -1,0 +1,68 @@
+@model TeamEditViewModel
+
+@{
+    var isNew = Model.Id == Guid.Empty;
+    ViewData["Title"] = isNew ? "Add team" : $"Edit {Model.Name}";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+}
+
+<div class="team-edit">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+        <h1 class="h3 mb-0">@(isNew ? "Add team" : Model.Name)</h1>
+        <a asp-action="Index" asp-route-regattaId="@Model.RegattaId" class="small">Team Racing · @Model.RegattaName</a>
+    </div>
+
+    <form asp-action="Edit" method="post">
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="RegattaId" />
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="row g-2 mb-3">
+            <div class="col-12 col-sm-6">
+                <label asp-for="Name" class="form-label"></label>
+                <input asp-for="Name" class="form-control" autofocus="@isNew" />
+            </div>
+            <div class="col-6 col-sm-3">
+                <label asp-for="ShortName" class="form-label"></label>
+                <input asp-for="ShortName" class="form-control" placeholder="Optional" />
+            </div>
+            <div class="col-6 col-sm-3">
+                <label asp-for="Order" class="form-label">Seed</label>
+                <input asp-for="Order" class="form-control" type="number" min="1"
+                       placeholder="@(isNew ? "Next" : "")" />
+            </div>
+        </div>
+
+        <fieldset class="mb-3">
+            <legend class="h6 mb-1">Boats</legend>
+            <p class="small text-muted mb-2">
+                A race needs @Model.BoatsPerTeam boats from each team.
+            </p>
+            @if (Model.BoatOptions.Count == 0)
+            {
+                <p class="small">The regatta has no competitors yet. Add them to its fleet first.</p>
+            }
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-1">
+                @foreach (var boat in Model.BoatOptions)
+                {
+                    var onOther = boat.OtherTeamName != null;
+                    <div class="col">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="MemberIds" value="@boat.Id"
+                                   id="boat-@boat.Id" checked="@boat.Selected" disabled="@onOther" />
+                            <label class="form-check-label @(onOther ? "text-muted" : "")" for="boat-@boat.Id">
+                                @boat.Label
+                                @if (onOther)
+                                {
+                                    <span class="small">(@boat.OtherTeamName)</span>
+                                }
+                            </label>
+                        </div>
+                    </div>
+                }
+            </div>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary">Save</button>
+        <a asp-action="Index" asp-route-regattaId="@Model.RegattaId" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div>

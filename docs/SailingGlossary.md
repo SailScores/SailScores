@@ -18,6 +18,7 @@ Understanding these terms prevents wrong data-model assumptions when working on 
 | **ScoreCode** | A non-numeric result code: `DNC` (Did Not Come to start), `DNS` (Did Not Start), `DNF` (Did Not Finish), `OCS` (On Course Side at start), `RET` (Retired), `DQ`/`DSQ` (Disqualified), etc. Each code has configurable scoring rules. |
 | **ScoringSystem** | The rules used to aggregate per-race scores into a series standing. Assigned at the series or club level; clubs can define custom systems inheriting from the site defaults. |
 | **Regatta** | A multi-fleet, multi-series event with a defined start and end date. Has its own series and fleet associations via `RegattaSeries` and `RegattaFleet` junction tables. Can have documents and announcements attached.|
+| **RaceSet** | *(Planned.)* A group of races that together make one result: one column in a series. Used by event formats such as HMS heats; see [Features-EventFormats.md](Features-EventFormats.md). Races in a standard series have no RaceSet. |
 | **Handicap** | A time or points adjustment applied to a competitor. SailScores does not currently supported automatic handicap application, but features towards this goal are being added. |
 
 ## Scoring systems
@@ -36,3 +37,19 @@ Scoring systems live in `SailScores.Core/Scoring/` (each a recipe in `Scoring/Sy
 | **VARC 2026** | `Systems/TopX.cs` (`Varc2026`) | VARC 2026 Shorthanded plus: a race with fewer than `MinimumCompetitors` boats scored (any score but DNC) doesn't count, and `TiesStandAfterA81` can leave ties unbroken after A8.1. |
 | **Wawasee 2026** | `Systems/Wawasee2026.cs` | Total of finishing places, with average-coded results (DNC, excused, breakdown) scored at the boat's average finish, plus `PenaltyScoreValue` for each race short of `PenaltyThresholdPercent` (rounded up to a whole race). A day's races count only when `MinimumCompetitors` boats started that day. Ties: lower average finish, then RRS A8. |
 | **PBG** | `Systems/LowPointAverages.cs` (`Pbg`) | Low Point Ave Excl DNC. A summary series (child races mode) keeps each child series' discards; other series use the discard pattern. Participation is after discards: the boat's races less its discards, over the series' races less the discards a boat sailing every race would have. Total heading "Score", with Net Points and Net Series Races columns. |
+
+## Event formats
+
+Terms from formats where several starts make one result. See [Features-EventFormats.md](Features-EventFormats.md).
+
+| Term | Meaning in SailScores |
+|------|-----------------------|
+| **HMS** | The MYA Heat Management System: a single-class event split into up to five heats, with boats promoted from each heat to the one above. See [ScoringSystems/Hms2022.md](ScoringSystems/Hms2022.md). |
+| **Heat** | MYA's word for one start of part of the fleet: a **Race** in SailScores. Heats are lettered A (top) to E and sailed from the lowest up. |
+| **Race (MYA)** | MYA's word for one round of heats scored as one result: a **RaceSet** in SailScores, not a Race. HMS screens say "Race 3, Heat B". |
+| **Promotion** | In HMS, the top *N* finishers of a heat (other than heat A) sail again in the heat above. Their lower-heat finish is kept, shown as UP, and not scored. *N* (the promote count, usually 4 or 6) is set for each RaceSet. |
+| **Scheduled to sail** | The boats assigned to a heat, including those that don't come to the start (DNC). Several HMS scores depend on how many boats were scheduled. |
+| **SHRS** | The Simple Heat Racing System (Anzam): heats all score the same points, boats move between heats after every race by a fixed table, then a Final Series in fleets (Gold, Silver...). See [ScoringSystems/Shrs2026.md](ScoringSystems/Shrs2026.md). |
+| **Heat movement** | In SHRS, each boat's heat for the next qualifying race, from its place in its heat: the winner stays, 2nd goes one heat lower, 3rd two lower, and so on (wrapping round). |
+| **Finals fleet** | In SHRS, Gold, Silver, Bronze, Copper or Alloy: the fleets of the Final Series, assigned by qualifying ranking. Each is one heat of a finals RaceSet, not a SailScores **Fleet**. Gold ranks above Silver whatever the points. |
+| **WDN** | Withdrawn: an HMS code for a boat the race committee has removed from those scheduled to sail. It scores the boats in the event + 1. |

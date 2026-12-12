@@ -46,9 +46,11 @@ public class ClubRequestService : IClubRequestService
 
     public async Task SubmitRequest(ClubRequestViewModel request)
     {
+        // Uppercase up front so the stored request, the new club, the emails
+        // and the confirmation page all show the same initials.
+        request.ClubInitials = request.ClubInitials?.Trim().ToUpperInvariant();
         var coreRequest = _mapper.Map<Core.Model.ClubRequest>(request);
         coreRequest.RequestSubmitted = DateTime.Now;
-        coreRequest.ClubInitials = request.ClubInitials.ToUpper();
         var id = await _coreClubRequestService.Submit(coreRequest);
 
         await ProcessRequest(id, false, null);
@@ -136,6 +138,26 @@ public class ClubRequestService : IClubRequestService
             "SUPPORTER",
             "PRICING",
             "SUPPORT",
+            "IDENTITY",
+            "STYLEGUIDE",
+
+            // The default MVC route also exposes controller names at the site root.
+            "ANNOUNCEMENT",
+            "BACKUP",
+            "BOATCLASS",
+            "CALENDAR",
+            "CLUBREQUEST",
+            "COMPETITORFIELD",
+            "HANDICAPSYSTEM",
+            "MERGECOMPETITOR",
+            "RACESET",
+            "SCORECODE",
+            "SCORECODEGROUP",
+            "SCORINGSYSTEM",
+            "SERIESRESULTSTEMPLATE",
+            "SERIESSHAREIMAGE",
+            "TEAMRACING",
+            "WEATHER",
 
             "CLUB",
             "CLUBS",

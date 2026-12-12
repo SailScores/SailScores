@@ -197,6 +197,15 @@ public class SeriesService : ISeriesService
         var seasons = await _coreSeasonService.GetSeasons(clubId);
         var season = seasons.Single(s => s.Id == model.SeasonId);
         PreValidateRows(rows, season);
+        if (model.SummarySummaryOption == "create")
+        {
+            var rollupError = await GetSummaryRollupErrorAsync(
+                clubId, model.SeasonId, model.ScoringSystemId, model.SummaryRollupMode);
+            if (rollupError != null)
+            {
+                throw new InvalidOperationException(rollupError);
+            }
+        }
 
         // Group rows by their per-row summary series assignment
         var rowsWithPerRowSummary = rows.Where(r => r.SummarySeriesId.HasValue && r.SummarySeriesId != Guid.Empty)
@@ -444,6 +453,33 @@ public class SeriesService : ISeriesService
         {
             throw new InvalidOperationException(ErrorStartAfterEnd);
         }
+    }
+
+    // A message if a summary series with these settings can't be scored, else null.
+    // With no scoring system chosen, uses the season default, then the club default.
+    public async Task<string> GetSummaryRollupErrorAsync(
+        Guid clubId,
+        Guid seasonId,
+        Guid? scoringSystemId,
+        Api.Enumerations.SummaryRollupMode mode)
+    {
+        if (mode != Api.Enumerations.SummaryRollupMode.ChildScoreAsRace)
+        {
+            return null;
+        }
+        var systemId = scoringSystemId == Guid.Empty ? null : scoringSystemId;
+        if (systemId == null)
+        {
+            var seasons = await _coreSeasonService.GetSeasons(clubId);
+            systemId = seasons.FirstOrDefault(s => s.Id == seasonId)?.DefaultScoringSystemId
+                ?? await _coreScoringService.GetClubDefaultScoringSystemId(clubId);
+        }
+        if (systemId == null)
+        {
+            return null;
+        }
+        var system = await _coreScoringService.GetScoringSystemAsync(systemId.Value);
+        return Core.Scoring.ScoringCalculatorRegistry.GetSummaryRollupError(mode, system);
     }
 
     public async Task<IEnumerable<string>> GetSeriesNamesAsync(Guid clubId, Guid seasonId)

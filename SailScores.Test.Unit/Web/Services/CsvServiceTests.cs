@@ -252,6 +252,19 @@ namespace SailScores.Test.Unit.Web.Services
         }
 
         [Fact]
+        public void GetCsv_RaceSetColumn_ShowsTheHeatAfterThePoints()
+        {
+            var series = CreateTestSeries(raceCount: 1, competitorCount: 1);
+            series.FlatResults.CalculatedScores.Single().Scores.Single().StartName = "B";
+            _sailscoresLocalizerMock.Setup(l => l.GetShortName(It.IsAny<FlatRace>()))
+                .Returns((FlatRace r) => r.Name);
+
+            var lines = GetCsvLines(_service.GetCsv(series));
+
+            Assert.Contains("1.0 B", lines[1]);
+        }
+
+        [Fact]
         public void GetCsv_CompetitorWithoutElapsedTime_SkipsElapsedColumn()
         {
             // Arrange

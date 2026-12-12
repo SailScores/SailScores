@@ -45,8 +45,11 @@ Null-valued properties are omitted from the output.
   "competitors": [ ... ],
   "scoringSystems": [ ... ],
   "series": [ ... ],
+  "raceSets": [ ... ],
   "races": [ ... ],
   "regattas": [ ... ],
+  "teams": [ ... ],
+  "teamStages": [ ... ],
   "announcements": [ ... ],
   "documents": [ ... ],
   "clubSequences": [ ... ],
@@ -219,6 +222,22 @@ a full restore.
 | `childrenSeriesIds` | guid[] | Child series for summary series. |
 | `parentSeriesIds` | guid[] | Parent series references. |
 
+### RaceSet
+
+The starts (races) that score as one result in a series, and one results column of it.
+In HMS events a RaceSet is an MYA "Race" and its races are the heats. Missing in backups
+from before RaceSets existed.
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | guid | Unique identifier. |
+| `seriesId` | guid | Reference to the series it belongs to. |
+| `number` | int | Position in the series, from 1. |
+| `name` | string? | Name, when not just the number. |
+| `settings` | string? | Format values as JSON, e.g. `{"PromoteCount":4}`. |
+| `updatedDate` | datetime? | Last update timestamp. |
+| `updatedBy` | string? | Last updating user. |
+
 ### Race
 
 | Property | Type | Description |
@@ -234,9 +253,15 @@ a full restore.
 | `updatedBy` | string? | Last updating user. |
 | `startTime` | datetime? | Race start time. |
 | `trackTimes` | bool | Whether finish times are tracked. |
+| `raceSetId` | guid? | The RaceSet this race is a start of (an HMS heat). Restored as an ordinary race when the RaceSet isn't in the backup. |
+| `startName` | string? | The start's name in its RaceSet, e.g. `"A"`. |
+| `startRank` | int? | The start's rank in its RaceSet, 1 = top (HMS: heat A). Not the sailing order. |
+| `flight` | int? | The flight the race is in, numbered in its series: a block of races run under one boat assignment. Never changes scores. |
 | `fleetId` | guid? | Reference to a fleet. |
 | `weather` | Weather? | Weather conditions during the race. |
 | `scores` | Score[] | Individual competitor results. |
+| `entries` | RaceEntry[]? | The boats a confirmed heat division scheduled in this race (an HMS heat). Absent when there are none. |
+| `teams` | RaceTeam[]? | Team racing: the two teams sailing this race and their sides. Absent when there are none. |
 | `seriesIds` | guid[] | Series this race belongs to. |
 
 ### Score
@@ -251,6 +276,7 @@ A single competitor's result in a single race.
 | `place` | int? | Finishing position (null if a code is used). |
 | `code` | string? | Score code (e.g. "DNS", "DNF"). Null for numeric place. |
 | `codePoints` | decimal? | Points assigned for this code. |
+| `raceSetPlace` | int? | In a RaceSet (HMS heats): the boat's place in the RaceSet, on the score it was scored on. Written when the series is scored. |
 | `finishTime` | datetime? | Absolute finish time. |
 | `elapsedTime` | timespan? | Elapsed race time. |
 
@@ -258,6 +284,27 @@ A single competitor's result in a single race.
 parent race (by `raceId`) and with competitors (by `competitorId`). The key columns
 for a results spreadsheet would be: race name, race date, competitor name, sail number,
 place, and code.
+
+### RaceEntry
+
+A boat scheduled to sail in a race (an HMS heat) by a confirmed heat division. Nested in its
+race's `entries`. Results are still scores: entries are who should sail the heat.
+
+| Property | Type | Description |
+|---|---|---|
+| `competitorId` | guid | Reference to the competitor. Skipped on restore when the competitor isn't in the backup. |
+| `order` | int | The boat's position in the heat's division, from 1. |
+| `reason` | string | `"Seeded"`, `"Divided"`, `"Returned"` or `"Withdrawn"`. |
+
+### RaceTeam
+
+One of the two teams sailing a team race. Nested in its race's `teams`. Restored after the
+teams; skipped when its team isn't restored.
+
+| Property | Type | Description |
+|---|---|---|
+| `teamId` | guid | Reference to the team. |
+| `side` | string | `"Port"` or `"Starboard"`. |
 
 ### Weather
 
@@ -308,6 +355,44 @@ Club-level weather configuration.
 | `seasonId` | guid? | Reference to a season. |
 | `seriesIds` | guid[] | Series belonging to this regatta. |
 | `fleetIds` | guid[] | Fleets participating in this regatta. |
+
+### Team
+
+A team in a team racing event (a regatta). Teams aren't kept from one event to the next. Missing
+in backups from before team racing. Skipped on restore when its regatta isn't in the backup.
+
+| Property | Type | Description |
+|---|---|---|
+| `id` | guid | Unique identifier. |
+| `regattaId` | guid | Reference to the regatta. |
+| `name` | string | Team name. |
+| `shortName` | string? | Short form for grids and race cards. |
+| `order` | int | The team's position in the event's list: its seed or draw. |
+| `memberCompetitorIds` | guid[] | The team's boats. Competitors not in the backup are skipped on restore. |
+| `penalties` | TeamPenalty[]? | Race wins deducted from the team, by stage. Absent when there are none. |
+
+### TeamPenalty
+
+Race wins deducted from a team in a stage (RRS D3.3(a)), nested in its team. Skipped on restore
+when its series isn't in the backup.
+
+| Property | Type | Description |
+|---|---|---|
+| `seriesId` | guid | The stage (series). |
+| `winsDeducted` | decimal | Race wins deducted. |
+| `reason` | string? | The race and the reason, as the scorer wrote them. |
+
+### TeamStage
+
+A team racing stage's settings (a series of a regatta). Missing in backups from before stage
+settings; a series without one is a stage in progress carrying nothing forward.
+
+| Property | Type | Description |
+|---|---|---|
+| `seriesId` | guid | The stage (series). Skipped on restore when it isn't in the backup. |
+| `isCompleted` | bool | Marked completed by the scorer: the 80% rule applies (RRS D4.3(b)). |
+| `carryForwardFromSeriesId` | guid? | The earlier stage whose races between this stage's teams count here too. |
+| `displayOrder` | int? | Its place among the regatta's stages on the results page, 1 first. Null shows after those numbered. |
 
 ### Announcement
 
@@ -438,8 +523,16 @@ new values to avoid conflicts. The key relationships are:
 - **Series** → `childrenSeriesIds[]` / `parentSeriesIds[]` → **Series** (self-referencing)
 - **Race** → `fleetId` → **Fleet**
 - **Race** → `seriesIds[]` → **Series** (many-to-many)
+- **RaceSet** → `seriesId` → **Series**
+- **Race** → `raceSetId` → **RaceSet**
 - **Score** → `competitorId` → **Competitor**
 - **Score** → `raceId` → **Race**
+- **RaceEntry** → `competitorId` → **Competitor** (nested in its race)
+- **RaceTeam** → `teamId` → **Team** (nested in its race)
+- **Team** → `regattaId` → **Regatta**
+- **TeamPenalty** → `seriesId` → **Series** (nested in its team)
+- **TeamStage** → `seriesId`, `carryForwardFromSeriesId` → **Series**
+- **Team** → `memberCompetitorIds[]` → **Competitor**
 - **Regatta** → `seasonId` → **Season**
 - **Regatta** → `scoringSystemId` → **ScoringSystem**
 - **Regatta** → `seriesIds[]` → **Series** (many-to-many)

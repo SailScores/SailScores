@@ -52,7 +52,9 @@ public class ScoreCodeViewModel
     [Display(Name = "Preserve the finish place")]
     public bool PreserveResult { get; set; }
 
-    // Should scoring of other following competitors use this as a finisher ahead? 
+    // True (or not set): a boat with this code doesn't count as a finisher ahead, so where
+    // places are worked out from the boats ahead, the boats behind it move up a place (DSQ).
+    // False: it counts as a finisher ahead and the boats behind keep their places (RDG, TIE).
     [Display(Name = "Adjust other competitors finishing after this score")]
     public bool AdjustOtherScores { get; set; }
 

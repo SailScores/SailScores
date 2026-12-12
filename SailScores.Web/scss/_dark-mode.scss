@@ -31,6 +31,8 @@
 
         /* Scoring system edit pages: scoring method text (see _admin.scss) */
         --ss-method-accent-text: #{$method-accent};
+
+        --ss-placeholder-color: #{$placeholder-dark};
     }
 
     /* Button variants */
@@ -39,9 +41,40 @@
         --bs-btn-border-color: #{$dark-primary};
     }
 
+    /* Outline text is lightened just enough for 4.5:1; borders stay as they were (see _variables). */
     .btn-outline-primary {
-        --bs-btn-color: #{$almost-dark-primary};
+        --bs-btn-color: #{$dark-outline-primary-text};
         --bs-btn-border-color: #{$almost-dark-primary};
+    }
+
+    .btn-outline-secondary {
+        --bs-btn-color: #{$dark-outline-secondary-text};
+    }
+
+    .btn-outline-success {
+        --bs-btn-color: #{$dark-outline-success-text};
+    }
+
+    .btn-outline-danger {
+        --bs-btn-color: #{$dark-outline-danger-text};
+    }
+
+    /* The subtle primary background is the solid primary here, so a highlighted row
+     * (the next heat) would hide its primary button and badge: tint it instead. */
+    .list-group-item-primary {
+        --bs-list-group-bg: rgba(var(--bs-primary-rgb), 0.25);
+        --bs-list-group-color: var(--bs-body-color);
+    }
+
+    /* Competitor buttons on the lighter race entry panel. */
+    .score-entry .btn-outline-primary {
+        --bs-btn-color: #{$dark-score-entry-outline-text};
+        --bs-btn-border-color: #{$dark-outline-primary-text};
+    }
+
+    /* The outline color is too dim to stand out here, so previous-race buttons go lighter. */
+    button.quick-comp.quick-comp-previous {
+        --bs-btn-color: #{$dark-previous-race};
     }
 
     /* Race Index filters */
@@ -211,7 +244,7 @@
     }
 
     .select2-container--default .select2-selection--single .select2-selection__rendered .select2-selection__placeholder {
-        color: #dee2e6 !important;
+        color: var(--ss-placeholder-color) !important;
     }
 
     .select2-container--default .select2-dropdown .select2-search .select2-search__field {

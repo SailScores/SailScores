@@ -1,62 +1,26 @@
 @model IEnumerable<SailScores.Web.Models.SailScores.FleetDeleteViewModel>
 <div id="fleetsdiv">
-    <div class="row">
-        <div class="col-12 col-md-6">
-            <a class="btn btn-primary"
-                asp-action="Create"
-                asp-controller="Fleet">
-                <span class="fas fa-plus"></span>
-                <span class="d-none d-sm-inline">
-                    New Fleet
-                </span>
-            </a>
-            <a class="btn btn-outline-primary ms-2"
-                asp-action="Manage"
-                asp-controller="Fleet">
-                <span class="fas fa-users"></span>
-                <span class="d-none d-sm-inline">
-                    Manage Membership
-                </span>
-            </a>
-        </div>
-        <div class="col-12 col-md-6 d-flex align-items-center justify-content-md-end mt-2 mt-md-0">
-          <div class="form-check d-flex align-items-center">
-            <input id="admin-show-inactive" class="form-check-input" type="checkbox" /> <label for="admin-show-inactive" class="form-check-label ms-2 mb-0">Show Inactive</label>
-          </div>
+    <div class="admin-list-toolbar">
+        <partial name="_CreateButton" model="@(new AdminCreateButton("Fleet", "New Fleet"))" />
+        <a class="btn btn-outline-primary text-nowrap"
+           asp-action="Manage"
+           asp-controller="Fleet">
+            <span class="fas fa-users" aria-hidden="true"></span> Manage Membership
+        </a>
+        <div class="admin-list-options">
+            <div class="form-check mb-0">
+                <input id="admin-show-inactive" class="form-check-input" type="checkbox" />
+                <label for="admin-show-inactive" class="form-check-label">Show Inactive</label>
+            </div>
         </div>
     </div>
     @foreach (var item in Model.OrderBy(f => f.Name))
     {
         var inactiveClass = item.IsActive ? "" : " fleet-inactive d-none";
         <div class="row border-bottom mt-1 mb-1 pt-1 pb-1 ms-md-2@(inactiveClass)">
-            <div class="col-12 col-sm-6 col-md-6">
-
-                @if(!item.IsDeletable)
-				{
-                    <span data-bs-toggle="tooltip" title="Cannot be deleted: @item.PreventDeleteReason">
-					<button class="btn btn-sm btn-outline-danger disabled"
-				       disabled="disabled"
-                        type="button">
-			         <span class="fas fa-trash"></span>
-			        </button>
-                    </span>
-				} else {
-				    <a class="btn btn-sm btn-outline-danger"
-				       asp-action="Delete"
-				       asp-controller="Fleet"
-				       asp-route-id="@item.Id"
-					    title = "Delete">
-			        <span class="fas fa-trash"></span>
-			        </a>
-				}&nbsp;
-                <a class="btn btn-sm btn-outline-primary"
-                    asp-action="Edit"
-                    asp-controller="Fleet"
-                    asp-route-id="@item.Id"
-                    title="Edit">
-                    <span class="fas fa-pen"></span>
-                </a> &nbsp;
-                @Html.DisplayFor(modelItem => item.Name)
+            <div class="col-12 col-sm-6 col-md-6 admin-list-name">
+                <partial name="_RowActions" model="@(new AdminRowActions("Fleet", item.Id, item.Name) { CanDelete = item.IsDeletable, CannotDeleteReason = item.PreventDeleteReason })" />
+                <span>@item.Name</span>
             </div>
             <div class="col-12 col-sm-6 col-md-3">
                 @Html.DisplayFor(modelItem => item.FleetType)

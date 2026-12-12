@@ -79,7 +79,7 @@ Update `SailScores.Web/appsettings.json` with (for local development):
 ### First Run
 
 1. Clone repository
-2. Open `SailScores.sln`
+2. Open `SailScores.slnx`
 3. Restore NuGet packages
 4. Run the application
 5. Click "Apply Migrations" button to initialize database
@@ -89,7 +89,7 @@ Update `SailScores.Web/appsettings.json` with (for local development):
 ### Build
 
 ```bash
-dotnet build SailScores.sln --configuration Release
+dotnet build SailScores.slnx --configuration Release
 ```
 
 ### Test

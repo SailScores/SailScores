@@ -16,6 +16,12 @@ public sealed class FormulaSet
         new CameToStartPlusFormula(),
         new StartersPlusFormula(),
         new SeriesCompetitorsPlusFormula(),
+        new HeatPlusFormula(),
+        new HeatPlusLowFormula(),
+        new EventPlusFormula(),
+        // Counts the race's scores as the boats entitled to race; the team racing recipe
+        // replaces it with twice its boats per team.
+        new TeamRacePlusFormula(null),
         new PlacePlusPercentFormula(PlacePlusPercentFormula.Rounding2025),
         new AverageFormula(AverageFormula.Ave, decimals: 1),
         new AverageFormula(AverageFormula.AveWhole, decimals: 0),

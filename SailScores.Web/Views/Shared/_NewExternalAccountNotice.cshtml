@@ -1,0 +1,13 @@
+@using SailScores.Web.Controllers
+@* Shown once, right after an external sign-in creates an account, for anyone who meant to use
+   an older SailScores login. *@
+@{
+    var provider = TempData[AccountController.NewExternalAccountProviderKey] as string;
+}
+@if (!string.IsNullOrWhiteSpace(provider))
+{
+    <div class="alert alert-info alert-dismissible mt-3" role="status">
+        Used SailScores before with another login? Log out, log in with that one, and link @provider there.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}

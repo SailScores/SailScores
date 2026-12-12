@@ -277,6 +277,10 @@ namespace SailScores.Database.Migrations
                     b.Property<bool>("EnableHandicapScoring")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Features")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
                     b.Property<string>("HomePageDescription")
                         .HasColumnType("nvarchar(max)");
 
@@ -305,6 +309,9 @@ namespace SailScores.Database.Migrations
                     b.Property<bool?>("ShowClubInResults")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("ShowResultsInLinkPreviews")
+                        .HasColumnType("bit");
+
                     b.Property<string>("StatisticsDescription")
                         .HasColumnType("nvarchar(max)");
 
@@ -317,9 +324,6 @@ namespace SailScores.Database.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<bool?>("UseAdvancedFeatures")
-                        .HasColumnType("bit");
-
-                    b.Property<bool?>("UseExperimentalFeatures")
                         .HasColumnType("bit");
 
                     b.Property<Guid?>("WeatherSettingsId")
@@ -1062,11 +1066,24 @@ namespace SailScores.Database.Migrations
                     b.Property<Guid?>("FleetId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("Flight")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("RaceSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("StartName")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("StartRank")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("StartTime")
@@ -1100,9 +1117,109 @@ namespace SailScores.Database.Migrations
 
                     b.HasIndex("FleetId");
 
+                    b.HasIndex("RaceSetId");
+
                     b.HasIndex("WeatherId");
 
                     b.ToTable("Races");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.RaceEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompetitorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitorId");
+
+                    b.HasIndex("RaceId", "CompetitorId")
+                        .IsUnique();
+
+                    b.ToTable("RaceEntries");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.RaceSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClubId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Settings")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTime?>("UpdatedDate")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("UpdatedDateUtc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeriesId");
+
+                    b.ToTable("RaceSets");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.RaceTeam", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeamId");
+
+                    b.HasIndex("RaceId", "Side")
+                        .IsUnique();
+
+                    b.HasIndex("RaceId", "TeamId")
+                        .IsUnique();
+
+                    b.ToTable("RaceTeams");
                 });
 
             modelBuilder.Entity("SailScores.Database.Entities.Regatta", b =>
@@ -1253,6 +1370,9 @@ namespace SailScores.Database.Migrations
 
                     b.Property<Guid>("RaceId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("RaceSetPlace")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -1975,6 +2095,106 @@ namespace SailScores.Database.Migrations
                     b.ToTable("SystemAlerts");
                 });
 
+            modelBuilder.Entity("SailScores.Database.Entities.Team", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClubId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RegattaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegattaId");
+
+                    b.ToTable("Teams");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.TeamMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CompetitorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompetitorId");
+
+                    b.HasIndex("TeamId", "CompetitorId")
+                        .IsUnique();
+
+                    b.ToTable("TeamMembers");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.TeamPenalty", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("WinsDeducted")
+                        .HasColumnType("decimal(6, 2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeriesId");
+
+                    b.HasIndex("TeamId");
+
+                    b.ToTable("TeamPenalties");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.TeamStage", b =>
+                {
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CarryForwardFromSeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.HasKey("SeriesId");
+
+                    b.ToTable("TeamStages");
+                });
+
             modelBuilder.Entity("SailScores.Database.Entities.UserClubPermission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2351,13 +2571,68 @@ namespace SailScores.Database.Migrations
                         .WithMany()
                         .HasForeignKey("FleetId");
 
+                    b.HasOne("SailScores.Database.Entities.RaceSet", "RaceSet")
+                        .WithMany("Races")
+                        .HasForeignKey("RaceSetId");
+
                     b.HasOne("SailScores.Database.Entities.Weather", "Weather")
                         .WithMany()
                         .HasForeignKey("WeatherId");
 
                     b.Navigation("Fleet");
 
+                    b.Navigation("RaceSet");
+
                     b.Navigation("Weather");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.RaceEntry", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Competitor", "Competitor")
+                        .WithMany()
+                        .HasForeignKey("CompetitorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SailScores.Database.Entities.Race", "Race")
+                        .WithMany()
+                        .HasForeignKey("RaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Competitor");
+
+                    b.Navigation("Race");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.RaceSet", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Series", "Series")
+                        .WithMany("RaceSets")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Series");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.RaceTeam", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Race", "Race")
+                        .WithMany()
+                        .HasForeignKey("RaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SailScores.Database.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Race");
+
+                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("SailScores.Database.Entities.Regatta", b =>
@@ -2673,6 +2948,66 @@ namespace SailScores.Database.Migrations
                     b.Navigation("ParentSeries");
                 });
 
+            modelBuilder.Entity("SailScores.Database.Entities.Team", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Regatta", "Regatta")
+                        .WithMany("Teams")
+                        .HasForeignKey("RegattaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Regatta");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.TeamMember", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Competitor", "Competitor")
+                        .WithMany()
+                        .HasForeignKey("CompetitorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SailScores.Database.Entities.Team", "Team")
+                        .WithMany("Members")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Competitor");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.TeamPenalty", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Series", "Series")
+                        .WithMany()
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SailScores.Database.Entities.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Series");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.TeamStage", b =>
+                {
+                    b.HasOne("SailScores.Database.Entities.Series", "Series")
+                        .WithOne()
+                        .HasForeignKey("SailScores.Database.Entities.TeamStage", "SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Series");
+                });
+
             modelBuilder.Entity("SailScores.Database.Entities.Club", b =>
                 {
                     b.Navigation("BoatClasses");
@@ -2743,6 +3078,11 @@ namespace SailScores.Database.Migrations
                     b.Navigation("SeriesRaces");
                 });
 
+            modelBuilder.Entity("SailScores.Database.Entities.RaceSet", b =>
+                {
+                    b.Navigation("Races");
+                });
+
             modelBuilder.Entity("SailScores.Database.Entities.Regatta", b =>
                 {
                     b.Navigation("Announcements");
@@ -2750,6 +3090,8 @@ namespace SailScores.Database.Migrations
                     b.Navigation("RegattaFleet");
 
                     b.Navigation("RegattaSeries");
+
+                    b.Navigation("Teams");
                 });
 
             modelBuilder.Entity("SailScores.Database.Entities.ScoreCodeGroup", b =>
@@ -2780,6 +3122,8 @@ namespace SailScores.Database.Migrations
                     b.Navigation("ParentLinks");
 
                     b.Navigation("RaceSeries");
+
+                    b.Navigation("RaceSets");
                 });
 
             modelBuilder.Entity("SailScores.Database.Entities.SeriesResultsTemplate", b =>
@@ -2787,6 +3131,11 @@ namespace SailScores.Database.Migrations
                     b.Navigation("CustomFields");
 
                     b.Navigation("ScoreCodes");
+                });
+
+            modelBuilder.Entity("SailScores.Database.Entities.Team", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

@@ -185,6 +185,91 @@ public class RegattaServiceTests
     }
 
     [Fact]
+    public async Task AddRaceToRegattaAsync_TwoRegattasShareFleet_UsesEachRegattasOwnSeries()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var fleet = await _context.Fleets.FirstAsync(cancellationToken);
+        var otherRegatta = new Regatta
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            Name = "Other Regatta",
+            Season = _regatta.Season,
+            RegattaSeries = new List<RegattaSeries>(),
+            RegattaFleet = new List<RegattaFleet>()
+        };
+        _context.Regattas.Add(otherRegatta);
+        await _context.SaveChangesAsync();
+        var firstRace = Guid.NewGuid();
+        var otherRace = Guid.NewGuid();
+        var laterRace = Guid.NewGuid();
+
+        await AddRaceToRegatta(firstRace, fleet, _regatta.Id);
+        await AddRaceToRegatta(otherRace, fleet, otherRegatta.Id);
+        await AddRaceToRegatta(laterRace, fleet, _regatta.Id);
+
+        Assert.Equal(
+            new[] { firstRace, laterRace }.OrderBy(id => id),
+            (await GetRegattaRaceIds(_regatta.Id)).OrderBy(id => id));
+        Assert.Equal(new[] { otherRace }, await GetRegattaRaceIds(otherRegatta.Id));
+    }
+
+    // A team racing regatta's stages are several series in one fleet.
+    [Fact]
+    public async Task AddRaceToRegattaAsync_TwoStagesInTheFleet_UsesTheChosenStage()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var fleet = await _context.Fleets.FirstAsync(cancellationToken);
+        var dbRegatta = await _context.Regattas.Include(r => r.RegattaSeries).FirstAsync(r => r.Id == _regatta.Id, cancellationToken);
+        Series Stage(string name)
+        {
+            var series = new Series
+            {
+                Id = Guid.NewGuid(), ClubId = _clubId, Name = name, UrlName = name, FleetId = fleet.Id,
+                Season = _regatta.Season, RaceSeries = new List<SeriesRace>()
+            };
+            _context.Series.Add(series);
+            dbRegatta.RegattaSeries.Add(new RegattaSeries { Regatta = dbRegatta, Series = series });
+            return series;
+        }
+        var roundRobin = Stage("round-robin");
+        var final = Stage("final");
+        await _context.SaveChangesAsync(cancellationToken);
+        var finalRace = Guid.NewGuid();
+        var otherRace = Guid.NewGuid();
+
+        await _service.AddRaceToRegattaAsync(
+            _mapper.Map<SailScores.Core.Model.Race>(new Race { Id = finalRace, Fleet = fleet }), _regatta.Id, final.Id);
+        // Without a stage, a fleet with several series still takes the race (in one of them).
+        await _service.AddRaceToRegattaAsync(
+            _mapper.Map<SailScores.Core.Model.Race>(new Race { Id = otherRace, Fleet = fleet }), _regatta.Id);
+
+        var finalRaces = await _context.SeriesRaces.Where(sr => sr.SeriesId == final.Id).Select(sr => sr.RaceId)
+            .ToListAsync(cancellationToken);
+        Assert.Contains(finalRace, finalRaces);
+        Assert.Single(_context.SeriesRaces.Where(sr => sr.RaceId == otherRace));
+        Assert.Single(_context.SeriesRaces.Where(sr => sr.RaceId == finalRace));
+    }
+
+    private async Task AddRaceToRegatta(Guid raceId, Fleet fleet, Guid regattaId)
+    {
+        var race = new Race { Id = raceId, Fleet = fleet };
+        await _service.AddRaceToRegattaAsync(
+            _mapper.Map<SailScores.Core.Model.Race>(race),
+            regattaId);
+    }
+
+    private async Task<List<Guid>> GetRegattaRaceIds(Guid regattaId)
+    {
+        return await _context.Regattas
+            .Where(r => r.Id == regattaId)
+            .SelectMany(r => r.RegattaSeries)
+            .SelectMany(rs => rs.Series.RaceSeries)
+            .Select(sr => sr.RaceId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task AddFleetToRegattaAsync_AddsToDb()
     {
         var fleet = _context.Fleets
@@ -326,5 +411,207 @@ public class RegattaServiceTests
         Assert.Null(updatedSeriesWithoutRaces.ScoringSystemId);
         _mockSeriesService.Verify(s => s.UpdateSeriesResults(seriesWithRaces.Id, string.Empty, true), Times.Once);
         _mockSeriesService.Verify(s => s.UpdateSeriesResults(seriesWithoutRaces.Id, string.Empty, true), Times.Never);
+    }
+
+    private async Task<(Regatta Regatta, Fleet Fleet)> AddRegattaWithFleetAsync()
+    {
+        var fleet = new Fleet { Id = Guid.NewGuid(), ClubId = _clubId, Name = "Lasers", ShortName = "Laser" };
+        var regatta = new Regatta
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            Name = "Heats Regatta",
+            Season = _regatta.Season,
+            StartDate = new DateTime(2026, 6, 6),
+            EndDate = new DateTime(2026, 6, 7),
+            RegattaSeries = new List<RegattaSeries>(),
+            RegattaFleet = new List<RegattaFleet> { new() { FleetId = fleet.Id } }
+        };
+        _context.Fleets.Add(fleet);
+        _context.Regattas.Add(regatta);
+        await _context.SaveChangesAsync();
+        return (regatta, fleet);
+    }
+
+    [Fact]
+    public async Task EnsureFleetSeriesAsync_FleetWithoutSeries_CreatesEmptySeriesWithRegattaDates()
+    {
+        var (regatta, fleet) = await AddRegattaWithFleetAsync();
+
+        var seriesId = await _service.EnsureFleetSeriesAsync(regatta.Id, fleet.Id, "scorer");
+
+        var series = await _context.Series.Include(s => s.RaceSeries)
+            .SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken);
+        Assert.Equal(fleet.Id, series.FleetId);
+        Assert.Equal(SeriesType.Regatta, series.Type);
+        Assert.Empty(series.RaceSeries);
+        Assert.Equal(new DateOnly(2026, 6, 6), series.EnforcedStartDate);
+        Assert.Equal(new DateOnly(2026, 6, 7), series.EnforcedEndDate);
+        Assert.Contains(await _context.RegattaSeries.ToListAsync(TestContext.Current.CancellationToken),
+            rs => rs.RegattaId == regatta.Id && rs.SeriesId == seriesId);
+        _mockSeriesService.Verify(s => s.UpdateSeriesResults(seriesId, "scorer", true), Times.Once);
+    }
+
+    [Fact]
+    public async Task EnsureFleetSeriesAsync_CalledTwice_ReturnsTheSameSeries()
+    {
+        var (regatta, fleet) = await AddRegattaWithFleetAsync();
+
+        var first = await _service.EnsureFleetSeriesAsync(regatta.Id, fleet.Id, "scorer");
+        var second = await _service.EnsureFleetSeriesAsync(regatta.Id, fleet.Id, "scorer");
+
+        Assert.Equal(first, second);
+        Assert.Equal(1, await _context.RegattaSeries.CountAsync(rs => rs.RegattaId == regatta.Id,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task EnsureFleetSeriesAsync_ThenRaceSaved_RaceJoinsThatSeries()
+    {
+        var (regatta, fleet) = await AddRegattaWithFleetAsync();
+        var seriesId = await _service.EnsureFleetSeriesAsync(regatta.Id, fleet.Id, "scorer");
+        var raceId = Guid.NewGuid();
+
+        await AddRaceToRegatta(raceId, fleet, regatta.Id);
+
+        Assert.Equal(new[] { raceId }, await GetRegattaRaceIds(regatta.Id));
+        Assert.Equal(1, await _context.RegattaSeries.CountAsync(rs => rs.RegattaId == regatta.Id,
+            TestContext.Current.CancellationToken));
+        Assert.True(await _context.SeriesRaces.AnyAsync(sr => sr.SeriesId == seriesId && sr.RaceId == raceId,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task EnsureFleetSeriesAsync_FleetNotInRegatta_Throws()
+    {
+        var (regatta, _) = await AddRegattaWithFleetAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.EnsureFleetSeriesAsync(regatta.Id, Guid.NewGuid(), "scorer"));
+    }
+
+    [Fact]
+    public async Task GetRegattaForSeriesAsync_RegattaSeries_ReturnsRegattaWithSeason()
+    {
+        var (regatta, fleet) = await AddRegattaWithFleetAsync();
+        var seriesId = await _service.EnsureFleetSeriesAsync(regatta.Id, fleet.Id, "scorer");
+
+        var result = await _service.GetRegattaForSeriesAsync(seriesId);
+
+        Assert.Equal(regatta.Id, result.Id);
+        Assert.Equal(regatta.Season.UrlName, result.Season.UrlName);
+        Assert.Null(await _service.GetRegattaForSeriesAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenScoringSystemChanges_FleetWithItsOwnSystemKeepsIt()
+    {
+        var season = await _context.Seasons.FirstAsync(TestContext.Current.CancellationToken);
+        var originalScoringSystemId = Guid.NewGuid();
+        var fleetOwnSystemId = Guid.NewGuid();
+        var newScoringSystemId = Guid.NewGuid();
+        var ownSeries = new Series
+        {
+            Id = Guid.NewGuid(), ClubId = _clubId, Name = "Small Fleet", UrlName = "small-fleet",
+            Season = season, ScoringSystemId = fleetOwnSystemId, RaceSeries = new List<SeriesRace>()
+        };
+        var followingSeries = new Series
+        {
+            Id = Guid.NewGuid(), ClubId = _clubId, Name = "Big Fleet", UrlName = "big-fleet",
+            Season = season, ScoringSystemId = null, RaceSeries = new List<SeriesRace>()
+        };
+        var regatta = new Regatta
+        {
+            Id = Guid.NewGuid(), ClubId = _clubId, Name = "Own Systems Regatta", UrlName = "own-systems-regatta",
+            Season = season, ScoringSystemId = originalScoringSystemId,
+            RegattaSeries = new List<RegattaSeries> { new() { Series = ownSeries }, new() { Series = followingSeries } },
+            RegattaFleet = new List<RegattaFleet>()
+        };
+        _context.Series.AddRange(ownSeries, followingSeries);
+        _context.Regattas.Add(regatta);
+        _context.SeriesRaces.AddRange(
+            new SeriesRace { SeriesId = ownSeries.Id, RaceId = Guid.NewGuid() },
+            new SeriesRace { SeriesId = followingSeries.Id, RaceId = Guid.NewGuid() });
+        await _context.SaveChangesAsync();
+
+        await _service.UpdateAsync(new SailScores.Core.Model.Regatta
+        {
+            Id = regatta.Id, ClubId = _clubId, Name = regatta.Name, UrlName = regatta.UrlName,
+            Season = new SailScores.Core.Model.Season { Id = season.Id },
+            ScoringSystemId = newScoringSystemId,
+            Fleets = new List<SailScores.Core.Model.Fleet>()
+        });
+
+        Assert.Equal(fleetOwnSystemId,
+            (await _context.Series.SingleAsync(s => s.Id == ownSeries.Id, TestContext.Current.CancellationToken)).ScoringSystemId);
+        _mockSeriesService.Verify(s => s.UpdateSeriesResults(ownSeries.Id, It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        _mockSeriesService.Verify(s => s.UpdateSeriesResults(followingSeries.Id, string.Empty, true), Times.Once);
+    }
+
+    // A regatta's teams go with it; the races they sailed stay as ordinary races.
+    [Fact]
+    public async Task DeleteAsync_WithTeams_RemovesTeamsAndKeepsRaces()
+    {
+        var race = await _context.Races.FirstAsync(TestContext.Current.CancellationToken);
+        var competitor = await _context.Competitors.FirstAsync(TestContext.Current.CancellationToken);
+        var team = new Team { Id = Guid.NewGuid(), ClubId = _clubId, RegattaId = _regatta.Id, Name = "Red", Order = 1 };
+        _context.Teams.Add(team);
+        _context.TeamMembers.Add(new TeamMember { Id = Guid.NewGuid(), TeamId = team.Id, CompetitorId = competitor.Id });
+        _context.RaceTeams.Add(new RaceTeam { Id = Guid.NewGuid(), RaceId = race.Id, TeamId = team.Id, Side = TeamSide.Port });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.DeleteAsync(_regatta.Id);
+
+        Assert.Empty(_context.Teams);
+        Assert.Empty(_context.TeamMembers);
+        Assert.Empty(_context.RaceTeams);
+        Assert.Contains(_context.Races, r => r.Id == race.Id);
+        Assert.Contains(_context.Competitors, c => c.Id == competitor.Id);
+    }
+
+    // Its series stay as ordinary series, without their stage settings.
+    [Fact]
+    public async Task DeleteAsync_TeamStage_SettingsRemoved()
+    {
+        var seriesId = _context.RegattaSeries.First(rs => rs.RegattaId == _regatta.Id).SeriesId;
+        _context.TeamStages.Add(new TeamStage { SeriesId = seriesId, IsCompleted = true });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.DeleteAsync(_regatta.Id);
+
+        Assert.Empty(_context.TeamStages);
+        Assert.Contains(_context.Series, s => s.Id == seriesId);
+    }
+
+    private void AddRace(Guid seriesId, DateTime date, RaceState state) =>
+        _context.Races.Add(new Race
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            Date = date,
+            State = state,
+            SeriesRaces = [new SeriesRace { SeriesId = seriesId }]
+        });
+
+    [Fact]
+    public async Task GetLastRaceDateAsync_LastNotScheduled_AbandonedCounts()
+    {
+        var regattaSeries = _context.RegattaSeries.First(rs => rs.RegattaId == _regatta.Id).SeriesId;
+        var clubSeries = _context.Series.First(s => !_context.RegattaSeries.Any(rs => rs.SeriesId == s.Id)).Id;
+        var start = new DateTime(2026, 9, 12);
+        AddRace(regattaSeries, start, RaceState.Raced);
+        // An abandoned race counts (the fleet was out); a scheduled one doesn't.
+        AddRace(regattaSeries, start.AddDays(1), RaceState.Abandoned);
+        AddRace(regattaSeries, start.AddDays(2), RaceState.Scheduled);
+        AddRace(clubSeries, start.AddYears(5), RaceState.Raced);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(start.AddDays(1), await _service.GetLastRaceDateAsync(_regatta.Id));
+    }
+
+    [Fact]
+    public async Task GetLastRaceDateAsync_NoRaces_Null()
+    {
+        Assert.Null(await _service.GetLastRaceDateAsync(Guid.NewGuid()));
     }
 }

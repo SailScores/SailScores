@@ -20,6 +20,7 @@ public class AnnouncementController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IMapper _mapper;
     private readonly IHtmlSanitizer _sanitizer;
+    private readonly IRedirectHelper _redirectHelper;
 
     public AnnouncementController(
         CoreServices.IClubService clubService,
@@ -27,8 +28,10 @@ public class AnnouncementController : Controller
         IAuthorizationService authService,
         UserManager<ApplicationUser> userManager,
         IHtmlSanitizer sanitizer,
-        IMapper mapper)
+        IMapper mapper,
+        IRedirectHelper redirectHelper)
     {
+        _redirectHelper = redirectHelper;
         _clubService = clubService;
         _announcementService = announcementService;
         _authService = authService;
@@ -76,11 +79,7 @@ public class AnnouncementController : Controller
             model.CreatedDate = DateTime.UtcNow;
             model.CreatedLocalDate = DateTime.UtcNow.AddMinutes(0 - model.TimeOffset);
             await _announcementService.SaveNew(model);
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
@@ -142,11 +141,7 @@ public class AnnouncementController : Controller
             model.UpdatedLocalDate = DateTime.UtcNow.AddMinutes(0 - model.TimeOffset);
             await _announcementService.Update(model);
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
@@ -160,9 +155,12 @@ public class AnnouncementController : Controller
         Guid id,
         string returnUrl = null)
     {
-        ViewData["ReturnUrl"] = returnUrl;
-
-        var announcement = await _announcementService.GetAnnouncement(id);
+        var announcement = await GetClubAnnouncementAsync(clubInitials, id);
+        if (announcement == null)
+        {
+            return Unauthorized();
+        }
+        ViewData["ReturnUrl"] = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
         return View(announcement);
     }
 
@@ -175,21 +173,39 @@ public class AnnouncementController : Controller
         Guid id,
         string returnUrl = null)
     {
+        var announcement = await GetClubAnnouncementAsync(clubInitials, id);
+        if (announcement == null)
+        {
+            return Unauthorized();
+        }
         try
         {
             await _announcementService.Delete(id);
 
-            if (!string.IsNullOrWhiteSpace(returnUrl))
-            {
-                return Redirect(returnUrl);
-            }
-            return RedirectToAction("Index", "Admin");
+            return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
         catch
         {
-            var fleet = await _announcementService.GetAnnouncement(id);
-            return View(fleet);
+            ViewData["ReturnUrl"] = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
+            return View(announcement);
         }
+    }
+
+    // Returns null when the announcement doesn't exist or belongs to another club.
+    private async Task<Core.Model.Announcement> GetClubAnnouncementAsync(string clubInitials, Guid id)
+    {
+        Core.Model.Announcement announcement;
+        try
+        {
+            announcement = await _announcementService.GetAnnouncement(id);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        return announcement?.ClubId == await _clubService.GetClubId(clubInitials)
+            ? announcement
+            : null;
     }
 
     private async Task<string> GetUserStringAsync()

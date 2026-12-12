@@ -24,14 +24,24 @@
         </dd>
     </dl>
     
-    <form asp-action="Delete">
+    <form asp-action="Delete" asp-route-returnUrl="@ViewData["ReturnUrl"]">
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
         <input type="hidden" asp-for="Id" />
         <input type="hidden" asp-for="ClubId" />
-        <input type="submit" value="Delete" class="btn btn-danger" />
-        <a asp-controller="Admin"
-           asp-action="Index"
-           asp-fragment="series"
-           class="btn btn-outline-primary">Cancel</a>
+        @if (ViewData["CantDelete"] is not true)
+        {
+            <input type="submit" value="Delete" class="btn btn-danger" />
+        }
+        @if (ViewData["ReturnUrl"] is string returnUrl)
+        {
+            <a href="@returnUrl" class="btn btn-outline-primary">Cancel</a>
+        }
+        else
+        {
+            <a asp-controller="Admin"
+               asp-action="Index"
+               asp-fragment="series"
+               class="btn btn-outline-primary">Cancel</a>
+        }
     </form>
 </div>

@@ -55,7 +55,28 @@ public class FleetWithOptionsViewModel
 
     public IOrderedEnumerable<BoatClass> CompetitorBoatClassOptions { get; set; }
 
+    // Fleets the competitor list can be filtered by.
+    public IList<FleetFilterOption> FleetFilterOptions { get; set; } = new List<FleetFilterOption>();
+
+    // Copies the lists a Create or Edit page offers, for showing a posted form again.
+    public void CopyOptionsFrom(FleetWithOptionsViewModel source)
+    {
+        BoatClassOptions = source.BoatClassOptions;
+        CompetitorOptions = source.CompetitorOptions;
+        CompetitorBoatClassOptions = source.CompetitorBoatClassOptions;
+        FleetFilterOptions = source.FleetFilterOptions;
+        Regatta = source.Regatta;
+        IsTeamRacing = source.IsTeamRacing;
+        IsShrs = source.IsShrs;
+    }
+
     public RegattaSummaryViewModel Regatta { get; set; }
+
+    // A fleet for a regatta scored as team racing: its create page gives team racing tips.
+    public bool IsTeamRacing { get; set; }
+
+    // A fleet for a regatta scored by SHRS: one per class, not one per finals fleet.
+    public bool IsShrs { get; set; }
 
     public Guid? RegattaId { get; set; }
 }

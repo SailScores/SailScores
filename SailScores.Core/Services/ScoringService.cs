@@ -292,8 +292,9 @@ namespace SailScores.Core.Services
             return system;
         }
 
-        // Series id => the system that scores it: the regatta's, else the series', else the
-        // season default, else the club default. Series with none are left out. Uses a fixed
+        // Series id => the system that scores it: the series' own, else its regatta's, else the
+        // season default, else the club default. A regatta fleet's series can so be scored
+        // differently from the regatta's other fleets. Series with none are left out. Uses a fixed
         // number of queries however many series are passed.
         public async Task<IDictionary<Guid, ScoringSystem>> GetScoringSystemsFromCacheAsync(
             IList<Series> seriesList)
@@ -327,7 +328,8 @@ namespace SailScores.Core.Services
             foreach (var series in misses)
             {
                 var regattaRow = regattaRows.FirstOrDefault(r => r.SeriesId == series.Id);
-                systemIds[series.Id] = regattaRow?.ScoringSystemId ?? series.ScoringSystemId;
+                var ownSystemId = series.ScoringSystemId == Guid.Empty ? null : series.ScoringSystemId;
+                systemIds[series.Id] = ownSystemId ?? regattaRow?.ScoringSystemId;
             }
 
             var needSeasonDefault = misses.Where(s => systemIds[s.Id] == null)
@@ -611,6 +613,27 @@ namespace SailScores.Core.Services
             return (await _dbContext.Clubs.Where(c => c.Id == clubId)
                 .FirstOrDefaultAsync().ConfigureAwait(false))
                 .DefaultScoringSystemId;
+        }
+
+        public async Task<Guid?> GetDefaultScoringSystemIdAsync(Guid clubId, Guid? seasonId)
+        {
+            if (seasonId.HasValue && seasonId != Guid.Empty)
+            {
+                var seasonDefault = await _dbContext.Seasons
+                    .Where(s => s.Id == seasonId)
+                    .Select(s => s.DefaultScoringSystemId)
+                    .FirstOrDefaultAsync()
+                    .ConfigureAwait(false);
+                if (seasonDefault.HasValue)
+                {
+                    return seasonDefault;
+                }
+            }
+            return await _dbContext.Clubs
+                .Where(c => c.Id == clubId)
+                .Select(c => c.DefaultScoringSystemId)
+                .FirstOrDefaultAsync()
+                .ConfigureAwait(false);
         }
 
         public async Task<IList<ScoringSystem>> CreateDefaultScoringSystemsAsync(Guid clubId, string clubInitials)

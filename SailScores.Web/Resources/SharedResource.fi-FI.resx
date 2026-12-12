@@ -129,6 +129,9 @@
   <data name="Club Settings" xml:space="preserve">
     <value>Seuran asetukset</value>
   </data>
+  <data name="Scorekeeping" xml:space="preserve">
+    <value>Scorekeeping</value>
+  </data>
   <data name="Club Web Site" xml:space="preserve">
     <value>Seuran verkkosivusto</value>
   </data>
@@ -219,9 +222,6 @@
   <data name="Upcoming Races" xml:space="preserve">
     <value>Upcoming Races</value>
   </data>
-  <data name="Admin Page" xml:space="preserve">
-    <value>Admin Page</value>
-  </data>
   <data name="New Competitor" xml:space="preserve">
     <value>New Competitor</value>
   </data>
@@ -269,9 +269,6 @@
   </data>
   <data name="Regattas" xml:space="preserve">
     <value>Regattas</value>
-  </data>
-  <data name="Club Admin" xml:space="preserve">
-    <value>Club Admin</value>
   </data>
   <data name="Club Stats" xml:space="preserve">
     <value>Club Stats</value>

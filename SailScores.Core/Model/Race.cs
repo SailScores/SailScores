@@ -48,6 +48,13 @@ namespace SailScores.Core.Model
         // Course length in nautical miles; required for PHRF Time-on-Distance scoring
         public decimal? CourseDistance { get; set; }
 
+        // Set when this race is one start of a RaceSet (an HMS heat). StartName is how the
+        // start is shown ("A"). StartRank ranks the starts in the set, 1 = top (HMS: heat A);
+        // it is not the sailing order (HMS heats sail lowest first), which is Order and StartTime.
+        public Guid? RaceSetId { get; set; }
+        public String StartName { get; set; }
+        public int? StartRank { get; set; }
+
         // Summary series scoring only (not stored): the child series this race was loaded
         // from, and the competitors whose score in it the child series discarded.
         public Guid? SourceChildSeriesId { get; set; }

@@ -1,0 +1,117 @@
+@model HeatEntryViewModel
+@* The heat header on the race form: its RaceSet, the other heats, and what raceEditor.ts needs
+   to mark boats moving up. *@
+@{
+    var heatWord = Model.RaceLabel;
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    static string Csv(IEnumerable<Guid> ids) => String.Join(",", ids ?? []);
+    var tiedBelow = Model.MovingUpTiedIds.Count;
+}
+<div id="heatContext" class="card mb-3"
+     data-heat-label="@heatWord"
+     data-promotes="@(Model.Promotes ? "true" : "false")"
+     data-promote-count="@Model.PromoteCount"
+     data-heat-above-name="@Model.HeatAboveName"
+     data-heat-above-has-results="@(Model.HeatAboveHasResults ? "true" : "false")"
+     data-heat-above-ids="@Csv(Model.HeatAboveBoatIds)"
+     data-saved-moving-up-ids="@Csv(Model.SavedMovingUpIds)"
+     data-heat-below-name="@Model.HeatBelowName"
+     data-moving-up-ids="@Csv(Model.MovingUpIds)"
+     data-moving-up-tied-ids="@Csv(Model.MovingUpTiedIds)"
+     data-tie-break-ranks="@String.Join(",", Model.TieBreakRanks.Select(kv => $"{kv.Key}:{kv.Value}"))"
+     data-tie-codes="@String.Join(",", Model.TieCodes)"
+     data-expected-ids="@Csv(Model.ExpectedBoatIds)"
+     data-expected-from="@Model.ExpectedFrom">
+    <div class="card-body py-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h1 class="h4 mb-0">@(Model.Title ?? $"{Model.RaceSetLabel} {Model.RaceSetNumber} · {heatWord} {Model.StartName}")</h1>
+            <nav aria-label="@(heatWord)s of @Model.RaceSetLabel @Model.RaceSetNumber" class="d-flex gap-1">
+                @foreach (var heat in Model.Heats)
+                {
+                    if (heat.StartName == Model.StartName)
+                    {
+                        <span class="btn btn-sm btn-primary disabled" aria-current="page">@heat.StartName</span>
+                    }
+                    else
+                    {
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@heat.Id"
+                           asp-route-returnUrl="@returnUrl"
+                           title="@heatWord @heat.StartName">@heat.StartName</a>
+                    }
+                }
+            </nav>
+            <a href="@Model.RaceSetPagePath" class="small ms-auto">All @Model.RaceSetLabel.ToLowerInvariant()s</a>
+        </div>
+        <ul class="small text-body-secondary mb-0 mt-1 ps-3">
+            @if (Model.MovingUpIds.Count > 0)
+            {
+                <li>
+                    @Model.MovingUpIds.Count @(Model.MovingUpIds.Count == 1 ? "boat moves" : "boats move") up from
+                    @heatWord @Model.HeatBelowName: marked <span class="badge text-bg-warning"><i class="fas fa-arrow-up" aria-hidden="true"></i><span class="visually-hidden">with an up arrow</span></span> on the buttons.
+                </li>
+            }
+            @if (tiedBelow > 0)
+            {
+                <li class="text-warning-emphasis">
+                    @tiedBelow boats of @heatWord @Model.HeatBelowName are tied for the last
+                    @(Model.MovingUpTiedPlaces == 1 ? "place" : $"{Model.MovingUpTiedPlaces} places") moving up, and the
+                    tie-break doesn't separate them (marked <span class="badge text-bg-secondary"><i class="fas fa-arrow-up" aria-hidden="true"></i>?<span class="visually-hidden">: an up arrow and a question mark</span></span>): the race
+                    officer decides which @(Model.MovingUpTiedPlaces == 1 ? "one sails" : "sail") here (a coin toss).
+                </li>
+            }
+            @if (Model.Promotes)
+            {
+                <li>
+                    The first @Model.PromoteCount finishers move up to @heatWord @Model.HeatAboveName. Boats tied for
+                    the last place moving up (the same place, or TIE) are decided by the tie-break, then the race officer.
+                </li>
+            }
+            @if (Model.ExpectedAreScheduled)
+            {
+                <li>Outlined buttons are the @Model.ExpectedBoatIds.Count boats scheduled to sail in this @heatWord.ToLowerInvariant().</li>
+            }
+            else if (Model.ExpectedFrom != null && Model.ExpectedBoatIds.Count > 0)
+            {
+                <li>Outlined buttons are the boats in @Model.ExpectedFrom.</li>
+            }
+            @if (Model.WithdrawnSailNumbers.Count > 0)
+            {
+                <li>Withdrawn (enter as WDN): @String.Join(", ", Model.WithdrawnSailNumbers).</li>
+            }
+            @if (Model.HeatScoring == SailScores.Core.Scoring.RaceSets.HeatScoring.Separately)
+            {
+                <li>Each @heatWord.ToLowerInvariant() of this @Model.RaceSetLabel.ToLowerInvariant() is scored on its own.</li>
+            }
+        </ul>
+        @if (Model.NextHeats.Count > 0)
+        {
+            @* SHRS: where each boat sails next, by the movement table (what skippers ask for). *@
+            <details class="mt-2" open>
+                <summary class="small fw-bold">@(Model.NextRacePlanned
+                    ? $"{heatWord}s for {Model.NextRaceTitle}, as planned"
+                    : $"{heatWord}s for {Model.NextRaceTitle}, from the saved results")</summary>
+                <table class="table table-sm small mb-0 mt-1 w-auto">
+                    <thead>
+                        <tr>
+                            <th scope="col">Pos</th>
+                            <th scope="col">Boat</th>
+                            <th scope="col">Result</th>
+                            <th scope="col">Next @heatWord.ToLowerInvariant()</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var next in Model.NextHeats)
+                        {
+                            <tr>
+                                <td>@next.Position</td>
+                                <th scope="row">@next.SailNumber</th>
+                                <td>@next.Result</td>
+                                <td class="fw-bold">@next.NextHeat</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
+        }
+    </div>
+</div>

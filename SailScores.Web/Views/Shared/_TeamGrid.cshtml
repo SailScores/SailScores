@@ -1,0 +1,44 @@
+@model TeamGridViewModel
+
+@* A team-against-team grid: each row team's race wins out of its races against the column team.
+   The corner says which way it reads, and each cell says it in full on hover. *@
+<div class="table-responsive">
+    <table class="table table-sm table-bordered text-center w-auto team-grid">
+        <thead>
+            <tr>
+                <th scope="col" class="text-start text-nowrap small fw-normal text-muted">
+                    Wins <span aria-hidden="true">↓</span> against <span aria-hidden="true">→</span>
+                </th>
+                @foreach (var team in Model.Teams)
+                {
+                    <th scope="col" title="@team.Name">@team.DisplayShortName</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Teams)
+            {
+                <tr>
+                    <th scope="row" class="text-start">@row.Name</th>
+                    @foreach (var column in Model.Teams)
+                    {
+                        if (row.Id == column.Id)
+                        {
+                            <td class="bg-body-secondary"></td>
+                            continue;
+                        }
+                        var cell = Model.Cells.FirstOrDefault(g => g.TeamId == row.Id && g.OpponentId == column.Id);
+                        if (cell == null)
+                        {
+                            <td></td>
+                        }
+                        else
+                        {
+                            <td title="@row.Name won @cell.Wins.ToString("0.##") of @cell.Races race@(cell.Races == 1 ? "" : "s") against @column.Name">@($"{cell.Wins:0.##}/{cell.Races}")</td>
+                        }
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

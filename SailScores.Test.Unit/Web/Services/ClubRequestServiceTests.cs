@@ -1,11 +1,13 @@
 using AutoMapper;
 using Moq;
 using SailScores.Core.Model;
+using SailScores.Core.Model.Summary;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -48,6 +50,62 @@ namespace SailScores.Test.Unit.Web.Services
                 _configurationMock.Object,
                 _memoryCacheMock.Object,
                 _mapperMock.Object);
+        }
+
+        [Theory]
+        [InlineData("StyleGuide")]
+        [InlineData("styleguide")]
+        [InlineData("StYlEgUiDe")]
+        [InlineData("identity")]
+        [InlineData("help")]
+        [InlineData("health")]
+        [InlineData("api")]
+        [InlineData("swagger")]
+        public async Task AreInitialsAllowed_ReservedRootPath_ReturnsFalse(string initials)
+        {
+            _coreClubServiceMock.Setup(s => s.GetClubs(true))
+                .ReturnsAsync(new List<ClubSummary>());
+
+            Assert.False(await _service.AreInitialsAllowed(initials));
+        }
+
+        [Fact]
+        public async Task AreInitialsAllowed_ControllerNames_ReturnsFalse()
+        {
+            _coreClubServiceMock.Setup(s => s.GetClubs(true))
+                .ReturnsAsync(new List<ClubSummary>());
+
+            var controllerNames = typeof(SailScores.Web.Controllers.HomeController).Assembly.GetTypes()
+                .Where(type => type.Namespace == "SailScores.Web.Controllers"
+                    && !type.IsAbstract
+                    && type.Name.EndsWith("Controller", StringComparison.Ordinal))
+                .Select(type => type.Name.Substring(0, type.Name.Length - "Controller".Length));
+
+            foreach (var name in controllerNames)
+            {
+                Assert.False(await _service.AreInitialsAllowed(name), $"Controller path {name} is not reserved.");
+            }
+        }
+
+        [Theory]
+        [InlineData("STYLEGUID")]
+        [InlineData("BACKUPSC")]
+        [InlineData("SSC")]
+        public async Task AreInitialsAllowed_UnusedNonReservedInitials_ReturnsTrue(string initials)
+        {
+            _coreClubServiceMock.Setup(s => s.GetClubs(true))
+                .ReturnsAsync(new List<ClubSummary>());
+
+            Assert.True(await _service.AreInitialsAllowed(initials));
+        }
+
+        [Fact]
+        public async Task AreInitialsAllowed_ExistingClubWithDifferentCase_ReturnsFalse()
+        {
+            _coreClubServiceMock.Setup(s => s.GetClubs(true))
+                .ReturnsAsync(new List<ClubSummary> { new ClubSummary { Initials = "SSC" } });
+
+            Assert.False(await _service.AreInitialsAllowed("ssc"));
         }
 
         [Fact]

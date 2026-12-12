@@ -1,0 +1,163 @@
+@model TeamsIndexViewModel
+
+@{
+    ViewData["Title"] = "Team Racing";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var error = TempData[SailScores.Web.Controllers.TeamRacingController.ErrorKey] as string;
+    var message = TempData[SailScores.Web.Controllers.TeamRacingController.MessageKey] as string;
+}
+
+<div class="teams">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+        <h1 class="h3 mb-0">Team Racing</h1>
+        <a href="@Model.RegattaPath" class="small"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@Model.RegattaName</a>
+        <partial name="_HelpLink" model='("/Help/TeamRacing", "Scoring team racing")' />
+    </div>
+
+    @if (!String.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    <partial name="_ToastMessage" model="message" />
+
+    @if (!Model.HasFleet)
+    {
+        <div class="alert alert-info" role="note">
+            <p class="mb-2">
+                First, create the regatta's fleet: one fleet with every team's boats. Then add the
+                teams here.
+            </p>
+            <a class="btn btn-primary" asp-controller="Fleet" asp-action="Create"
+               asp-route-regattaId="@Model.RegattaId"
+               asp-route-returnUrl="@Url.Action("Index", new { regattaId = Model.RegattaId })">Create the fleet</a>
+        </div>
+        @if (Model.Teams.Count == 0 && Model.Stages.Count == 0)
+        {
+            return;
+        }
+    }
+
+    <div class="mb-3 d-flex flex-wrap gap-2">
+        @if (Model.NextRace != null)
+        {
+            <partial name="_TeamNextRace" model="@(new TeamNextRaceViewModel
+            {
+                RegattaId = Model.RegattaId,
+                NextRace = Model.NextRace,
+                ReturnUrl = Url.Action("Index", new { regattaId = Model.RegattaId })
+            })" />
+        }
+        <a class="btn btn-primary" asp-action="Edit" asp-route-regattaId="@Model.RegattaId">Add team</a>
+        @if (Model.Teams.Count >= 2)
+        {
+            <a class="btn btn-outline-primary" asp-action="Schedule" asp-route-regattaId="@Model.RegattaId">Suggest a round robin</a>
+        }
+    </div>
+
+    @if (Model.Teams.Count == 0)
+    {
+        <p>No teams yet. Add one for each team in the regatta, usually in seed or draw order.</p>
+    }
+    <ol class="list-group list-group-numbered mb-3">
+        @foreach (var team in Model.Teams)
+        {
+            <li class="list-group-item d-flex align-items-start gap-2">
+                <div class="ms-1 me-auto">
+                    <span class="fw-bold">@team.Name</span>
+                    @if (!String.IsNullOrWhiteSpace(team.ShortName))
+                    {
+                        <span class="text-muted">(@team.ShortName)</span>
+                    }
+                    <div class="small">
+                        @if (team.Boats.Count == 0)
+                        {
+                            <span class="text-muted">No boats yet.</span>
+                        }
+                        else
+                        {
+                            @String.Join(" · ", team.Boats.Select(b => b.Label))
+                        }
+                    </div>
+                    @if (team.Boats.Count > 0 && team.Boats.Count < Model.BoatsPerTeam)
+                    {
+                        <div class="small text-warning-emphasis">
+                            @team.Boats.Count of @Model.BoatsPerTeam boats: a race needs @Model.BoatsPerTeam from each team.
+                        </div>
+                    }
+                </div>
+                @* As the admin pages' row actions (Admin/_RowActions): trash, then pencil. *@
+                <span class="admin-row-actions">
+                    <form asp-action="Delete" method="post" class="d-inline"
+                          onsubmit="return confirm('Delete the team @team.Name?');">
+                        <input type="hidden" name="id" value="@team.Id" />
+                        <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"
+                                aria-label="Delete @team.Name">
+                            <span class="fas fa-trash" aria-hidden="true"></span>
+                        </button>
+                    </form>
+                    <a class="btn btn-sm btn-outline-primary" asp-action="Edit"
+                       asp-route-regattaId="@Model.RegattaId" asp-route-id="@team.Id"
+                       title="Edit" aria-label="Edit @team.Name">
+                        <span class="fas fa-pen" aria-hidden="true"></span>
+                    </a>
+                </span>
+            </li>
+        }
+    </ol>
+
+    <h2 class="h5 mt-4">Stages</h2>
+    <p class="text-muted small mb-2">
+        Stages are series within the regatta, such as a round robin and a final.
+    </p>
+    @if (Model.Stages.Count > 0)
+    {
+        <ul class="list-unstyled mb-2">
+            @{
+                // A numbered stage's position on the results page: numbered stages come first.
+                var numbered = Model.Stages.Where(s => s.DisplayOrder.HasValue)
+                    .OrderBy(s => s.DisplayOrder).Select(s => s.Id).ToList();
+            }
+            @foreach (var stage in Model.Stages)
+            {
+                <li>
+                    <a href="@stage.Path">@stage.Name</a>
+                    <span class="small text-muted">
+                        @stage.RaceCount race@(stage.RaceCount == 1 ? "" : "s")@(stage.IsCompleted ? ", completed" : "")@(stage.CarriedFromName != null ? $", carrying forward {stage.CarriedFromName}" : "")@(stage.PenaltyCount > 0 ? $", {stage.PenaltyCount} penalt{(stage.PenaltyCount == 1 ? "y" : "ies")}" : "")@(stage.DisplayOrder.HasValue ? $", listed {numbered.IndexOf(stage.Id) + 1} of {Model.Stages.Count} on the results page" : "")
+                    </span>
+                    <a class="small ms-1" asp-action="Stage" asp-route-regattaId="@Model.RegattaId"
+                       asp-route-seriesId="@stage.Id">Settings</a>
+                    @if (stage.RaceCount == 0)
+                    {
+                        <form asp-action="DeleteStage" method="post" class="d-inline ms-1"
+                              onsubmit="return confirm('Delete the stage @stage.Name?');">
+                            <input type="hidden" name="regattaId" value="@Model.RegattaId" />
+                            <input type="hidden" name="seriesId" value="@stage.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0" title="Delete"
+                                    aria-label="Delete @stage.Name">
+                                <span class="fas fa-trash" aria-hidden="true"></span>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        @* A disabled button gets no hover events, so the tooltip goes on a wrapper. *@
+                        <span class="d-inline-block ms-1" tabindex="0" title="@TeamPageService.StageWithRaces">
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0" disabled
+                                    aria-label="Can't delete @stage.Name: it has races">
+                                <span class="fas fa-trash" aria-hidden="true"></span>
+                            </button>
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    <a class="btn btn-outline-primary mb-3" asp-action="NewStage" asp-route-regattaId="@Model.RegattaId">Add a stage</a>
+
+    @if (Model.BoatsOnNoTeam.Count > 0 && Model.Teams.Count > 0)
+    {
+        <h2 class="h6">On no team</h2>
+        <p class="small">@String.Join(" · ", Model.BoatsOnNoTeam.Select(b => b.Label))</p>
+    }
+</div>

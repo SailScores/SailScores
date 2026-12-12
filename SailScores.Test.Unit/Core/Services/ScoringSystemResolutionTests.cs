@@ -195,6 +195,32 @@ public class ScoringSystemResolutionTests
         Assert.Equal("Season Default Scoring System", result.Name);
     }
 
+    // The fallback for "use default" (no system on the series or regatta): the season's
+    // default, else the club's.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetDefaultScoringSystemIdAsync_SeasonDefaultElseClubDefault(bool seasonHasDefault)
+    {
+        var season = new Db.Season
+        {
+            Id = Guid.NewGuid(),
+            Name = "Season",
+            UrlName = "season",
+            ClubId = _clubId,
+            Start = new DateTime(2024, 1, 1),
+            End = new DateTime(2024, 12, 31),
+            DefaultScoringSystemId = seasonHasDefault ? _seasonScoringSystemId : null
+        };
+        _context.Seasons.Add(season);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _service.GetDefaultScoringSystemIdAsync(_clubId, season.Id);
+
+        Assert.Equal(seasonHasDefault ? _seasonScoringSystemId : _clubScoringSystemId, result);
+        Assert.Equal(_clubScoringSystemId, await _service.GetDefaultScoringSystemIdAsync(_clubId, null));
+    }
+
     [Fact]
     public async Task GetScoringSystemFromCacheAsync_SeriesNoScoringSystem_SeasonNoDefault_UsesClubDefault()
     {
@@ -323,6 +349,53 @@ public class ScoringSystemResolutionTests
         var result = await _service.GetScoringSystemFromCacheAsync(modelSeries);
 
         // Assert
+        Assert.Equal(_seasonScoringSystemId, result.Id);
+    }
+
+    // A regatta fleet's series with the given system of its own, in a regatta scored by the
+    // season default system.
+    private async Task<SailScores.Core.Model.Series> AddRegattaSeriesAsync(Guid? ownSystemId)
+    {
+        var season = new Db.Season
+        {
+            Id = Guid.NewGuid(), Name = "Regatta Season", UrlName = "regatta-season", ClubId = _clubId,
+            Start = new DateTime(2024, 1, 1), End = new DateTime(2024, 12, 31)
+        };
+        var series = new Db.Series
+        {
+            Id = Guid.NewGuid(), Name = "Regatta Fleet", UrlName = "regatta-fleet", ClubId = _clubId,
+            Season = season, ScoringSystemId = ownSystemId
+        };
+        var regatta = new Db.Regatta
+        {
+            Id = Guid.NewGuid(), Name = "Regatta", UrlName = "regatta", ClubId = _clubId, Season = season,
+            ScoringSystemId = _seasonScoringSystemId,
+            RegattaSeries = new List<Db.RegattaSeries> { new() { Series = series } }
+        };
+        _context.Seasons.Add(season);
+        _context.Series.Add(series);
+        _context.Regattas.Add(regatta);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return new SailScores.Core.Model.Series { Id = series.Id, ClubId = _clubId, ScoringSystemId = ownSystemId };
+    }
+
+    [Fact]
+    public async Task GetScoringSystemFromCacheAsync_RegattaSeriesWithItsOwnSystem_UsesItsOwn()
+    {
+        var series = await AddRegattaSeriesAsync(_seriesScoringSystemId);
+
+        var result = await _service.GetScoringSystemFromCacheAsync(series);
+
+        Assert.Equal(_seriesScoringSystemId, result.Id);
+    }
+
+    [Fact]
+    public async Task GetScoringSystemFromCacheAsync_RegattaSeriesWithoutItsOwnSystem_UsesTheRegattas()
+    {
+        var series = await AddRegattaSeriesAsync(null);
+
+        var result = await _service.GetScoringSystemFromCacheAsync(series);
+
         Assert.Equal(_seasonScoringSystemId, result.Id);
     }
 }

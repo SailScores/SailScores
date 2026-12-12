@@ -1,0 +1,166 @@
+@page
+@model SailScores.Web.Pages.Help.CustomViewsModel
+@{
+    Layout = "/Pages/Help/_HelpLayout.cshtml";
+    ViewData["Title"] = "Custom Views";
+}
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <h1>@ViewData["Title"]</h1>
+
+            <p class="lead">
+                Results views control how series and regatta results look: which columns are shown,
+                what they're called, and how score codes and discards appear. They change the display
+                only, never the scores.
+            </p>
+
+            <section class="mt-3">
+                <h2>Where to find them</h2>
+                <p>
+                    Club admins open <strong>Club Settings</strong> from the club home page or the
+                    Scorekeeping page, then click <strong>Manage results display</strong>. The
+                    <strong>Results Display</strong> page lists the club's views, which views are the
+                    defaults, and the club's date format for race columns.
+                </p>
+                <p>
+                    Every club starts with two views: <strong>Standard</strong> and
+                    <strong>Regatta</strong>. Most clubs only need to adjust those. Views are set
+                    once and rarely revisited, so they're kept out of the usual series options.
+                </p>
+            </section>
+
+            <section class="mt-3">
+                <h2>Which view is applied to a series results?</h2>
+                <p>
+                    Default views are set at the club level; a different default can be chosen for
+                    standard series, summary series, and regatta results.
+                </p>
+                <p>
+                    An individual series can use a different view: edit the series, open
+                    <strong>More settings</strong> and pick a view under <strong>Results view</strong>.
+                    Choose "Club default" to follow the defaults above, including any later change to them.
+                </p>
+                <p>
+                    A view that is a default can't be deleted.
+                </p>
+            </section>
+
+            <section class="mt-3">
+                <h2>Previewing changes</h2>
+                <p>
+                    While creating or editing a view, open the <strong>Preview</strong> panel to see one of
+                    your club's recent series with the unsaved settings. The preview updates as you change
+                    settings, and you can switch between series to check how things look. Nothing is
+                    saved until you save the form. <strong>Reset to defaults</strong> returns the view to
+                    SailScores default settings, keeping the name.
+                </p>
+            </section>
+
+            <section class="mt-3">
+                <h2>Columns</h2>
+                <p>
+                    Each column can be shown <strong>Always</strong>, only <strong>On Larger
+                    Screens</strong>, or <strong>Hidden</strong>. "On Larger Screens" keeps phone
+                    layouts narrow while showing more on a computer. Leave a header blank to use the
+                    usual name, translated for your club's language.
+                </p>
+                <dl>
+                    <dt>Sail Number, Competitor Name, Boat Name and Competitor Club</dt>
+                    <dd>
+                        Show or hide each, and rename the header: "Skipper" instead of "Sailor(s)", or
+                        "Yacht" instead of "Boat". Clubs that don't record boat names can hide that column.
+                    </dd>
+                    <dt>Alternative Sail Number</dt>
+                    <dd>
+                        Hidden by default. When shown, the sail number column always shows the main sail
+                        number, even in a regatta that prefers alternative sail numbers.
+                    </dd>
+                    <dt>Race columns</dt>
+                    <dd>
+                        One column per race, or per child series in a summary series. Hiding them leaves a
+                        compact table of competitors and totals.
+                    </dd>
+                    <dt>Show weather</dt>
+                    <dd>Wind and weather icons under each race header, for races with weather recorded.</dd>
+                    <dt>Score</dt>
+                    <dd>
+                        The total is always shown. Leave its header blank to use the scoring system's,
+                        such as "Total".
+                    </dd>
+                    <dt>Pre-Discard Total</dt>
+                    <dd>
+                        The total of every race score, discards included. Hidden by default: it isn't used
+                        to break ties, which can confuse competitors comparing it with the places.
+                    </dd>
+                    <dt>Participation</dt>
+                    <dd>The percent of races each competitor sailed. Useful with a participation requirement.</dd>
+                </dl>
+                <p>
+                    Some columns are defined by the scoring system, such as special penalties or averages, and their
+                    visibility is set on the scoring system itself.
+                </p>
+                <p>
+                    If your club uses custom competitor fields, a view can also show them as columns, in
+                    the order you choose.
+                </p>
+            </section>
+
+            <section class="mt-3">
+                <h2>Score display options</h2>
+                <dl>
+                    <dt>Show Club Logo</dt>
+                    <dd>Your club's logo in the upper right of results, prints and HTML exports.</dd>
+                    <dt>Highlight top three places</dt>
+                    <dd>First, second and third place in gold, silver and bronze.</dd>
+                    <dt>Column separators</dt>
+                    <dd>
+                        Vertical lines between race columns: none, between every column, between race days,
+                        or between child series in a summary series.
+                    </dd>
+                    <dt>Line between totals and races</dt>
+                    <dd>A vertical line before the first race column.</dd>
+                    <dt>Discarded scores</dt>
+                    <dd>
+                        Strike through, faded, or both. With neither, discards are shown in parentheses.
+                    </dd>
+                </dl>
+            </section>
+
+            <section class="mt-3">
+                <h2>Score codes</h2>
+                <p>
+                    Each of your club's score codes can be shown differently:
+                </p>
+                <dl>
+                    <dt>Code and points</dt>
+                    <dd>The usual display, such as "DNF 12".</dd>
+                    <dt>Code only</dt>
+                    <dd>Leaves out the points, such as "DNF".</dd>
+                    <dt>Hidden</dt>
+                    <dd>A blank cell.</dd>
+                    <dt>Hidden when discarded</dt>
+                    <dd>
+                        A blank cell only when the score is discarded. Set on DNC, this replaces the old
+                        series option "Hide discarded DNC scores", which is popular with Cox-Sprague and
+                        percentage systems.
+                    </dd>
+                </dl>
+                <p>
+                    <strong>Faded</strong> mutes a code like a discard, so a code such as a race committee
+                    credit doesn't stand out. None of these change how races are scored.
+                </p>
+            </section>
+
+            <section class="mt-3">
+                <h2>Race dates</h2>
+                <p>
+                    The <strong>Date Format</strong> on the Results Display page sets the dates in race
+                    column headers for every view. Leave it blank to use the club's localization, or use
+                    a format such as <code>M/d</code>, <code>dd.MM</code> or <code>d MMM</code>.
+                </p>
+            </section>
+        </div>
+    </div>
+</div>

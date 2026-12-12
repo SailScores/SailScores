@@ -1,0 +1,31 @@
+@* Development-only badge showing which database this instance writes to.
+   Green: a local server, safe for experiments. Red: Development pointed at a remote database. *@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+<environment include="Development">
+    @{
+        var db = DatabaseLocation.FromConfiguration(Configuration);
+    }
+    <style>
+        .ss-env-badge {
+            position: fixed;
+            left: 0.5rem;
+            bottom: 0.5rem;
+            z-index: 2000;
+            padding: 0.2rem 0.6rem;
+            border-radius: 0.3rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            line-height: 1.4;
+            color: #fff;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+            opacity: 0.9;
+        }
+        .ss-env-badge-local { background-color: #198754; }
+        .ss-env-badge-remote { background-color: #dc3545; font-size: 0.9rem; opacity: 1; }
+    </style>
+    <div class="ss-env-badge @(db.IsLocal ? "ss-env-badge-local" : "ss-env-badge-remote")"
+         role="status"
+         title="ASPNETCORE_ENVIRONMENT=Development. Database: @db.Server / @db.Database">
+        @(db.IsLocal ? "LOCAL" : "DEV → REMOTE DB") · @db.Server / @db.Database
+    </div>
+</environment>

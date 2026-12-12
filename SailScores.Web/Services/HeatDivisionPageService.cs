@@ -1,0 +1,519 @@
+using Humanizer;
+using SailScores.Core.Model;
+using SailScores.Core.Scoring;
+using SailScores.Core.Scoring.RaceSets;
+using SailScores.Core.Services;
+using SailScores.Web.Models.SailScores;
+using SailScores.Web.Services.Interfaces;
+
+namespace SailScores.Web.Services;
+
+public class HeatDivisionPageService : IHeatDivisionPageService
+{
+    // Between a boat's sail number and its name in its label.
+    public const string Separator = " · ";
+
+    private readonly Core.Services.IClubService _clubService;
+    private readonly Core.Services.ISeriesService _seriesService;
+    private readonly IScoringService _scoringService;
+    private readonly Core.Services.ICompetitorService _competitorService;
+    private readonly IRaceSetService _raceSetService;
+    private readonly IHeatDivisionService _divisionService;
+    private readonly Core.Services.IRegattaService _regattaService;
+    private readonly IShrsDivisionService _shrsDivisionService;
+
+    public HeatDivisionPageService(
+        Core.Services.IClubService clubService,
+        Core.Services.ISeriesService seriesService,
+        IScoringService scoringService,
+        Core.Services.ICompetitorService competitorService,
+        IRaceSetService raceSetService,
+        IHeatDivisionService divisionService,
+        Core.Services.IRegattaService regattaService,
+        IShrsDivisionService shrsDivisionService)
+    {
+        _shrsDivisionService = shrsDivisionService;
+        _clubService = clubService;
+        _seriesService = seriesService;
+        _scoringService = scoringService;
+        _competitorService = competitorService;
+        _raceSetService = raceSetService;
+        _divisionService = divisionService;
+        _regattaService = regattaService;
+    }
+
+    public async Task<HeatDivisionViewModel> GetAsync(string clubInitials, Guid seriesId, HeatDivisionQuery query)
+    {
+        query ??= new HeatDivisionQuery();
+        var clubId = await _clubService.GetClubId(clubInitials);
+        var series = await _seriesService.GetOneSeriesAsync(seriesId);
+        if (series == null || series.ClubId != clubId)
+        {
+            return null;
+        }
+        var registration = await GetRegistrationAsync(series);
+        var raceSetLabel = registration?.RaceSetLabel ?? "Race";
+        var raceLabel = registration?.RaceLabel ?? "Heat";
+        var fleets = (await _clubService.GetAllFleets(clubId) ?? [])
+            .Where(f => f.IsActive || f.Id == series.FleetId)
+            .OrderBy(f => f.Name)
+            .ToList();
+        var model = new HeatDivisionViewModel
+        {
+            ClubInitials = clubInitials,
+            SeriesId = series.Id,
+            SeriesName = series.Name,
+            IndexPath = $"/{clubInitials}/RaceSet/Index?seriesId={series.Id}",
+            RaceSetLabel = raceSetLabel,
+            RaceLabel = raceLabel,
+            Query = query,
+            FleetOptions = fleets
+        };
+        if (registration?.ShrsHeatDivision ?? false)
+        {
+            return await GetShrsAsync(model, clubId, series, query, fleets);
+        }
+        if (!(registration?.HmsHeatDivision ?? false))
+        {
+            model.Problem = "This series' scoring system doesn't divide the fleet into heats.";
+            return model;
+        }
+
+        var notes = new List<string>();
+        var fleetId = query.FleetId ?? series.FleetId ?? (fleets.Count == 1 ? fleets[0].Id : null);
+        var plan = await _divisionService.ProposeAsync(series.Id, Choices(query, fleetId, plan: null));
+        if (plan.Kind == HeatDivisionKind.Seeding && (query.Seeded?.Count ?? 0) > 0)
+        {
+            plan = await _divisionService.ProposeAsync(series.Id, Choices(query, fleetId, plan));
+        }
+
+        var known = await KnownBoatsAsync(clubId, plan, plan.FleetId ?? fleetId);
+        var boats = known.GroupBy(b => b.Id).ToDictionary(g => g.Key, g => g.First());
+        HeatDivisionBoatViewModel Boat(Guid id, bool selected = false) => new()
+        {
+            Id = id,
+            Label = boats.TryGetValue(id, out var b) ? Label(b) : "?",
+            Key = boats.TryGetValue(id, out var k) ? Key(k) : "",
+            AlternativeKey = boats.TryGetValue(id, out var a) ? a.AlternativeSailNumber : null,
+            Selected = selected
+        };
+        var lastHeatDate = (await _raceSetService.GetRaceSetsAsync(series.Id) ?? [])
+            .SelectMany(rs => rs.Races)
+            .Select(r => r.Date)
+            .Where(d => d.HasValue)
+            .DefaultIfEmpty()
+            .Max();
+
+        model.TargetNumber = plan.TargetNumber;
+        model.ReplacesExisting = plan.TargetRaceSetId != null;
+        model.FromNumber = plan.FromNumber;
+        model.Kind = plan.Kind;
+        model.Problem = plan.Problem;
+        model.Schedule = plan.Schedule;
+        model.ScheduleOptions = plan.ScheduleOptions.ToList();
+        model.HeatCount = plan.Proposal.Heats.Count;
+        model.HeatCountOptions = plan.Proposal.HeatCountOptions.ToList();
+        model.FleetId = plan.FleetId;
+        model.Date = await DefaultDateAsync(series, lastHeatDate);
+        var withdrawnNow = plan.Proposal.Withdrawn.ToHashSet();
+        model.Candidates = plan.WithdrawalCandidates
+            .Select(id => Boat(id, withdrawnNow.Contains(id)))
+            .ToList();
+        model.Withdrawn = plan.Withdrawn
+            .Select(id => Boat(id, plan.Returning.Contains(id)))
+            .ToList();
+        model.WithdrawalRequired = plan.Proposal.WithdrawalRequired;
+        notes.AddRange(plan.Proposal.TiesAcrossHeats.Select(tie =>
+            $"{String.Join(" and ", tie.Select(id => boats.TryGetValue(id, out var b) ? b.SailNumber : "?"))} are tied "
+            + $"across a {raceLabel.ToLowerInvariant()} boundary (HMS 1.5(a)). Decide by a coin toss and move "
+            + "boats below if needed."));
+        model.Notes = notes;
+        model.FleetBoats = boats.Values
+            .OrderBy(b => Key(b), StringComparer.OrdinalIgnoreCase)
+            .Select(b => Boat(b.Id))
+            .ToList();
+        model.SeededBoats = (query.Seeded ?? []).Where(boats.ContainsKey).Distinct().Select(id => Boat(id)).ToList();
+
+        var heats = plan.Proposal.Heats.Select(h => h.ToList()).ToList();
+        var withdrawn = plan.Withdrawn.Except(plan.Returning)
+            .Concat(plan.Proposal.Withdrawn)
+            .Distinct()
+            .ToList();
+        // A refused confirmation shows the division as the scorer posted it.
+        if (query is HeatDivisionForm form && (form.Placement?.Count ?? 0) > 0)
+        {
+            var posted = ParsePlacements(form.Placement, boats.ContainsKey, [], HmsSchedules.MaxHeats);
+            heats = Enumerable.Range(0, Math.Max(heats.Count, posted.Heats.Count))
+                .Select(i => i < posted.Heats.Count ? posted.Heats[i] : new List<Guid>())
+                .ToList();
+            withdrawn = posted.Withdrawn;
+        }
+        model.Heats = heats.Select((heat, i) => new HeatDivisionHeatViewModel
+        {
+            StartName = RaceSetService.StartNameFor(i + 1),
+            Boats = heat.Select(id => Boat(id)).ToList()
+        }).ToList();
+        model.WithdrawnBoats = withdrawn.Select(id => Boat(id)).ToList();
+        var placed = heats.SelectMany(h => h).Concat(withdrawn).ToHashSet();
+        model.UnplacedBoats = model.FleetBoats.Where(b => !placed.Contains(b.Id)).ToList();
+        return model;
+    }
+
+    public async Task<int> ConfirmAsync(string clubInitials, Guid seriesId, HeatDivisionForm form, string updatedBy)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        var clubId = await _clubService.GetClubId(clubInitials);
+        var series = await _seriesService.GetOneSeriesAsync(seriesId);
+        if (series == null || series.ClubId != clubId)
+        {
+            throw new UnauthorizedAccessException("The series isn't the club's.");
+        }
+        var registration = await GetRegistrationAsync(series);
+        if (registration?.ShrsHeatDivision ?? false)
+        {
+            return await ConfirmShrsAsync(clubId, series, form, registration, updatedBy);
+        }
+        if (!(registration?.HmsHeatDivision ?? false))
+        {
+            throw new RaceSetRuleException("This series' scoring system doesn't divide the fleet into heats.");
+        }
+
+        var plan = await _divisionService.ProposeAsync(series.Id, Choices(form, form.FleetId ?? series.FleetId, plan: null));
+        bool unfinishedRaceBefore = plan.FromRaceSetId != null && plan.Proposal.Heats.Count == 0 && plan.Problem != null;
+        if (unfinishedRaceBefore)
+        {
+            throw new RaceSetRuleException(plan.Problem);
+        }
+
+        var fleetId = plan.FleetId ?? form.FleetId;
+        var known = (await KnownBoatsAsync(clubId, plan, fleetId)).Select(b => b.Id).ToHashSet();
+        var problems = new List<string>();
+        var (heats, withdrawn) = ParsePlacements(form.Placement, known.Contains, problems, HmsSchedules.MaxHeats);
+        if (problems.Count > 0)
+        {
+            throw new RaceSetRuleException(String.Join(" ", problems.Distinct()));
+        }
+
+        var inHeats = heats.SelectMany(h => h).ToHashSet();
+        await _divisionService.ConfirmAsync(series.Id, new HeatDivisionConfirmation
+        {
+            Schedule = plan.Kind == HeatDivisionKind.Seeding ? null : form.Schedule ?? plan.Schedule,
+            Heats = heats,
+            Withdrawn = withdrawn,
+            Returned = plan.Withdrawn.Where(inHeats.Contains).ToList(),
+            FleetId = fleetId,
+            Date = (form.Date ?? DateTime.Today).Date,
+            RaceSetLabel = registration.RaceSetLabel ?? "Race",
+            StartLabel = registration.RaceLabel ?? "Heat"
+        }, updatedBy);
+        await _seriesService.UpdateSeriesResults(series.Id, updatedBy);
+        return plan.TargetNumber;
+    }
+
+    // SHRS: Race 1 seeded, later races by the movement table, or the finals fleets from the
+    // qualifying ranking (IShrsDivisionService). The same heat lists to edit as HMS, without a
+    // withdrawn list: a withdrawn boat stays in its heat and is scored DNC (or RET).
+    private async Task<HeatDivisionViewModel> GetShrsAsync(HeatDivisionViewModel model, Guid clubId, Series series,
+        HeatDivisionQuery query, IList<Fleet> fleets)
+    {
+        model.IsShrs = true;
+        var fleetId = query.FleetId ?? series.FleetId ?? (fleets.Count == 1 ? fleets[0].Id : null);
+        var plan = await _shrsDivisionService.ProposeAsync(series.Id, ShrsChoices(query, fleetId));
+        var finals = plan.Kind == ShrsDivisionKind.Finals;
+        var known = await KnownBoatsAsync(clubId, plan.Boats, finals ? null : plan.FleetId ?? fleetId);
+        var boats = known.GroupBy(b => b.Id).ToDictionary(g => g.Key, g => g.First());
+        string Detail(Guid id)
+        {
+            if (plan.Before.TryGetValue(id, out var before))
+            {
+                var heat = $"{model.RaceLabel.ToLowerInvariant()} {before.Heat}";
+                return Int32.TryParse(before.Result, out var place)
+                    ? $"{place.Ordinalize()} in {heat}"
+                    : $"{before.Result} in {heat}, {before.Position.Ordinalize()} for movement";
+            }
+            return plan.Kind is ShrsDivisionKind.Movement or ShrsDivisionKind.Planned && plan.NewBoats.Contains(id)
+                ? $"not in {plan.FromTitle}"
+                : null;
+        }
+        HeatDivisionBoatViewModel Boat(Guid id, bool selected = false) => new()
+        {
+            Id = id,
+            Label = boats.TryGetValue(id, out var b) ? Label(b) : "?",
+            Key = boats.TryGetValue(id, out var k) ? Key(k) : "",
+            AlternativeKey = boats.TryGetValue(id, out var a) ? a.AlternativeSailNumber : null,
+            Selected = selected,
+            Detail = Detail(id)
+        };
+        string Sail(Guid id) => boats.TryGetValue(id, out var b) ? b.SailNumber : "?";
+        var lastHeatDate = (await _raceSetService.GetRaceSetsAsync(series.Id) ?? [])
+            .SelectMany(rs => rs.Races)
+            .Select(r => r.Date)
+            .Where(d => d.HasValue)
+            .DefaultIfEmpty()
+            .Max();
+
+        model.ShrsKind = plan.Kind;
+        model.Kind = plan.Kind == ShrsDivisionKind.Seeding ? HeatDivisionKind.Seeding : HeatDivisionKind.AfterSeeded;
+        model.TargetTitle = plan.TargetTitle;
+        model.FromTitle = plan.FromTitle;
+        model.ReplacesExisting = plan.TargetRaceSetId != null;
+        model.Problem = plan.Problem;
+        model.HeatCount = plan.Heats.Count;
+        model.HeatCountOptions = plan.HeatCountOptions.ToList();
+        model.FleetId = plan.FleetId;
+        model.Date = await DefaultDateAsync(series, lastHeatDate);
+        model.Method = plan.Method;
+        model.MethodOptions = plan.MethodOptions.ToList();
+        model.CanDivideIntoFinals = plan.CanDivideIntoFinals;
+        model.QualifyingComplete = plan.QualifyingComplete;
+        model.IncompleteQualifying = plan.IncompleteQualifying.ToList();
+        var withdrawnNow = plan.Withdrawn.ToHashSet();
+        model.Candidates = plan.WithdrawalCandidates.Select(id => Boat(id, withdrawnNow.Contains(id))).ToList();
+        model.FleetBoats = boats.Values
+            .OrderBy(b => Key(b), StringComparer.OrdinalIgnoreCase)
+            .Select(b => Boat(b.Id))
+            .ToList();
+        model.SeededBoats = (query.Seeded ?? []).Where(boats.ContainsKey).Distinct().Select(id => Boat(id)).ToList();
+
+        var notes = new List<string>();
+        notes.AddRange(plan.TiesAcrossFleets.Select(tie =>
+            $"{String.Join(" and ", tie.Select(Sail))} are tied in the qualifying ranking across a fleet boundary, "
+            + "and the tie-break doesn't separate them. Decide which sails in the higher fleet, and move boats if needed."));
+        if (plan.Kind == ShrsDivisionKind.Movement && plan.NewBoats.Count > 0)
+        {
+            notes.Add($"{String.Join(", ", plan.NewBoats.Select(Sail))} didn't sail {plan.FromTitle}: "
+                + $"{(plan.NewBoats.Count == 1 ? "it joins" : "they join")} the smallest {model.RaceLabel.ToLowerInvariant()}.");
+        }
+        if (plan.Kind == ShrsDivisionKind.Planned && plan.NewBoats.Count > 0)
+        {
+            notes.Add($"{String.Join(", ", plan.NewBoats.Select(Sail))} didn't sail {plan.FromTitle}: "
+                + $"{(plan.NewBoats.Count == 1 ? "it fills" : "they fill")} the smallest {model.RaceLabel.ToLowerInvariant()}s.");
+        }
+        if (!finals && plan.LaterPlanned.Count > 0)
+        {
+            notes.Add($"{String.Join(", ", plan.LaterPlanned)} "
+                + (plan.LaterPlanned.Count == 1 ? "is planned and keeps its heats." : "are planned and keep their heats."));
+        }
+        if (finals && plan.IncompleteQualifying.Count > 0)
+        {
+            notes.Add($"{String.Join(", ", plan.IncompleteQualifying)} {(plan.IncompleteQualifying.Count == 1 ? "isn't" : "aren't")} "
+                + "complete, so the ranking leaves it out, and it won't count once the finals have results.");
+        }
+        model.Notes = notes;
+
+        var heats = plan.Heats.Select(h => h.ToList()).ToList();
+        if (query is HeatDivisionForm form && (form.Placement?.Count ?? 0) > 0)
+        {
+            var posted = ParsePlacements(form.Placement, boats.ContainsKey, [], RaceSetService.MaxStarts);
+            heats = Enumerable.Range(0, Math.Max(heats.Count, posted.Heats.Count))
+                .Select(i => i < posted.Heats.Count ? posted.Heats[i] : new List<Guid>())
+                .ToList();
+        }
+        string HeatName(int i) => i < plan.HeatNames.Count ? plan.HeatNames[i]
+            : finals ? ShrsFinals.FleetName(i + 1) : RaceSetService.StartNameFor(i + 1, true);
+        model.Heats = heats.Select((heat, i) => new HeatDivisionHeatViewModel
+        {
+            StartName = HeatName(i),
+            Title = finals ? HeatName(i) : $"{model.RaceLabel} {HeatName(i)}",
+            Boats = heat.Select(id => Boat(id)).ToList()
+        }).ToList();
+        var placed = heats.SelectMany(h => h).ToHashSet();
+        model.UnplacedBoats = model.FleetBoats.Where(b => !placed.Contains(b.Id)).ToList();
+
+        if (finals && plan.Ranking != null)
+        {
+            var fleetOf = heats.SelectMany((h, i) => h.Select(id => (id, i))).GroupBy(x => x.id)
+                .ToDictionary(g => g.Key, g => g.First().i);
+            model.RankingRaces = plan.RankingRaces.ToList();
+            model.RankingDiscards = plan.RankingDiscards;
+            model.TemporaryDiscard = plan.TemporaryDiscard;
+            model.Ranking = plan.Ranking.Boats.Select((id, i) => new HeatDivisionRankingRowViewModel
+            {
+                Rank = i + 1,
+                Label = boats.TryGetValue(id, out var b) ? Label(b) : "?",
+                Total = plan.Ranking.Totals.GetValueOrDefault(id),
+                Excluded = (plan.Ranking.Excluded.GetValueOrDefault(id) ?? new HashSet<int>())
+                    .Where(r => r >= 1 && r <= plan.RankingRaces.Count)
+                    .OrderBy(r => r)
+                    .Select(r => plan.RankingRaces[r - 1])
+                    .ToList(),
+                Fleet = fleetOf.TryGetValue(id, out var f) ? HeatName(f) : null,
+                Withdrawn = withdrawnNow.Contains(id)
+            }).ToList();
+        }
+        return model;
+    }
+
+    private async Task<int> ConfirmShrsAsync(Guid clubId, Series series, HeatDivisionForm form,
+        ScoringCalculatorRegistration registration, string updatedBy)
+    {
+        var plan = await _shrsDivisionService.ProposeAsync(series.Id, ShrsChoices(form, form.FleetId ?? series.FleetId));
+        if (plan.Heats.Count == 0 && plan.Problem != null)
+        {
+            throw new RaceSetRuleException(plan.Problem);
+        }
+        var fleetId = plan.FleetId ?? form.FleetId;
+        var known = (await KnownBoatsAsync(clubId, plan.Boats,
+            plan.Kind == ShrsDivisionKind.Finals ? null : fleetId)).Select(b => b.Id).ToHashSet();
+        var problems = new List<string>();
+        var (heats, _) = ParsePlacements(form.Placement, known.Contains, problems, RaceSetService.MaxStarts);
+        if (problems.Count > 0)
+        {
+            throw new RaceSetRuleException(String.Join(" ", problems.Distinct()));
+        }
+        var raceSetId = await _shrsDivisionService.ConfirmAsync(series.Id, new ShrsDivisionConfirmation
+        {
+            Kind = plan.Kind,
+            Heats = heats,
+            Method = plan.Method,
+            FleetId = fleetId,
+            Date = (form.Date ?? DateTime.Today).Date,
+            RaceSetLabel = registration.RaceSetLabel ?? "Race",
+            StartLabel = registration.RaceLabel ?? "Heat"
+        }, updatedBy);
+        await _seriesService.UpdateSeriesResults(series.Id, updatedBy);
+        return (await _raceSetService.GetRaceSetAsync(raceSetId))?.Number ?? 0;
+    }
+
+    private static ShrsDivisionChoices ShrsChoices(HeatDivisionQuery query, Guid? fleetId) => new()
+    {
+        Heats = query.Heats,
+        FleetId = fleetId,
+        Seeded = (query.Seeded ?? []).Distinct().ToList(),
+        Method = query.Method,
+        Finals = query.Finals,
+        Withdraw = (query.Withdraw ?? []).ToList(),
+        Ahead = query.Ahead
+    };
+
+    // The heats' date: the last heat's, or else today if the regatta (or the series' date
+    // restriction or season) includes it, or else the nearest day of it.
+    private async Task<DateTime> DefaultDateAsync(Series series, DateTime? lastHeatDate)
+    {
+        var (start, end) = await DateRangeAsync(series);
+        var date = (lastHeatDate ?? DateTime.Today).Date;
+        if (start.HasValue && date < start.Value.Date)
+        {
+            return start.Value.Date;
+        }
+        if (end.HasValue && date > end.Value.Date)
+        {
+            return end.Value.Date;
+        }
+        return date;
+    }
+
+    private async Task<(DateTime? Start, DateTime? End)> DateRangeAsync(Series series)
+    {
+        var regatta = await _regattaService.GetRegattaForSeriesAsync(series.Id);
+        if (regatta?.StartDate != null || regatta?.EndDate != null)
+        {
+            return (regatta.StartDate, regatta.EndDate ?? regatta.StartDate);
+        }
+        if (series.DateRestricted == true && (series.EnforcedStartDate != null || series.EnforcedEndDate != null))
+        {
+            return (series.EnforcedStartDate?.ToDateTime(TimeOnly.MinValue),
+                series.EnforcedEndDate?.ToDateTime(TimeOnly.MinValue));
+        }
+        var season = series.Season ?? regatta?.Season;
+        return season == null ? (null, null) : (season.Start, season.End);
+    }
+
+    // The seeded boats are passed once the plan's boats are known, so that a boat no longer in
+    // the fleet is dropped.
+    private static HeatDivisionChoices Choices(HeatDivisionQuery query, Guid? fleetId, HeatDivisionPlan plan) => new()
+    {
+        Schedule = query.Schedule,
+        Heats = query.Heats,
+        FleetId = fleetId,
+        Seeded = plan == null
+            ? []
+            : (query.Seeded ?? []).Where(id => plan.Boats.Any(b => b.Id == id)).Distinct().ToList(),
+        Withdraw = query.WithdrawChosen ? (query.Withdraw ?? []).ToList() : null,
+        Returning = (query.Returning ?? []).ToList()
+    };
+
+    // Every boat the scorer can place: the event's, and the fleet's active boats for a late entry.
+    private Task<List<HeatDivisionBoat>> KnownBoatsAsync(Guid clubId, HeatDivisionPlan plan, Guid? fleetId) =>
+        KnownBoatsAsync(clubId, plan.Boats, fleetId);
+
+    private async Task<List<HeatDivisionBoat>> KnownBoatsAsync(Guid clubId, IEnumerable<HeatDivisionBoat> eventBoats,
+        Guid? fleetId)
+    {
+        var known = eventBoats.ToList();
+        if (fleetId != null)
+        {
+            var fleetBoats = await _competitorService.GetCompetitorsAsync(clubId, fleetId, false) ?? [];
+            known.AddRange(fleetBoats
+                .Where(c => known.All(b => b.Id != c.Id))
+                .Select(c => new HeatDivisionBoat
+                {
+                    Id = c.Id, SailNumber = c.SailNumber, AlternativeSailNumber = c.AlternativeSailNumber, Name = c.Name
+                }));
+        }
+        return known;
+    }
+
+    public static string Label(HeatDivisionBoat boat) =>
+        String.IsNullOrWhiteSpace(boat.Name) || boat.Name == boat.SailNumber
+            ? boat.SailNumber ?? ""
+            : $"{boat.SailNumber}{Separator}{boat.Name}";
+
+    // What a pasted sail number is matched on: the sail number, or the name for a boat without one.
+    private static string Key(HeatDivisionBoat boat) =>
+        (String.IsNullOrWhiteSpace(boat.SailNumber) ? boat.Name : boat.SailNumber)?.Trim() ?? "";
+
+    // The posted boats by heat, in order, and the withdrawn ones. A boat posted twice keeps its
+    // first place; an empty value is a boat left out.
+    private static (List<List<Guid>> Heats, List<Guid> Withdrawn) ParsePlacements(
+        IEnumerable<string> placements, Func<Guid, bool> isKnown, List<string> problems, int maxHeats)
+    {
+        var heats = new List<List<Guid>>();
+        var withdrawn = new List<Guid>();
+        var seen = new HashSet<Guid>();
+        foreach (var placement in placements ?? [])
+        {
+            if (String.IsNullOrWhiteSpace(placement))
+            {
+                continue;
+            }
+            var parts = placement.Split(':', 2);
+            if (parts.Length != 2 || !Guid.TryParse(parts[1], out var id) || !isKnown(id))
+            {
+                problems.Add("A boat in the list isn't in the fleet. Reload the page and try again.");
+                continue;
+            }
+            if (!seen.Add(id))
+            {
+                continue;
+            }
+            if (parts[0] == HeatDivisionForm.WithdrawnKey)
+            {
+                withdrawn.Add(id);
+            }
+            else if (int.TryParse(parts[0], out var index) && index >= 0 && index < maxHeats)
+            {
+                while (heats.Count <= index)
+                {
+                    heats.Add([]);
+                }
+                heats[index].Add(id);
+            }
+            else
+            {
+                problems.Add("A boat's heat isn't one of the race's. Reload the page and try again.");
+            }
+        }
+        while (heats.Count > 0 && heats[^1].Count == 0)
+        {
+            heats.RemoveAt(heats.Count - 1);
+        }
+        return (heats, withdrawn);
+    }
+
+    private async Task<ScoringCalculatorRegistration> GetRegistrationAsync(Series series)
+    {
+        var system = await _scoringService.GetScoringSystemFromCacheAsync(series);
+        return system == null ? null : ScoringCalculatorRegistry.Find(system.CalculatorType);
+    }
+}

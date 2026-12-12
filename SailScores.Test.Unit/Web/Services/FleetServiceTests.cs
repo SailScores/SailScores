@@ -18,6 +18,7 @@ public class FleetServiceTests
     private readonly Mock<SailScores.Core.Services.IFleetService> _coreFleetServiceMock;
     private readonly Mock<SailScores.Core.Services.ICompetitorService> _coreCompetitorServiceMock;
     private readonly Mock<IRegattaService> _regattaServiceMock;
+    private readonly Mock<SailScores.Core.Services.IScoringService> _scoringServiceMock = new();
     private readonly IMapper _mapper;
     private readonly FleetService _service;
 
@@ -45,6 +46,8 @@ public class FleetServiceTests
             _coreFleetServiceMock.Object,
             _coreCompetitorServiceMock.Object,
             _regattaServiceMock.Object,
+            new Mock<ITeamPageService>().Object,
+            _scoringServiceMock.Object,
             _mapper);
     }
 
@@ -180,5 +183,95 @@ public class FleetServiceTests
 
         var column = Assert.Single(result.Fleets);
         Assert.True(column.IsActive);
+    }
+
+    [Fact]
+    public void GetFleetFilterOptions_FleetTypes_ListBoatsByMembershipOrClassAndSkipWholeClub()
+    {
+        var mc = new BoatClass { Id = Guid.NewGuid(), Name = "MC" };
+        var m15 = new BoatClass { Id = Guid.NewGuid(), Name = "M15" };
+        var mcBoat = new Competitor { Id = Guid.NewGuid(), BoatClassId = mc.Id };
+        var m15Boat = new Competitor { Id = Guid.NewGuid(), BoatClassId = m15.Id };
+        var fleets = new List<Fleet>
+        {
+            new() { Id = Guid.NewGuid(), Name = "Wednesday", IsActive = true,
+                FleetType = SailScores.Api.Enumerations.FleetType.SelectedBoats,
+                Competitors = new List<Competitor> { m15Boat } },
+            new() { Id = Guid.NewGuid(), Name = "MC Scows", IsActive = true,
+                FleetType = SailScores.Api.Enumerations.FleetType.SelectedClasses,
+                BoatClasses = new List<BoatClass> { mc } },
+            new() { Id = Guid.NewGuid(), Name = "Everyone", IsActive = true,
+                FleetType = SailScores.Api.Enumerations.FleetType.AllBoatsInClub }
+        };
+
+        var options = FleetService.GetFleetFilterOptions(fleets, new[] { mcBoat, m15Boat });
+
+        Assert.Equal(new[] { "MC Scows", "Wednesday" }, options.Select(o => o.Name));
+        Assert.Equal(new[] { mcBoat.Id }, options[0].CompetitorIds);
+        Assert.Equal(new[] { m15Boat.Id }, options[1].CompetitorIds);
+    }
+
+    [Fact]
+    public void GetFleetFilterOptions_InactiveFleet_ListedAfterActiveFleets()
+    {
+        var fleets = new List<Fleet>
+        {
+            new() { Id = Guid.NewGuid(), Name = "A 2019 fleet", IsActive = false,
+                FleetType = SailScores.Api.Enumerations.FleetType.SelectedBoats },
+            new() { Id = Guid.NewGuid(), Name = "Z current fleet", IsActive = true,
+                FleetType = SailScores.Api.Enumerations.FleetType.SelectedBoats }
+        };
+
+        var options = FleetService.GetFleetFilterOptions(fleets, new List<Competitor>());
+
+        Assert.Equal(new[] { "Z current fleet", "A 2019 fleet" }, options.Select(o => o.Name));
+        Assert.All(options, o => Assert.Empty(o.CompetitorIds));
+    }
+
+    [Fact]
+    public async Task GetBlankFleetWithOptionsAsync_ClubFleets_FillsFleetFilterOptions()
+    {
+        var boat = new Competitor { Id = Guid.NewGuid() };
+        _coreCompetitorServiceMock
+            .Setup(s => s.GetCompetitorsAsync(_clubId, null, true))
+            .ReturnsAsync(new List<Competitor> { boat });
+        _coreClubServiceMock
+            .Setup(s => s.GetAllFleets(_clubId))
+            .ReturnsAsync(new List<Fleet>
+            {
+                new() { Id = Guid.NewGuid(), Name = "Wednesday", IsActive = true,
+                    FleetType = SailScores.Api.Enumerations.FleetType.SelectedBoats,
+                    Competitors = new List<Competitor> { boat } }
+            });
+
+        var vm = await _service.GetBlankFleetWithOptionsAsync(ClubInitials, null);
+
+        var option = Assert.Single(vm.FleetFilterOptions);
+        Assert.Equal(new[] { boat.Id }, option.CompetitorIds);
+    }
+
+    [Theory]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.Shrs2026, true)]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.AppendixA, false)]
+    public async Task GetBlankFleetWithOptionsAsync_RegattaScoringSystem_ShrsTipOnlyForShrs(
+        SailScores.Api.Enumerations.ScoringCalculatorType type, bool isShrs)
+    {
+        var systemId = Guid.NewGuid();
+        var regatta = new Regatta
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            Name = "Spring Heats",
+            ScoringSystemId = systemId,
+            Season = new Season { Id = Guid.NewGuid(), Name = "2026" }
+        };
+        _regattaServiceMock.Setup(s => s.GetRegattaAsync(regatta.Id)).ReturnsAsync(regatta);
+        _coreClubServiceMock.Setup(s => s.GetAllFleets(_clubId)).ReturnsAsync(new List<Fleet>());
+        _scoringServiceMock.Setup(s => s.GetScoringSystemAsync(systemId))
+            .ReturnsAsync(new ScoringSystem { Id = systemId, CalculatorType = type });
+
+        var vm = await _service.GetBlankFleetWithOptionsAsync(ClubInitials, regatta.Id);
+
+        Assert.Equal(isShrs, vm.IsShrs);
     }
 }

@@ -60,6 +60,8 @@ namespace SailScores.Test.Unit.Web.Controllers
             var redirect = Assert.IsType<RedirectToActionResult>(result);
 
             Assert.Equal("Admin", redirect.ControllerName);
+            Assert.Equal("Edit", redirect.ActionName);
+            Assert.Equal("classes", redirect.Fragment);
         }
 
         [Fact]

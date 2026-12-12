@@ -1,0 +1,66 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <BuildType Name="Tests" />
+    <Platform Name="Any CPU" />
+    <Platform Name="ARM" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".github/copilot-instructions.md" />
+    <File Path=".gitignore" />
+    <File Path="AGENTS.md" />
+    <File Path="azure-pipeline-prod-deploy.yml" />
+    <File Path="azure-pipeline-SQAnalysis.yml" />
+    <File Path="azure-pipeline-test-deploy.yml" />
+    <File Path="ef.json" />
+    <File Path="README.md" />
+    <File Path="SonarQube.Analysis.xml" />
+  </Folder>
+  <Folder Name="/Solution Items/.github/" />
+  <Folder Name="/Solution Items/.github/workflows/">
+    <File Path=".github/workflows/SailScores.yml" />
+    <File Path=".github/workflows/sailscorestest.yml" />
+  </Folder>
+  <Folder Name="/Solution Items/docs/">
+    <File Path="docs/BackupSchema.md" />
+    <File Path="docs/DatabaseSchema-QuickRef.md" />
+    <File Path="docs/DatabaseSchema.md" />
+    <File Path="docs/Features-HandicapScoring.md" />
+    <File Path="docs/Features-SeriesFleetOption.md" />
+    <File Path="docs/README-SCHEMA.md" />
+    <File Path="docs/SCHEMA_ENHANCEMENTS.md" />
+  </Folder>
+  <Folder Name="/Solution Items/FeaturePlans/">
+    <File Path="FeaturePlans/TRMNL-PublicApi-Phased-Implementation-Plan.md" />
+  </Folder>
+  <Project Path="SailScores.ApiClient/SailScores.Api.csproj" />
+  <Project Path="SailScores.Core/SailScores.Core.csproj" />
+  <Project Path="SailScores.Database/SailScores.Database.csproj" />
+  <Project Path="SailScores.DocScreenshots/SailScores.DocScreenshots.csproj">
+    <Build Solution="Debug|Any CPU" Project="false" />
+  </Project>
+  <Project Path="SailScores.FixtureTool/SailScores.FixtureTool.csproj">
+    <BuildType Solution="Tests|*" Project="Debug" />
+  </Project>
+  <Project Path="SailScores.Identity/SailScores.Identity.csproj" />
+  <Project Path="SailScores.ImportExport.Test/SailScores.ImportExport.Test.csproj">
+    <Build Solution="Debug|Any CPU" Project="false" />
+  </Project>
+  <Project Path="SailScores.ImportExport/SailScores.ImportExport.csproj">
+    <Build Solution="Debug|Any CPU" Project="false" />
+  </Project>
+  <Project Path="SailScores.Test.Integration/SailScores.Test.Integration.csproj">
+    <Build Solution="Debug|Any CPU" Project="false" />
+  </Project>
+  <Project Path="SailScores.Test.Unit/SailScores.Test.Unit.csproj" />
+  <Project Path="SailScores.Utility/SailScores.Utility.csproj">
+    <Build Solution="Debug|Any CPU" Project="false" />
+  </Project>
+  <Project Path="SailScores.Web/SailScores.Web.csproj">
+    <BuildDependency Project="SailScores.Database/SailScores.Database.csproj" />
+  </Project>
+</Solution>

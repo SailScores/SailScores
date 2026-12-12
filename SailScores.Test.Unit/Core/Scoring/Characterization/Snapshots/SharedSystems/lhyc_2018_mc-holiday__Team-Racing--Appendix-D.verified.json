@@ -1,0 +1,464 @@
+{
+  "ScoringSystemName": "Team Racing (Appendix D)",
+  "TotalHeader": "Total",
+  "DiscardMethod": "RaceCountPattern",
+  "NumberOfDiscards": 0,
+  "NumberOfSailedRaces": 9,
+  "IsPreliminary": false,
+  "IsPercentSystem": false,
+  "LowerScoreWins": true,
+  "Columns": [
+    "preDiscardTotal: Pre-Discard Total (Decimal, Hidden)",
+    "participation: Participation (Percent, Hidden)"
+  ],
+  "Races": [
+    "1. 2018-05-26 5-26 R1",
+    "2. 2018-05-26 5-26 R2",
+    "1. 2018-05-28 5-28",
+    "1. 2018-06-30 6-30 R1�",
+    "2. 2018-06-30 6-30 R2",
+    "1. 2018-07-04 7-4",
+    "1. 2018-09-01 9-1 R1",
+    "1. 2018-09-02 9-2",
+    "1. 2018-09-03 9-3"
+  ],
+  "Competitors": [
+    {
+      "Rank": 1,
+      "Name": "CompGR",
+      "SailNumber": "2169",
+      "Total": "20",
+      "TotalIncludingDiscards": "20",
+      "Columns": {
+        "preDiscardTotal": "20"
+      },
+      "Scores": "1 | 1 | 2 | 1 | 1 | SB 6 | 1 | 1 | SB 6"
+    },
+    {
+      "Rank": 2,
+      "Name": "CompKJ2",
+      "SailNumber": "1847",
+      "Total": "43",
+      "TotalIncludingDiscards": "43",
+      "Columns": {
+        "preDiscardTotal": "43"
+      },
+      "Scores": "9 | 4 | 6 | 7 | 5 | 1 | 4 | 3 | 4"
+    },
+    {
+      "Rank": 3,
+      "Name": "CompCB",
+      "SailNumber": "2644",
+      "Total": "44",
+      "TotalIncludingDiscards": "44",
+      "Columns": {
+        "preDiscardTotal": "44"
+      },
+      "Scores": "RC 6 | RC 6 | 1 | DNC 6 | DNC 6 | DNC 6 | 6 | DNC 6 | 1"
+    },
+    {
+      "Rank": 4,
+      "Name": "CompFJ",
+      "SailNumber": "2511",
+      "Total": "46",
+      "TotalIncludingDiscards": "46",
+      "Columns": {
+        "preDiscardTotal": "46"
+      },
+      "Scores": "4 | 10:9 | DNC 6 | 3 | 3 | 3 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 5,
+      "Name": "CompNCRA",
+      "SailNumber": "2604",
+      "Total": "48",
+      "TotalIncludingDiscards": "48",
+      "Columns": {
+        "preDiscardTotal": "48"
+      },
+      "Scores": "3 | 5 | 4 | 2 | 9 | DNC 6 | 10 | RC 6 | 3"
+    },
+    {
+      "Rank": 6,
+      "Name": "CompCJ3",
+      "SailNumber": "1933",
+      "Total": "49",
+      "TotalIncludingDiscards": "49",
+      "Columns": {
+        "preDiscardTotal": "49"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | RC 6 | 5 | 2 | 6"
+    },
+    {
+      "Rank": 6,
+      "Name": "CompGC",
+      "SailNumber": "2539",
+      "Total": "49",
+      "TotalIncludingDiscards": "49",
+      "Columns": {
+        "preDiscardTotal": "49"
+      },
+      "Scores": "7 | 8:7 | 9 | 4 | 2 | 2 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 6,
+      "Name": "CompND",
+      "SailNumber": "TC25",
+      "Total": "49",
+      "TotalIncludingDiscards": "49",
+      "Columns": {
+        "preDiscardTotal": "49"
+      },
+      "Scores": "8 | 2 | 3 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 9,
+      "Name": "CompBJ2",
+      "SailNumber": "1687",
+      "Total": "50",
+      "TotalIncludingDiscards": "50",
+      "Columns": {
+        "preDiscardTotal": "50"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | RC 6 | RC 6 | DNC 6 | RC 6 | DNC 6 | 2"
+    },
+    {
+      "Rank": 10,
+      "Name": "CompRJ3",
+      "SailNumber": "TC10",
+      "Total": "52",
+      "TotalIncludingDiscards": "52",
+      "Columns": {
+        "preDiscardTotal": "52"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 4 | DNC 6"
+    },
+    {
+      "Rank": 11,
+      "Name": "CompKA",
+      "SailNumber": "TC67",
+      "Total": "53",
+      "TotalIncludingDiscards": "53",
+      "Columns": {
+        "preDiscardTotal": "53"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 5"
+    },
+    {
+      "Rank": 11,
+      "Name": "CompMB",
+      "SailNumber": "1894",
+      "Total": "53",
+      "TotalIncludingDiscards": "53",
+      "Columns": {
+        "preDiscardTotal": "53"
+      },
+      "Scores": "5 | 3 | 7 | SB 6 | SB 6 | DNC 6 | DNC 6 | DNC 6 | 8"
+    },
+    {
+      "Rank": 13,
+      "Name": "CompCA2",
+      "SailNumber": "1850",
+      "Total": "54",
+      "TotalIncludingDiscards": "54",
+      "Columns": {
+        "preDiscardTotal": "54"
+      },
+      "Scores": "GST 6 | GST 6 | DNC 6 | GST 6 | GST 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 13,
+      "Name": "CompGG",
+      "SailNumber": "TC16",
+      "Total": "54",
+      "TotalIncludingDiscards": "54",
+      "Columns": {
+        "preDiscardTotal": "54"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | SB 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 15,
+      "Name": "CompMKDB",
+      "SailNumber": "2121",
+      "Total": "56",
+      "TotalIncludingDiscards": "56",
+      "Columns": {
+        "preDiscardTotal": "56"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | 8 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 15,
+      "Name": "CompSJ2",
+      "SailNumber": "TC37",
+      "Total": "56",
+      "TotalIncludingDiscards": "56",
+      "Columns": {
+        "preDiscardTotal": "56"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 8 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 17,
+      "Name": "CompBJ3",
+      "SailNumber": "1850",
+      "Total": "58",
+      "TotalIncludingDiscards": "58",
+      "Columns": {
+        "preDiscardTotal": "58"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 5 | DNC 6 | 5 | 9 | DNC 6 | 9"
+    },
+    {
+      "Rank": 17,
+      "Name": "CompPI",
+      "SailNumber": "TC11",
+      "Total": "58",
+      "TotalIncludingDiscards": "58",
+      "Columns": {
+        "preDiscardTotal": "58"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 10 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 17,
+      "Name": "CompSX",
+      "SailNumber": "TC??",
+      "Total": "58",
+      "TotalIncludingDiscards": "58",
+      "Columns": {
+        "preDiscardTotal": "58"
+      },
+      "Scores": "DNC 6 | DNC 6 | 10 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 17,
+      "Name": "CompWR",
+      "SailNumber": "TC70",
+      "Total": "58",
+      "TotalIncludingDiscards": "58",
+      "Columns": {
+        "preDiscardTotal": "58"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 10 | DNC 6"
+    },
+    {
+      "Rank": 21,
+      "Name": "CompMJ",
+      "SailNumber": "2161",
+      "Total": "59",
+      "TotalIncludingDiscards": "59",
+      "Columns": {
+        "preDiscardTotal": "59"
+      },
+      "Scores": "6 | 7:6 | DNC 6 | 6 | 7 | DNC 6 | 3 | 7 | 12"
+    },
+    {
+      "Rank": 22,
+      "Name": "CompSC",
+      "SailNumber": "2091",
+      "Total": "60",
+      "TotalIncludingDiscards": "60",
+      "Columns": {
+        "preDiscardTotal": "60"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 8 | 9 | 7"
+    },
+    {
+      "Rank": 23,
+      "Name": "CompAB",
+      "SailNumber": "TC51",
+      "Total": "62",
+      "TotalIncludingDiscards": "62",
+      "Columns": {
+        "preDiscardTotal": "62"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 14 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 23,
+      "Name": "CompBK",
+      "SailNumber": "TC36",
+      "Total": "62",
+      "TotalIncludingDiscards": "62",
+      "Columns": {
+        "preDiscardTotal": "62"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 11 | DNC 6 | 9 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 23,
+      "Name": "CompTL",
+      "SailNumber": "TC18",
+      "Total": "62",
+      "TotalIncludingDiscards": "62",
+      "Columns": {
+        "preDiscardTotal": "62"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 8 | DNC 6 | 12 | DNF 6"
+    },
+    {
+      "Rank": 26,
+      "Name": "CompAD",
+      "SailNumber": "1262",
+      "Total": "64",
+      "TotalIncludingDiscards": "64",
+      "Columns": {
+        "preDiscardTotal": "64"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 16 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 26,
+      "Name": "CompLMSJ",
+      "SailNumber": "1765",
+      "Total": "64",
+      "TotalIncludingDiscards": "64",
+      "Columns": {
+        "preDiscardTotal": "64"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 16"
+    },
+    {
+      "Rank": 26,
+      "Name": "CompWE",
+      "SailNumber": "2652",
+      "Total": "64",
+      "TotalIncludingDiscards": "64",
+      "Columns": {
+        "preDiscardTotal": "64"
+      },
+      "Scores": "15:14 | 9:8 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 2 | 5 | 11"
+    },
+    {
+      "Rank": 29,
+      "Name": "CompMS",
+      "SailNumber": "1280",
+      "Total": "65",
+      "TotalIncludingDiscards": "65",
+      "Columns": {
+        "preDiscardTotal": "65"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | 17"
+    },
+    {
+      "Rank": 29,
+      "Name": "CompNB",
+      "SailNumber": "2599",
+      "Total": "65",
+      "TotalIncludingDiscards": "65",
+      "Columns": {
+        "preDiscardTotal": "65"
+      },
+      "Scores": "14:13 | 11:10 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 31,
+      "Name": "CompBP",
+      "SailNumber": "1474",
+      "Total": "67",
+      "TotalIncludingDiscards": "67",
+      "Columns": {
+        "preDiscardTotal": "67"
+      },
+      "Scores": "10 | 12:11 | DNC 6 | DNC 6 | 10 | DNC 6 | DNC 6 | DNE 6 | RC 6"
+    },
+    {
+      "Rank": 32,
+      "Name": "CompFJ3",
+      "SailNumber": "2144",
+      "Total": "70",
+      "TotalIncludingDiscards": "70",
+      "Columns": {
+        "preDiscardTotal": "70"
+      },
+      "Scores": "2 | 14:13 | 8 | SB 6 | SB 6 | SB 6 | 13 | 6 | 10"
+    },
+    {
+      "Rank": 32,
+      "Name": "CompNM",
+      "SailNumber": "1337",
+      "Total": "70",
+      "TotalIncludingDiscards": "70",
+      "Columns": {
+        "preDiscardTotal": "70"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 15 | 13 | DNC 6 | DNC 6 | DNC 6 | DNC 6"
+    },
+    {
+      "Rank": 34,
+      "Name": "CompOC",
+      "SailNumber": "2322",
+      "Total": "78",
+      "TotalIncludingDiscards": "78",
+      "Columns": {
+        "preDiscardTotal": "78"
+      },
+      "Scores": "12:11 | 13:12 | DNC 6 | 10 | 6 | 7 | 7 | DNC 6 | 13"
+    },
+    {
+      "Rank": 35,
+      "Name": "CompBJ",
+      "SailNumber": "TC08",
+      "Total": "82",
+      "TotalIncludingDiscards": "82",
+      "Columns": {
+        "preDiscardTotal": "82"
+      },
+      "Scores": "DNC 6 | DNC 6 | 11 | 12 | DNC 6 | DNC 6 | 14 | DNC 6 | 15"
+    },
+    {
+      "Rank": 35,
+      "Name": "CompCC",
+      "SailNumber": "TC55",
+      "Total": "82",
+      "TotalIncludingDiscards": "82",
+      "Columns": {
+        "preDiscardTotal": "82"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 13 | 11 | 4 | 12 | DNC 6 | 18"
+    },
+    {
+      "Rank": 37,
+      "Name": "CompAM",
+      "SailNumber": "1935",
+      "Total": "83",
+      "TotalIncludingDiscards": "83",
+      "Columns": {
+        "preDiscardTotal": "83"
+      },
+      "Scores": "13:12 | 15:14 | 5 | 9 | 4 | 6 | 11 | 8 | 14"
+    },
+    {
+      "Rank": 38,
+      "Name": "CompAAC",
+      "SailNumber": "1664",
+      "Total": "84",
+      "TotalIncludingDiscards": "84",
+      "Columns": {
+        "preDiscardTotal": "84"
+      },
+      "Scores": "DNC 6 | DNC 6 | DNC 6 | 16 | 12 | DNC 6 | SB 6 | DNC 6 | 20"
+    },
+    {
+      "Rank": 39,
+      "Name": "CompJP",
+      "SailNumber": "TC49",
+      "Total": "104",
+      "TotalIncludingDiscards": "104",
+      "Columns": {
+        "preDiscardTotal": "104"
+      },
+      "Scores": "16:15 | 16:15 | DNC 6 | DNC 6 | DNC 6 | 11 | 15 | 11 | 19"
+    }
+  ],
+  "CodesUsed": {
+    "DNC": "Boats entitled to race; not excludable: Did not come to the starting area",
+    "DNE": "Boats entitled to race; not excludable: Did not come to the starting area",
+    "DNF": "Boats entitled to race; not excludable: Did not finish",
+    "GST": "Boats entitled to race; not excludable: Did not come to the starting area",
+    "RC": "Boats entitled to race; not excludable: Did not come to the starting area",
+    "SB": "Boats entitled to race; not excludable: Did not come to the starting area"
+  }
+}

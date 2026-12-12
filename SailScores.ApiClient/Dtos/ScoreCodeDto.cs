@@ -19,7 +19,9 @@ namespace SailScores.Api.Dtos
         public bool? Started { get; set; }
         public bool? Finished { get; set; }
         public bool? PreserveResult { get; set; }
-        // Should scoring of other following competitors use this as a finisher ahead? 
+        // True (or not set): a boat with this code doesn't count as a finisher ahead, so where
+        // places are worked out from the boats ahead, the boats behind it move up a place (DSQ).
+        // False: it counts as a finisher ahead and the boats behind keep their places (RDG, TIE).
         public bool? AdjustOtherScores { get; set; }
 
     }

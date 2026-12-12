@@ -79,9 +79,19 @@
         <meta property="og:description" content="@ViewData["ogDescription"]"/>
         <meta property="og:site_name" content="SailScores"/>
         <meta property="og:site" content="https://www.sailscores.com"/>
+        @if (!String.IsNullOrWhiteSpace((string)ViewData["ogImagePath"]))
+        {
+            <meta property="og:image" content="@settingsService.GetPreferredBaseUri(HttpContextAccessor.HttpContext.Request)@ViewData["ogImagePath"]"/>
+            <meta property="og:image:type" content="image/png"/>
+            <meta property="og:image:width" content="@ViewData["ogImageWidth"]"/>
+            <meta property="og:image:height" content="@ViewData["ogImageHeight"]"/>
+            <meta property="og:image:alt" content="@ViewData["ogImageAlt"]"/>
+        }
     }
 
-    <title>@ViewData["Title"]</title>
+    @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+    @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+    <title>@DatabaseLocation.TitlePrefixFor(HostEnvironment, Configuration)@ViewData["Title"]</title>
     @if (!String.IsNullOrWhiteSpace((String)ViewData["MetaDescription"]))
     {
         <meta name="description" content="@ViewData["MetaDescription"]" />
@@ -110,16 +120,7 @@
         <link rel="stylesheet" type="text/css" href="~/css/weather-icons.min.css" />
         <link rel="stylesheet" type="text/css" href="~/css/weather-icons-wind.min.css" />
      </noscript>
-    @inject OpenTelemetryJavaScriptService OpenTelemetryService
-    @if (SignInManager.IsSignedIn(User))
-    {
-        var user = await UserManager.GetUserAsync(User);
-        @if (user?.EnableAppInsights == true)
-        {
-            <!-- OpenTelemetry client-side telemetry for opt-in users -->
-            @Html.Raw(OpenTelemetryService.GetInitializationScript())
-        }
-    }
+    <partial name="_BrowserAnalytics" />
 
     <environment include="Development">
         <script src="~/vendor/jquery/jquery.js"></script>
@@ -213,6 +214,10 @@
 @await Html.PartialAsync("_SystemAlerts", await SystemAlertService.GetActiveAlertsAsync())
 
 <div class=" @(wideLayout? "container-fluid" : "container-lg") body-content">
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <partial name="_SavedRaceCodeWarnings" />
+    }
     <div class="row">
         @if (IsSectionDefined("Sidebar"))
         {
@@ -292,6 +297,12 @@
         theme: 'bootstrap-5',
         closeOnSelect: false
     } );
+    // The list stays open after a pick (closeOnSelect: false), and select2 would keep the typed
+    // text: clear it so the next sail number can be typed straight away.
+    $( document ).on( 'select2:select', 'select[multiple]', function () {
+        $( this ).next( '.select2-container' ).find( '.select2-search__field' )
+            .val( '' ).trigger( 'input' ).trigger( 'focus' );
+    } );
                 //     $( 'select.select2-icon' ).select2( {
                 //     theme: 'bootstrap-5',
                 //     closeOnSelect: false
@@ -317,5 +328,6 @@
    }
   </script>
 
+<partial name="_EnvironmentBadge" />
 </body>
 </html>

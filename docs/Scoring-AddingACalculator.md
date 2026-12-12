@@ -92,6 +92,7 @@ Until the calculator is registered (step 4), the local site can't score with the
 
   | Step | Recipe member | Folder | Examples |
   |---|---|---|---|
+  | RaceSets as columns (optional) | `RaceSets` | `Scoring/RaceSets/` | `RaceSetCombining` (HMS): each RaceSet's heats become one column first |
   | Race points | `RacePoints` | `Scoring/RacePoints/` | `LowPointPlaces.AppendixA`, `CoxSpraguePoints`, `TopXPoints` |
   | Coded results, instead of race formulas | `CodedResults` (optional) | `Scoring/RacePoints/` | `CodedResultsOneBehindLast` |
   | Score code formulas | `Formulas`, `SeriesFormulas` | `Scoring/Formulas/` | `FormulaSet.Standard`, `FormulaSet.HighPoint` |
@@ -132,6 +133,7 @@ Add a `ScoringCalculatorRegistration` in `ScoringCalculatorRegistry` with `Creat
 | `Columns` | Extra `ScoringColumnDescriptor`s after the standard ones (Pre-Discard Total, Participation). Define them in `ScoringColumns`. |
 | `TotalHeader` | Heading of the total column (default `"Total"`; PBG uses `"Score"`). |
 | `CustomSettingsPartial` | Only for settings the generic field renderer can't handle. |
+| `RaceStructure`, `RaceSetLabel`, `RaceLabel` | For an event format whose races are grouped in RaceSets (HMS: `Heats`, "Race", "Heat"); see `Features-EventFormats.md`. |
 
 The Edit page, its client-side script (`Scripts/scoringSystemSettings.ts`), validation (`GetValidationErrors`) and the removal of unused settings on save all come from the registration. They usually need no changes.
 
@@ -210,6 +212,6 @@ Name tests `MethodName_StateUnderTest_ExpectedBehavior`.
 
 | Step | Command |
 |---|---|
-| Build | `dotnet build SailScores.sln --configuration Release` |
+| Build | `dotnet build SailScores.slnx --configuration Release` |
 | Unit tests | `dotnet test --project SailScores.Test.Unit/SailScores.Test.Unit.csproj` |
 | Migration (only for schema changes) | `dotnet ef migrations add <Name> --project SailScores.Database --startup-project SailScores.Web --context SailScoresContext` |

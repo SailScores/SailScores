@@ -53,7 +53,7 @@ public class BoatClassController : Controller
             }
             await _classService.SaveNew(model);
 
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Edit", "Admin", null, "classes");
         }
         catch
         {
@@ -106,7 +106,7 @@ public class BoatClassController : Controller
                 Description = model.Description
             });
 
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Edit", "Admin", null, "classes");
         }
         catch
         {
@@ -273,7 +273,7 @@ public class BoatClassController : Controller
         {
             await _classService.Delete(id);
 
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Edit", "Admin", null, "classes");
         }
         catch
         {

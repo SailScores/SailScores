@@ -1,0 +1,40 @@
+@using SailScores.Core.Model
+@model SailScores.Web.Models.SailScores.SeriesWithOptionsViewModel
+
+@* Settings shown above "More settings", inside the first panel's .row of the series create,
+   edit and summary series edit forms. ViewData["SeriesForm"] is "Create", "Edit" or "Summary". *@
+@{
+    var form = ViewData["SeriesForm"] as string ?? "Edit";
+    var isCreate = form == "Create";
+    var isSummary = form == "Summary";
+    var isStandardType = Model.Type == SeriesType.Standard;
+    // Create switches this with the series type; edit shows it for standard series.
+    var showParentSeries = !isSummary
+        && Model.SummarySeriesOptions != null && Model.SummarySeriesOptions.Any()
+        && (isCreate || isStandardType);
+}
+
+@if (showParentSeries)
+{
+    <div class="col-12" id="parentSeriesSelection"
+         style="display: @(isCreate && !isStandardType ? "none" : "block");">
+        <label asp-for="ParentSeriesIds" class="form-label">Include in summary series</label>
+        <select id="ParentSeriesIds" asp-for="ParentSeriesIds" class="form-select" multiple>
+            @foreach (var series in Model.SummarySeriesOptions)
+            {
+                <option value="@series.Id">@series.Name (@series.Season.Name)</option>
+            }
+        </select>
+        <span asp-validation-for="ParentSeriesIds" class="text-danger"></span>
+    </div>
+}
+@if (!isCreate)
+{
+    <div class="col-12">
+        <div class="form-check">
+            <input class="form-check-input" asp-for="ResultsLocked" />
+            <label class="form-check-label" asp-for="ResultsLocked">Lock results</label>
+            <partial name="_HelpIcon" model="@("Results stay as they are, even when races or scoring settings change.")" />
+        </div>
+    </div>
+}

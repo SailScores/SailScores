@@ -1,0 +1,156 @@
+@using SailScores.Api.Enumerations
+@using SailScores.Core.Scoring.RaceSets
+@model RaceSetDetailsViewModel
+
+@{
+    ViewData["Title"] = $"{Model.ClubInitials} {Model.SeriesName} {Model.Title}";
+    ViewData["MetaDescription"] = $"{Model.ClubInitials} {Model.SeriesName} {Model.Title} results by {Model.RaceLabel.ToLowerInvariant()}";
+    Layout = "~/Views/Shared/_ClubLayout.cshtml";
+    var heatWord = Model.RaceLabel;
+    var seeded = Model.HeatScoring == HeatScoring.Separately;
+    var anyMovedUp = Model.Heats.Any(h => h.Results.Any(r => r.MovedUp));
+}
+
+<div class="race-set-details">
+    <a href="@Model.SeriesPath" class="small">@Model.SeriesName</a>
+    <div class="d-flex flex-wrap align-items-baseline gap-2">
+        <h1 class="h2 mb-0">@Model.Title</h1>
+        @if (Model.Date.HasValue)
+        {
+            <span class="text-muted">@Model.Date.Value.ToString("D")</span>
+        }
+        @if (Model.CanEdit)
+        {
+            <a class="btn btn-sm btn-outline-primary ms-auto"
+               asp-action="Index" asp-route-seriesId="@Model.SeriesId"
+               asp-fragment="raceset-@Model.Number">Edit</a>
+        }
+    </div>
+    <p class="small text-muted mt-1">
+        @if (seeded)
+        {
+            @:Each @heatWord.ToLowerInvariant() is scored on its own: points are the place in the @heatWord.ToLowerInvariant().
+        }
+        else
+        {
+            @:Places run on from @heatWord.ToLowerInvariant() @Model.Heats.FirstOrDefault()?.StartName down: points are the place in the race.
+        }
+        @if (anyMovedUp)
+        {
+            @:<span class="badge text-bg-warning">UP</span> marks a boat that moved up: it is scored in the higher @heatWord.ToLowerInvariant().
+        }
+    </p>
+
+    @if (TempData[SailScores.Web.Controllers.RaceSetController.ErrorKey] is string error
+         && !String.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    @if (Model.CanEdit && Model.CanMakeFinal)
+    {
+        @* Verify's checks are listed, not enforced: the scorer decides. *@
+        <div class="card mb-3 race-set-make-final">
+            <div class="card-body py-2">
+                @if (Model.Checks.Count > 0)
+                {
+                    <ul class="list-unstyled small mb-2 race-set-checks">
+                        @foreach (var check in Model.Checks)
+                        {
+                            <li class="@(check.IsProblem ? "text-danger" : "text-body-secondary")">
+                                <span class="fas @(check.IsProblem ? "fa-exclamation-circle" : "fa-info-circle")" aria-hidden="true"></span>
+                                <span class="visually-hidden">@(check.IsProblem ? "Problem:" : "Note:")</span>
+                                @check.Message
+                            </li>
+                        }
+                    </ul>
+                }
+                <form asp-action="MakeFinal" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-sm btn-primary">Mark as not preliminary</button>
+                    <span class="small text-muted">Results are preliminary until then.</span>
+                </form>
+            </div>
+        </div>
+    }
+
+    <div class="row g-3">
+        @foreach (var heat in Model.Heats)
+        {
+            <section class="col-12 col-md-6 col-xl-4" aria-labelledby="heat-@heat.StartName">
+                <div class="card h-100">
+                    <div class="card-header d-flex align-items-center gap-2 py-2">
+                        <h2 class="h5 mb-0" id="heat-@heat.StartName">
+                            <a asp-controller="Race" asp-action="Details" asp-route-id="@heat.Id">@heatWord @heat.StartName</a>
+                        </h2>
+                        @if (heat.State == RaceState.Scheduled && heat.Results.Count == 0)
+                        {
+                            <span class="badge bg-body-secondary text-body border">Scheduled</span>
+                        }
+                        else if (heat.State == RaceState.Preliminary)
+                        {
+                            <span class="badge text-bg-warning">Preliminary</span>
+                        }
+                        else if (heat.State == RaceState.Abandoned)
+                        {
+                            <span class="badge text-bg-secondary">Abandoned</span>
+                        }
+                    </div>
+                    @if (heat.Results.Count == 0)
+                    {
+                        <div class="card-body small text-muted">No results yet.</div>
+                    }
+                    else
+                    {
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="text-center">Place</th>
+                                    <th scope="col">Boat</th>
+                                    <th scope="col" class="text-end">Points</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var result in heat.Results)
+                                {
+                                    <tr class="@(result.MovedUp ? "text-body-secondary" : null)">
+                                        <td class="text-center">
+                                            @if (!String.IsNullOrWhiteSpace(result.Code))
+                                            {
+                                                @result.Code
+                                            }
+                                            else
+                                            {
+                                                @result.Place
+                                            }
+                                        </td>
+                                        <td>
+                                            <span class="fw-semibold">@result.SailNumber</span>
+                                            @if (!String.IsNullOrWhiteSpace(result.CompetitorUrlName))
+                                            {
+                                                <a href="~/@Model.ClubInitials/Competitor/@result.CompetitorUrlName">@result.Name</a>
+                                            }
+                                            else
+                                            {
+                                                @result.Name
+                                            }
+                                        </td>
+                                        <td class="text-end">
+                                            @if (result.MovedUp)
+                                            {
+                                                <span class="badge text-bg-warning" title="Moved up: scored in a higher @heatWord.ToLowerInvariant()">UP</span>
+                                            }
+                                            else
+                                            {
+                                                @result.Points?.ToString("0.##")
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</div>

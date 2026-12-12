@@ -22,6 +22,9 @@ namespace SailScores.Core.Services
         Task<IEnumerable<DeletableInfo>> GetDeletableInfo(Guid clubId);
         Task<ScoringSystem> GetScoringSystemAsync(Guid scoringSystemId, bool skipCache);
         Task<Guid?> GetClubDefaultScoringSystemId(Guid clubId);
+        // The system for a series with no system of its own and no regatta system: the season's
+        // default, else the club's (as GetScoringSystemsFromCacheAsync resolves it). Null for none.
+        Task<Guid?> GetDefaultScoringSystemIdAsync(Guid clubId, Guid? seasonId);
         Task<ScoringSystem> GetBaseRegattaSystemAsync();
 
         // Shared (ClubId == null) systems and which clubs may use them as parents.

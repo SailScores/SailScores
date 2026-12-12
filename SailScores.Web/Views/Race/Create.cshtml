@@ -38,8 +38,12 @@
         <hr />
     }
     <form id="raceform" asp-action="Create"
-          asp-route-returnurl="@ViewData["ReturnUrl"]">
+          asp-route-returnurl="@ViewData["ReturnUrl"]"
+          asp-route-includeinactive="@ViewData["IncludeInactive"]">
         @Html.AntiForgeryToken()
+        <input type="hidden" id="addAnother" name="addAnother" value="false" />
+        @* Not asp-for: that would echo the query string value rather than the verified race. *@
+        <input type="hidden" id="previousRaceId" name="PreviousRaceId" value="@Model.PreviousRaceId" />
         <input type="hidden" id="clubInitials" asp-for="ClubInitials" />
         <input type="hidden" id="clubId" asp-for="ClubId" />
         <input type="hidden" id="regattaId" asp-for="RegattaId" />
@@ -51,6 +55,10 @@
         <input type="hidden" id="needsLocalDate" asp-for="NeedsLocalDate" />
         <input type="hidden" id="defaultRaceDateOffset" asp-for="DefaultRaceDateOffset" />
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        @if (Model.TeamRace != null)
+        {
+            <partial name="_teamRaceEntry" model="Model" />
+        }
         <div class="mb-3 row">
             <div class="col-md-6">
                 <div class="row">
@@ -70,6 +78,24 @@
                 </div>
             </div>
         </div>
+        @if (Model.RegattaDateOptions?.Count > 0)
+        {
+            var regattaDates = Model.RegattaDateOptions.Select(r => new
+            {
+                id = r.Id,
+                name = r.Name,
+                start = r.StartDate.ToString("yyyy-MM-dd"),
+                end = r.EndDate.ToString("yyyy-MM-dd"),
+                dates = r.StartDate == r.EndDate
+                    ? r.StartDate.ToString("MMM d")
+                    : $"{r.StartDate:MMM d} to {r.EndDate:MMM d}"
+            });
+            @* Filled in by raceEditor.ts when the date falls during a regatta. *@
+            <div id="regattaDateNotice" class="alert alert-warning d-none" role="status" aria-live="polite"
+                 data-regattas="@System.Text.Json.JsonSerializer.Serialize(regattaDates)"
+                 data-create-url="@Url.Action("Create", "Race")"
+                 data-return-url="@ViewData["ReturnUrl"]"></div>
+        }
         <div class="row">
             <div class="mb-3 col-md-6">
                 <label asp-for="FleetId" class="control-label">Fleet</label>
@@ -123,6 +149,11 @@
                     </select>
                     <span asp-validation-for="SeriesIds" class="text-danger"></span>
                     <div id="seriesDateError" class="text-danger mt-1" role="alert" aria-live="polite"></div>
+                    @if (Model.PreviousRaceFleetId.HasValue)
+                    {
+                        <div id="seriesFleetNotice" class="form-text" role="status"
+                             data-previous-fleet-id="@Model.PreviousRaceFleetId"></div>
+                    }
                 </div>
             }
         </div>
@@ -397,6 +428,7 @@
                             </button>
                         }
                     </div>
+                    <div id="pasteResultsSummary" class="form-text" role="status" aria-live="polite"></div>
                 </div>
                 @if (Model.UseAdvancedFeatures)
                 {
@@ -413,15 +445,20 @@
             <div class="col-12 col-lg-3">
                 <div class="mb-3">
                     <label class="d-none d-lg-inline h4">&nbsp;</label>
-                    <input id="createCompButton" type="button" value="Create New Competitor" class="btn btn-outline-primary btn-block" data-bs-toggle="modal" data-bs-target="#createCompetitor" />
+                    <input id="createCompButton" type="button" value="Create New Competitor" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#createCompetitor" />
                 </div>
             </div>
         </div>
         <hr />
         <div class="row">
             <span id="submitDisabledMessage" visble>The Save function is still loading...</span>
-            <div class="col-md-3 d-grid">
+            <div class="col-md-3 d-grid mb-2 mb-md-0">
                 <input id="submitButton" type="submit" value="Create" class="btn btn-primary" disabled="disabled" />
+            </div>
+            <div class="col-md-3 d-grid mb-2 mb-md-0">
+                <button id="submitAddAnotherButton" type="submit" class="btn btn-primary" disabled="disabled">
+                    Create &amp; Add Another
+                </button>
             </div>
             <div class="col-md-3 d-grid">
                 <a href="@(ViewData["ReturnUrl"] ?? Url.Action("Index", "Admin"))"
@@ -473,6 +510,7 @@
 
 @await Html.PartialAsync("_competitorCreate", Model)
 @await Html.PartialAsync("_editAltSailNumberModal")
+@await Html.PartialAsync("_boatPickerPrompt")
 
 @if(Model.UseAdvancedFeatures) {
   @await Html.PartialAsync("_OcrUploadModal")
@@ -486,7 +524,8 @@
                 </button>
             </div>
         </div>
-        <div class="container" id="scoreButtonDiv">
+        <div class="container" id="scoreButtonDiv"
+             data-previous-competitor-ids="@string.Join(",", Model.PreviousRaceCompetitorIds ?? new List<Guid>())">
             <!-- competitor buttons go here-->
         </div>
     </footer>

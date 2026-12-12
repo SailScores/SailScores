@@ -65,7 +65,7 @@
                         @if (!string.IsNullOrWhiteSpace(clubInitials) && !userManagesMultipleClubs)
                         {
                             <a asp-controller="Admin" asp-action="Index" asp-route-clubInitials="@clubInitials" class="btn btn-primary btn-lg me-2">
-                                <i class="fas fa-cog"></i> Go to Club Admin
+                                <i class="fas fa-cog"></i> Go to Scorekeeping
                             </a>
                             <a asp-controller="Club" asp-action="Index" asp-route-clubInitials="@clubInitials" class="btn btn-outline-primary btn-lg me-2">
                                 <i class="fas fa-home"></i> Go to Club Home

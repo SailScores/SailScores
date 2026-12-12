@@ -2,9 +2,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using SailScores.Core.Scoring;
 using SailScores.Identity.Entities;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
+using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 using ISeriesService = SailScores.Web.Services.Interfaces.ISeriesService;
@@ -48,6 +50,11 @@ public class WhatIfController : Controller
         var series = await _seriesService.GetSeriesAsync(seriesId);
         var club = await _clubService.GetMinimalClub(clubId);
         ViewData["DefaultDateFormat"] = club.DefaultDateFormat;
+        if (!await _whatIfService.CanTryAsync(series))
+        {
+            ViewData["CantTry"] = true;
+            TempData["WhatIfError"] = WhatIfNotAllowedException.DefaultMessage;
+        }
 
         var vm = new WhatIfViewModel
         {
@@ -71,7 +78,30 @@ public class WhatIfController : Controller
         string returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
-        var vm = await _whatIfService.GetResults(options);
+        WhatIfResultsViewModel vm;
+        try
+        {
+            vm = await _whatIfService.GetResults(options);
+        }
+        catch (UnsupportedScoringCalculatorException)
+        {
+            TempData["WhatIfError"] = "That scoring system can't be used here: its calculator "
+                + "isn't supported by this version of SailScores.";
+            return RedirectToAction(nameof(Options), new
+            {
+                seriesId = options.SeriesId ?? options.Series?.Id ?? Guid.Empty,
+                returnUrl
+            });
+        }
+        catch (WhatIfNotAllowedException e)
+        {
+            TempData["WhatIfError"] = e.Message;
+            return RedirectToAction(nameof(Options), new
+            {
+                seriesId = options.SeriesId ?? options.Series?.Id ?? Guid.Empty,
+                returnUrl
+            });
+        }
         if (vm.Series != null)
         {
             var club = await _clubService.GetMinimalClub(vm.Series.ClubId);

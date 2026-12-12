@@ -8,4 +8,6 @@ public interface IWhatIfService
 {
     Task<WhatIfResultsViewModel> GetResults(WhatIfViewModel options);
     Task<IList<ScoringSystem>> GetScoringSystemOptions(Guid clubId);
+    // False for a series scored by a heat or team racing system.
+    Task<bool> CanTryAsync(Series series);
 }

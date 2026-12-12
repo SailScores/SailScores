@@ -233,6 +233,23 @@ namespace SailScores.Test.Unit.Core.Services
         }
 
         [Fact]
+        public async Task Save_NewWithTime_PersistsDateWithoutTime()
+        {
+            var raceDate = new DateTime(2026, 12, 31, 18, 30, 0, DateTimeKind.Local);
+            var raceId = await _service.SaveAsync(new RaceDto
+            {
+                ClubId = _clubId,
+                Date = raceDate,
+                Order = 1,
+                SeriesIds = new List<Guid>()
+            });
+
+            var savedRace = await _context.Races.SingleAsync(r => r.Id == raceId);
+
+            Assert.Equal(raceDate.Date, savedRace.Date);
+        }
+
+        [Fact]
         public async Task Save_NewNoSeries_IncreasesCount()
         {
             var racesBefore = await _service.GetRacesAsync(
