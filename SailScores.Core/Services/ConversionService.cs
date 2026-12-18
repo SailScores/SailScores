@@ -45,6 +45,9 @@ namespace SailScores.Core.Services
 
         public decimal Convert(decimal measure, string sourceUnits, string destinationUnits)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(sourceUnits);
+            ArgumentException.ThrowIfNullOrWhiteSpace(destinationUnits);
+
             var sourceUnitEnum = GetUnit(sourceUnits);
 
             var destinationUnitEnum = GetUnit(destinationUnits);

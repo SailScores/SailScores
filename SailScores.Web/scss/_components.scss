@@ -269,13 +269,13 @@ nav.bg-dark {
     }
 }
 
+/* Hover stays white, because the logo file has a white background. */
 .external-auth-btn--google {
     --external-auth-border: #dadce0;
     --external-auth-color: #1f1f1f;
-    --external-auth-hover-bg: #f8faff;
+    --external-auth-hover-bg: #ffffff;
     --external-auth-hover-border: #c7d2fe;
     --external-auth-focus-ring: rgba(66, 133, 244, 0.24);
-    --external-auth-icon-color: #4285f4;
 }
 
 .external-auth-btn--microsoft {
@@ -286,22 +286,50 @@ nav.bg-dark {
     --external-auth-focus-ring: rgba(0, 120, 212, 0.22);
 }
 
+/* Apple's white style, with the same gray outline as Google and Microsoft so no provider
+ * stands out. Logo and title stay black: Apple allows only black or white.
+ * Hover stays white, because the logo file has a white background.
+ */
 .external-auth-btn--apple {
-    --external-auth-bg: #000000;
-    --external-auth-border: #000000;
-    --external-auth-color: #ffffff;
-    --external-auth-hover-bg: #1f1f1f;
-    --external-auth-hover-border: #1f1f1f;
+    --external-auth-border: #d1d5db;
+    --external-auth-color: #000000;
+    --external-auth-hover-bg: #ffffff;
+    --external-auth-hover-border: #94a3b8;
     --external-auth-focus-ring: rgba(0, 0, 0, 0.22);
 }
 
+/* Apple's left-aligned logo (images/sign-in-with-apple-logo.svg, unchanged from Apple Design
+ * Resources). Apple asks for the file at the button's full height, so the negative margins
+ * cancel the button's padding: vertically to fill the 2.75rem button, and sideways to line the
+ * logo and label up with the other providers' icons.
+ */
+.external-auth-btn__apple-logo {
+    flex: 0 0 auto;
+    height: 2.75rem;
+    margin: -.625rem -.22rem;
+    width: auto;
+}
+
+/* White with the same gray outline as the others. */
 .external-auth-btn--facebook {
-    --external-auth-bg: #1877f2;
-    --external-auth-border: #1877f2;
-    --external-auth-color: #ffffff;
-    --external-auth-hover-bg: #166fe5;
-    --external-auth-hover-border: #166fe5;
-    --external-auth-focus-ring: rgba(24, 119, 242, 0.24);
+    --external-auth-border: #d1d5db;
+    --external-auth-color: #1f1f1f;
+    --external-auth-hover-bg: #f8fafc;
+    --external-auth-hover-border: #94a3b8;
+    --external-auth-focus-ring: rgba(8, 102, 255, 0.24);
+}
+
+/* Provider logos from their own brand files, not recolored or redrawn:
+ * images/google-logo.png, the "G" cut from Google's icon-only sign-in button (signin-assets,
+ *   PNG @4x, Light), at its own size;
+ * images/facebook-logo.png, Meta's primary logo from its brand asset pack, scaled down.
+ *   Meta asks for the whole circle, at least 16px wide, with clear space of a quarter of its
+ *   width: the button's padding gives that.
+ */
+.external-auth-btn__logo {
+    display: block;
+    height: 1.25rem;
+    width: 1.25rem;
 }
 
 .external-auth-btn--generic {

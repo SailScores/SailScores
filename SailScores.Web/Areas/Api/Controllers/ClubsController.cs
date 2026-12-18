@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
+using SailScores.Core.Mapping;
 using SailScores.Core.Model;
 using SailScores.Core.Model.Summary;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
@@ -46,7 +47,7 @@ namespace SailScores.Web.Areas.Api.Controllers
                     filteredClubs.Add(club);
                 }
             }
-            return _mapper.Map<List<ClubDto>>(filteredClubs);
+            return filteredClubs.Select(c => c.ToDto()).ToList();
         }
 
         /// <summary>

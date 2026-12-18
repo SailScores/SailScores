@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Moq;
 using SailScores.Web.Services;
 using System;
@@ -10,6 +11,20 @@ namespace SailScores.Test.Unit.Web.Controllers
 {
     public static class ControllerTestUtilities
     {
+        // The real RedirectHelper, with an optional PreferredHost.
+        public static RedirectHelper MakeRedirectHelper(string preferredHost = null)
+        {
+            var settings = new Dictionary<string, string>();
+            if (preferredHost != null)
+            {
+                settings["PreferredHost"] = preferredHost;
+            }
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(settings)
+                .Build();
+            return new RedirectHelper(new AppSettingsService(configuration));
+        }
+
         public static Mock<ClubService> MakeClubServiceMock()
         {
             return new Mock<ClubService>();

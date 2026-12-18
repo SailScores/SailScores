@@ -99,12 +99,12 @@ public class ScoreCodeController : Controller
         var coreObj = _mapper.Map<ScoreCode>(model);
         await _scoringService.SaveScoreCodeAsync(coreObj);
 
-        if (Url.IsLocalUrl(returnUrl))
+        var safeReturnUrl = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
+        if (safeReturnUrl != null)
         {
-            return Redirect(returnUrl);
+            return LocalRedirect(safeReturnUrl);
         }
 
-        ViewData["ReturnUrl"] = returnUrl;
         return View(model);
     }
 
@@ -146,12 +146,12 @@ public class ScoreCodeController : Controller
         var coreObj = _mapper.Map<ScoreCode>(model);
         await _scoringService.SaveScoreCodeAsync(coreObj);
 
-        if (Url.IsLocalUrl(returnUrl))
+        var safeReturnUrl = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
+        if (safeReturnUrl != null)
         {
-            return Redirect(returnUrl);
+            return LocalRedirect(safeReturnUrl);
         }
 
-        ViewData["ReturnUrl"] = returnUrl;
         return View(model);
     }
 

@@ -50,14 +50,6 @@ public static class TeamResultsBuilder
         ArgumentNullException.ThrowIfNull(results);
         ArgumentNullException.ThrowIfNull(setup);
 
-        var teamOf = new Dictionary<Guid, Guid>();
-        foreach (var team in setup.Teams)
-        {
-            foreach (var member in team.MemberIds ?? [])
-            {
-                teamOf.TryAdd(member, team.Id);
-            }
-        }
         var flat = new FlatTeamResults
         {
             BoatsPerTeam = setup.BoatsPerTeam,
@@ -65,82 +57,11 @@ public static class TeamResultsBuilder
             DisplayOrder = setup.DisplayOrder
         };
 
-        var races = (results.Races ?? [])
-            .Where(r => r != null && r.State != RaceState.Abandoned)
-            .OrderBy(r => r.Date)
-            .ThenBy(r => r.Order)
-            .ToList();
-
-        var scored = new List<(FlatTeamRace Card, TeamRaceResult Result)>();
-        var sequence = 0;
-        var inFlight = new Dictionary<int, int>();
-        foreach (var race in races)
-        {
-            sequence++;
-            setup.Sides.TryGetValue(race.Id, out var sides);
-            if (sides?.PortTeamId is not Guid port || sides.StarboardTeamId is not Guid starboard)
-            {
-                flat.RacesWithoutTeams.Add(race.Id);
-                continue;
-            }
-
-            var sailed = race.State is null or RaceState.Raced or RaceState.Preliminary;
-            var entries = setup.Entries.TryGetValue(race.Id, out var e) ? e : [];
-            var boats = entries
-                .Select(id => Boat(results, race.Id, id, teamOf, port, starboard))
-                .OrderBy(b => b.Place ?? int.MaxValue)
-                .ThenBy(b => b.Points ?? decimal.MaxValue)
-                .ToList();
-            LeaveOutBoatsOnNeitherTeam(boats);
-
-            var teamRace = new TeamRace(race.Id, sequence, port, starboard, sailed,
-                boats.Where(b => b.Side.HasValue)
-                    .Select(b => new TeamRaceBoat(b.CompetitorId, b.Side.Value, b.Place, b.Points ?? 0m))
-                    .ToList());
-            var result = TeamRaceScorer.Score(teamRace, setup.BoatsPerTeam);
-
-            string label;
-            if (sides.Flight is int flight)
-            {
-                inFlight[flight] = inFlight.GetValueOrDefault(flight) + 1;
-                label = $"{flight}.{inFlight[flight]}";
-            }
-            else
-            {
-                label = sequence.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-
-            var card = new FlatTeamRace
-            {
-                RaceId = race.Id,
-                Label = label,
-                Flight = sides.Flight,
-                Date = race.Date,
-                PortTeamId = port,
-                StarboardTeamId = starboard,
-                Sailed = sailed,
-                NoFinisher = result.NoFinisher,
-                PortPoints = result.PortPoints,
-                StarboardPoints = result.StarboardPoints,
-                WinnerTeamId = result.WinnerTeamId,
-                WonWithoutFirstPlace = result.WonWithoutFirstPlace,
-                Boats = boats
-            };
-            scored.Add((card, result));
-        }
+        var scored = ScoreRaces(results, setup, flat.RacesWithoutTeams);
 
         // The stage's teams: those sailing, or to sail, its races, in the event's order.
         var stageTeamIds = scored.SelectMany(s => new[] { s.Card.PortTeamId, s.Card.StarboardTeamId }).ToHashSet();
-        var teams = setup.Teams
-            .Where(t => stageTeamIds.Contains(t.Id))
-            .OrderBy(t => t.Order)
-            .ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-        // A team from another regatta (sides set before a team was moved) is listed by its id.
-        foreach (var missing in stageTeamIds.Where(id => teams.All(t => t.Id != id)))
-        {
-            teams.Add(new Team { Id = missing, Name = "Unknown team" });
-        }
+        var teams = StageTeams(setup.Teams, stageTeamIds);
         flat.Teams = teams.Select(t => new FlatTeam
         {
             Id = t.Id,
@@ -149,28 +70,7 @@ public static class TeamResultsBuilder
             Order = t.Order
         }).ToList();
 
-        // Races carried forward: the earlier stage's sailed races between two of this stage's
-        // teams, ranked as if sailed before this stage's own races (D4.3).
-        var carried = (setup.CarriedRaces ?? [])
-            .Where(r => r != null && r.Sailed && !r.NoFinisher
-                && stageTeamIds.Contains(r.PortTeamId) && stageTeamIds.Contains(r.StarboardTeamId))
-            .ToList();
-        var inputs = new List<(FlatTeamRace Card, TeamRaceResult Result)>();
-        foreach (var race in carried)
-        {
-            race.CarriedFrom ??= setup.CarriedFromName;
-            var winner = race.WinnerTeamId == race.PortTeamId ? TeamSide.Port
-                : race.WinnerTeamId == race.StarboardTeamId ? TeamSide.Starboard
-                : (TeamSide?)null;
-            inputs.Add((race, new TeamRaceResult
-            {
-                Race = new TeamRace(race.RaceId, inputs.Count + 1, race.PortTeamId, race.StarboardTeamId, true, []),
-                PortPoints = race.PortPoints,
-                StarboardPoints = race.StarboardPoints,
-                Winner = winner,
-                WonWithoutFirstPlace = race.WonWithoutFirstPlace
-            }));
-        }
+        var inputs = CarriedRaces(setup, stageTeamIds);
         var offset = inputs.Count;
         inputs.AddRange(scored.Select(s =>
             (s.Card, s.Result with { Race = s.Result.Race with { Sequence = s.Result.Race.Sequence + offset } })));
@@ -184,19 +84,7 @@ public static class TeamResultsBuilder
         flat.Penalties = penalties;
         var deducted = penalties.GroupBy(p => p.TeamId).ToDictionary(g => g.Key, g => g.Sum(p => p.WinsDeducted));
 
-        // A stage in progress is ranked on its complete round robins (decided 2026-11-30); a
-        // completed one on the round robins with 80% of their races sailed (D4.3(b)). Until one
-        // counts, on every race sailed.
-        var teamIds = teams.Select(t => t.Id).ToList();
-        var basis = setup.IsCompleted ? RoundRobinCounting.EightyPercent : RoundRobinCounting.CompleteRoundRobins;
-        var ranking = RoundRobinRanker.Rank(teamIds, inputs.Select(s => s.Result),
-            new RoundRobinOptions { Counting = basis, WinsDeducted = deducted });
-        if (!ranking.RoundRobins.Any(r => r.Counted))
-        {
-            basis = RoundRobinCounting.AllRaces;
-            ranking = RoundRobinRanker.Rank(teamIds, inputs.Select(s => s.Result),
-                new RoundRobinOptions { Counting = basis, WinsDeducted = deducted });
-        }
+        var (ranking, basis) = Rank(teams.Select(t => t.Id).ToList(), inputs, setup.IsCompleted, deducted);
         flat.RankingBasis = basis.ToString();
         foreach (var (card, _) in inputs)
         {
@@ -204,23 +92,7 @@ public static class TeamResultsBuilder
             flat.Races.Add(card);
         }
 
-        var unbroken = ranking.TieBreaks
-            .Where(t => t.Step == TieBreakStep.NotBroken)
-            .SelectMany(t => t.TeamIds)
-            .ToHashSet();
-        flat.Standings = ranking.Standings.Select(s => new FlatTeamStanding
-        {
-            TeamId = s.TeamId,
-            Rank = s.Rank,
-            RacesSailed = s.RacesSailed,
-            Wins = s.Wins,
-            WinsDeducted = s.WinsDeducted,
-            WinPercent = s.WinPercent,
-            TotalPoints = s.TotalPoints,
-            AveragePoints = s.AveragePoints,
-            Tied = unbroken.Contains(s.TeamId)
-                && ranking.Standings.Any(o => o.TeamId != s.TeamId && o.Rank == s.Rank)
-        }).ToList();
+        flat.Standings = Standings(ranking);
         flat.RankedByPercentage = ranking.RankedByPercentage;
         flat.TieBreaks = ranking.TieBreaks.Select(t => new FlatTieBreak
         {
@@ -242,6 +114,183 @@ public static class TeamResultsBuilder
         flat.Grid = FlatGrid(ranking.Grid);
         flat.GridAllRaces = FlatGrid(ranking.GridAllRaces);
         return flat;
+    }
+
+    // The stage's own races, in order, each decided from its boats (D3.4). A race without both
+    // sides set is added to racesWithoutTeams instead.
+    private static List<(FlatTeamRace Card, TeamRaceResult Result)> ScoreRaces(
+        FlatResults results, TeamSetup setup, IList<Guid> racesWithoutTeams)
+    {
+        var teamOf = new Dictionary<Guid, Guid>();
+        foreach (var team in setup.Teams)
+        {
+            foreach (var member in team.MemberIds ?? [])
+            {
+                teamOf.TryAdd(member, team.Id);
+            }
+        }
+
+        var races = (results.Races ?? [])
+            .Where(r => r != null && r.State != RaceState.Abandoned)
+            .OrderBy(r => r.Date)
+            .ThenBy(r => r.Order)
+            .ToList();
+
+        var scored = new List<(FlatTeamRace Card, TeamRaceResult Result)>();
+        var sequence = 0;
+        var inFlight = new Dictionary<int, int>();
+        foreach (var race in races)
+        {
+            sequence++;
+            setup.Sides.TryGetValue(race.Id, out var sides);
+            if (sides?.PortTeamId is not Guid port || sides.StarboardTeamId is not Guid starboard)
+            {
+                racesWithoutTeams.Add(race.Id);
+                continue;
+            }
+
+            var sailed = race.State is null or RaceState.Raced or RaceState.Preliminary;
+            var entries = setup.Entries.TryGetValue(race.Id, out var e) ? e : [];
+            var boats = entries
+                .Select(id => Boat(results, race.Id, id, teamOf, port, starboard))
+                .OrderBy(b => b.Place ?? int.MaxValue)
+                .ThenBy(b => b.Points ?? decimal.MaxValue)
+                .ToList();
+            LeaveOutBoatsOnNeitherTeam(boats);
+
+            var teamRace = new TeamRace(race.Id, sequence, port, starboard, sailed,
+                boats.Where(b => b.Side.HasValue)
+                    .Select(b => new TeamRaceBoat(b.CompetitorId, b.Side.Value, b.Place, b.Points ?? 0m))
+                    .ToList());
+            var result = TeamRaceScorer.Score(teamRace, setup.BoatsPerTeam);
+
+            var card = new FlatTeamRace
+            {
+                RaceId = race.Id,
+                Label = Label(sides.Flight, sequence, inFlight),
+                Flight = sides.Flight,
+                Date = race.Date,
+                PortTeamId = port,
+                StarboardTeamId = starboard,
+                Sailed = sailed,
+                NoFinisher = result.NoFinisher,
+                PortPoints = result.PortPoints,
+                StarboardPoints = result.StarboardPoints,
+                WinnerTeamId = result.WinnerTeamId,
+                WonWithoutFirstPlace = result.WonWithoutFirstPlace,
+                Boats = boats
+            };
+            scored.Add((card, result));
+        }
+        return scored;
+    }
+
+    // "2.3" for the third race in flight 2; the race's number in the stage when it has no flight.
+    private static string Label(int? flight, int sequence, Dictionary<int, int> inFlight)
+    {
+        if (flight is not int f)
+        {
+            return sequence.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        inFlight[f] = inFlight.GetValueOrDefault(f) + 1;
+        return $"{f}.{inFlight[f]}";
+    }
+
+    // The teams in stageTeamIds in the event's order. A team from another regatta (sides set
+    // before a team was moved) is listed by its id.
+    private static List<Team> StageTeams(IEnumerable<Team> allTeams, HashSet<Guid> stageTeamIds)
+    {
+        var teams = allTeams
+            .Where(t => stageTeamIds.Contains(t.Id))
+            .OrderBy(t => t.Order)
+            .ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        foreach (var missing in stageTeamIds.Where(id => teams.All(t => t.Id != id)))
+        {
+            teams.Add(new Team { Id = missing, Name = "Unknown team" });
+        }
+        return teams;
+    }
+
+    // Races carried forward: the earlier stage's sailed races between two of this stage's
+    // teams, ranked as if sailed before this stage's own races (D4.3).
+    private static List<(FlatTeamRace Card, TeamRaceResult Result)> CarriedRaces(
+        TeamSetup setup, HashSet<Guid> stageTeamIds)
+    {
+        var carried = (setup.CarriedRaces ?? [])
+            .Where(r => r != null && r.Sailed && !r.NoFinisher
+                && stageTeamIds.Contains(r.PortTeamId) && stageTeamIds.Contains(r.StarboardTeamId))
+            .ToList();
+        var inputs = new List<(FlatTeamRace Card, TeamRaceResult Result)>();
+        foreach (var race in carried)
+        {
+            race.CarriedFrom ??= setup.CarriedFromName;
+            inputs.Add((race, new TeamRaceResult
+            {
+                Race = new TeamRace(race.RaceId, inputs.Count + 1, race.PortTeamId, race.StarboardTeamId, true, []),
+                PortPoints = race.PortPoints,
+                StarboardPoints = race.StarboardPoints,
+                Winner = WinningSide(race),
+                WonWithoutFirstPlace = race.WonWithoutFirstPlace
+            }));
+        }
+        return inputs;
+    }
+
+    private static TeamSide? WinningSide(FlatTeamRace race) =>
+        SideOf(race.WinnerTeamId, race.PortTeamId, race.StarboardTeamId);
+
+    // The side the team sails on in a race between port and starboard; null for neither.
+    private static TeamSide? SideOf(Guid? team, Guid port, Guid starboard)
+    {
+        if (team == port)
+        {
+            return TeamSide.Port;
+        }
+        return team == starboard ? TeamSide.Starboard : null;
+    }
+
+    // A stage in progress is ranked on its complete round robins (decided 2026-11-30); a
+    // completed one on the round robins with 80% of their races sailed (D4.3(b)). Until one
+    // counts, on every race sailed.
+    private static (RoundRobinRanking Ranking, RoundRobinCounting Basis) Rank(
+        List<Guid> teamIds,
+        List<(FlatTeamRace Card, TeamRaceResult Result)> inputs,
+        bool isCompleted,
+        IReadOnlyDictionary<Guid, decimal> deducted)
+    {
+        var basis = isCompleted ? RoundRobinCounting.EightyPercent : RoundRobinCounting.CompleteRoundRobins;
+        var ranking = RoundRobinRanker.Rank(teamIds, inputs.Select(s => s.Result),
+            new RoundRobinOptions { Counting = basis, WinsDeducted = deducted });
+        if (!ranking.RoundRobins.Any(r => r.Counted))
+        {
+            basis = RoundRobinCounting.AllRaces;
+            ranking = RoundRobinRanker.Rank(teamIds, inputs.Select(s => s.Result),
+                new RoundRobinOptions { Counting = basis, WinsDeducted = deducted });
+        }
+        return (ranking, basis);
+    }
+
+    // Tied: a tie the tie-break didn't break, sharing its rank with another team.
+    private static List<FlatTeamStanding> Standings(RoundRobinRanking ranking)
+    {
+        var unbroken = ranking.TieBreaks
+            .Where(t => t.Step == TieBreakStep.NotBroken)
+            .SelectMany(t => t.TeamIds)
+            .ToHashSet();
+        return ranking.Standings.Select(s => new FlatTeamStanding
+        {
+            TeamId = s.TeamId,
+            Rank = s.Rank,
+            RacesSailed = s.RacesSailed,
+            Wins = s.Wins,
+            WinsDeducted = s.WinsDeducted,
+            WinPercent = s.WinPercent,
+            TotalPoints = s.TotalPoints,
+            AveragePoints = s.AveragePoints,
+            Tied = unbroken.Contains(s.TeamId)
+                && ranking.Standings.Any(o => o.TeamId != s.TeamId && o.Rank == s.Rank)
+        }).ToList();
     }
 
     private static List<FlatHeadToHead> FlatGrid(IReadOnlyDictionary<(Guid Team, Guid Opponent), HeadToHead> grid) =>
@@ -281,12 +330,11 @@ public static class TeamResultsBuilder
     {
         var score = results.GetScore(competitorId, raceId);
         Guid? team = teamOf.TryGetValue(competitorId, out var t) ? t : null;
-        TeamSide? side = team == port ? TeamSide.Port : team == starboard ? TeamSide.Starboard : null;
         return new FlatTeamRaceBoat
         {
             CompetitorId = competitorId,
             TeamId = team,
-            Side = side,
+            Side = SideOf(team, port, starboard),
             // Scoring clears the place of a code that doesn't keep it (DNF, RET, DSQ), so a
             // boat with a place finished: with no code, or one that keeps it (OCS, NSC, PEN).
             Place = score?.Place > 0 ? score.Place : null,

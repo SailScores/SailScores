@@ -68,75 +68,22 @@ namespace SailScores.Core.Services
                 == HeatScoring.Separately;
             var heats = Heats(from);
             var results = await GetHistoricalResultsAsync(series).ConfigureAwait(false);
-            var scored = ScoredIn(results, from.Id);
             var entries = await _raceSetService.GetEntriesAsync(heats.Select(h => h.Id)).ConfigureAwait(false);
 
-            // The event's boats: everyone with a result or an entry in the series' RaceSets.
-            var eventBoatIds = raceSets
-                .SelectMany(rs => rs.Races ?? [])
-                .SelectMany(r => r.Scores ?? [])
-                .Select(s => s.CompetitorId)
-                .Concat(entries.Values.SelectMany(list => list).Select(e => e.CompetitorId))
-                .ToHashSet();
+            var eventBoatIds = EventBoatIds(raceSets, entries);
             var boats = await BoatsAsync(series.ClubId, eventBoatIds).ConfigureAwait(false);
 
-            // Withdrawn: WDN in the race before, or entered as withdrawn in it.
-            var withdrawn = heats.SelectMany(h => h.Scores ?? [])
-                .Where(s => IsCode(s.Code, WithdrawnCode))
-                .Select(s => s.CompetitorId)
-                .Concat(entries.Values.SelectMany(list => list)
-                    .Where(e => e.Reason == RaceEntryReason.Withdrawn)
-                    .Select(e => e.CompetitorId))
-                .Distinct()
-                .ToList();
+            var withdrawn = WithdrawnIn(heats, entries);
             var returning = (choices.Returning ?? []).Where(withdrawn.Contains).Distinct().ToList();
             var stillWithdrawn = withdrawn.Except(returning).ToList();
 
-            // Each boat's scored result, by heat (top first). A boat with no result is DNC in the
-            // lowest heat, as it is scored.
-            int lowest = LowestHeatIndex(heats);
-            var heatIndexByName = heats.Select((h, i) => (h.StartName, i))
-                .Where(x => x.StartName != null)
-                .GroupBy(x => x.StartName, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().i, StringComparer.OrdinalIgnoreCase);
-            var byHeat = heats.Select(_ => new List<DivisionResult>()).ToList();
-            var scheduledLowest = entries.TryGetValue(heats[lowest].Id, out var lowestEntries)
-                ? lowestEntries.Select(e => e.CompetitorId).ToHashSet()
-                : [];
-            var candidates = new List<Guid>();
-            foreach (var boatId in eventBoatIds.Where(id => !withdrawn.Contains(id)))
-            {
-                scored.TryGetValue(boatId, out var score);
-                bool recordedInAHeat = score?.StartName != null
-                    && heatIndexByName.TryGetValue(score.StartName, out _);
-                int heatIndex = recordedInAHeat ? heatIndexByName[score.StartName] : lowest;
-                var code = score == null ? DncCode : score.Code;
-                var place = score?.Place > 0 ? score.Place : null;
-                var points = !String.IsNullOrWhiteSpace(code) && place != null
-                    ? place.Value
-                    : score?.ScoreValue ?? eventBoatIds.Count + 1;
-                byHeat[heatIndex].Add(new DivisionResult(boatId, place, code, points));
-                // HMS 1.3(a): a boat DNC in the lowest heat, after Race 1 too: recorded DNC there,
-                // or scheduled for it with no result in the race (not entered, but DNC all the
-                // same). A boat with no result that wasn't scheduled there isn't one.
-                bool dncInLowest = recordedInAHeat
-                    ? heatIndex == lowest && IsCode(code, DncCode)
-                    : scheduledLowest.Contains(boatId);
-                if (dncInLowest)
-                {
-                    candidates.Add(boatId);
-                }
-            }
+            var (byHeat, candidates) = ResultsByHeat(heats, entries, ScoredIn(results, from.Id),
+                eventBoatIds.Where(id => !withdrawn.Contains(id)), eventBoatIds.Count);
 
             var system = await _scoringService.GetScoringSystemFromCacheAsync(series).ConfigureAwait(false);
             int promote = from.Settings?.PromoteCount ?? system?.EffectiveSettings?.PromoteCount ?? DefaultPromoteCount;
-            int boatsToDivide = eventBoatIds.Count - stillWithdrawn.Count;
-            var options = ScheduleOptions(afterSeeded, boatsToDivide);
-            var schedule = choices.Schedule is HmsSchedule asked && options.Contains(asked)
-                ? asked
-                : options.Contains(HmsSchedules.For(afterSeeded, promote))
-                    ? HmsSchedules.For(afterSeeded, promote)
-                    : options[0];
+            var options = ScheduleOptions(afterSeeded, eventBoatIds.Count - stillWithdrawn.Count);
+            var schedule = ChooseSchedule(choices.Schedule, options, HmsSchedules.For(afterSeeded, promote));
 
             var order = afterSeeded
                 ? HmsDivision.Race2Order(byHeat)
@@ -173,11 +120,127 @@ namespace SailScores.Core.Services
             };
         }
 
+        // The event's boats: everyone with a result or an entry in the series' RaceSets.
+        private static HashSet<Guid> EventBoatIds(IList<RaceSet> raceSets, IDictionary<Guid, IList<RaceEntry>> entries) =>
+            raceSets
+                .SelectMany(rs => rs.Races ?? [])
+                .SelectMany(r => r.Scores ?? [])
+                .Select(s => s.CompetitorId)
+                .Concat(entries.Values.SelectMany(list => list).Select(e => e.CompetitorId))
+                .ToHashSet();
+
+        // Withdrawn: WDN in the race before, or entered as withdrawn in it.
+        private static List<Guid> WithdrawnIn(List<Race> heats, IDictionary<Guid, IList<RaceEntry>> entries) =>
+            heats.SelectMany(h => h.Scores ?? [])
+                .Where(s => IsCode(s.Code, WithdrawnCode))
+                .Select(s => s.CompetitorId)
+                .Concat(entries.Values.SelectMany(list => list)
+                    .Where(e => e.Reason == RaceEntryReason.Withdrawn)
+                    .Select(e => e.CompetitorId))
+                .Distinct()
+                .ToList();
+
+        // The schedule asked for when it's offered, else the one for the promote count, else the
+        // first offered.
+        private static HmsSchedule ChooseSchedule(HmsSchedule? asked, IReadOnlyList<HmsSchedule> options,
+            HmsSchedule forPromoteCount)
+        {
+            if (asked is HmsSchedule a && options.Contains(a))
+            {
+                return a;
+            }
+            return options.Contains(forPromoteCount) ? forPromoteCount : options[0];
+        }
+
+        // Each boat's scored result, by heat (top first), and the boats that are candidates to
+        // withdraw. A boat with no result is DNC in the lowest heat, as it is scored.
+        private static (List<List<DivisionResult>> ByHeat, List<Guid> Candidates) ResultsByHeat(
+            List<Race> heats,
+            IDictionary<Guid, IList<RaceEntry>> entries,
+            Dictionary<Guid, FlatCalculatedScore> scored,
+            IEnumerable<Guid> boatIds,
+            int eventBoats)
+        {
+            int lowest = LowestHeatIndex(heats);
+            var heatIndexByName = heats.Select((h, i) => (h.StartName, i))
+                .Where(x => x.StartName != null)
+                .GroupBy(x => x.StartName, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().i, StringComparer.OrdinalIgnoreCase);
+            var byHeat = heats.Select(_ => new List<DivisionResult>()).ToList();
+            var scheduledLowest = entries.TryGetValue(heats[lowest].Id, out var lowestEntries)
+                ? lowestEntries.Select(e => e.CompetitorId).ToHashSet()
+                : [];
+            var candidates = new List<Guid>();
+            foreach (var boatId in boatIds)
+            {
+                scored.TryGetValue(boatId, out var score);
+                bool recordedInAHeat = score?.StartName != null
+                    && heatIndexByName.ContainsKey(score.StartName);
+                int heatIndex = recordedInAHeat ? heatIndexByName[score.StartName] : lowest;
+                var result = DivisionResultOf(boatId, score, eventBoats);
+                byHeat[heatIndex].Add(result);
+                // HMS 1.3(a): a boat DNC in the lowest heat, after Race 1 too: recorded DNC there,
+                // or scheduled for it with no result in the race (not entered, but DNC all the
+                // same). A boat with no result that wasn't scheduled there isn't one.
+                bool dncInLowest = recordedInAHeat
+                    ? heatIndex == lowest && IsCode(result.Code, DncCode)
+                    : scheduledLowest.Contains(boatId);
+                if (dncInLowest)
+                {
+                    candidates.Add(boatId);
+                }
+            }
+            return (byHeat, candidates);
+        }
+
+        // A boat's result in the race before: no result is DNC, scored as the event's boats + 1.
+        private static DivisionResult DivisionResultOf(Guid boatId, FlatCalculatedScore score, int eventBoats)
+        {
+            var code = score == null ? DncCode : score.Code;
+            var place = score?.Place > 0 ? score.Place : null;
+            var points = !String.IsNullOrWhiteSpace(code) && place != null
+                ? place.Value
+                : score?.ScoreValue ?? eventBoats + 1;
+            return new DivisionResult(boatId, place, code, points);
+        }
+
         public async Task<Guid> ConfirmAsync(Guid seriesId, HeatDivisionConfirmation confirmation, string updatedBy)
         {
             ArgumentNullException.ThrowIfNull(confirmation);
             var heats = (confirmation.Heats ?? []).Select(h => (h ?? []).ToList()).ToList();
             var withdrawn = (confirmation.Withdrawn ?? []).Distinct().ToList();
+            CheckHeats(heats, withdrawn);
+
+            var raceSets = await _raceSetService.GetRaceSetsAsync(seriesId).ConfigureAwait(false) ?? [];
+            var (target, from) = TargetAndFrom(raceSets);
+            bool seeding = from == null;
+
+            Guid raceSetId = target?.Id
+                ?? await CreateRaceSetAsync(seriesId, from, heats.Count, confirmation, updatedBy).ConfigureAwait(false);
+            if (target != null)
+            {
+                await _raceSetService.ResizeStartsAsync(raceSetId, heats.Count, confirmation.RaceSetLabel,
+                    confirmation.StartLabel, updatedBy).ConfigureAwait(false);
+            }
+
+            var raceSet = await _raceSetService.GetRaceSetAsync(raceSetId).ConfigureAwait(false);
+            raceSet.Settings ??= new RaceSetSettings();
+            raceSet.Settings.HeatScoring = seeding ? HeatScoring.Separately : HeatScoring.RunOn;
+            if (confirmation.Schedule is HmsSchedule schedule)
+            {
+                raceSet.Settings.PromoteCount = HmsSchedules.PromoteCount(schedule);
+            }
+            raceSet.UpdatedBy = updatedBy;
+            await _raceSetService.SaveAsync(raceSet).ConfigureAwait(false);
+
+            var entries = DivisionEntries(raceSet.Races.OrderBy(r => r.StartRank).ToList(), heats, withdrawn,
+                (confirmation.Returned ?? []).ToHashSet(), seeding ? RaceEntryReason.Seeded : RaceEntryReason.Divided);
+            await _raceSetService.SetEntriesAsync(raceSetId, entries).ConfigureAwait(false);
+            return raceSetId;
+        }
+
+        private static void CheckHeats(List<List<Guid>> heats, List<Guid> withdrawn)
+        {
             if (heats.Count < 1 || heats.Count > HmsSchedules.MaxHeats)
             {
                 throw new RaceSetRuleException($"A race needs 1 to {HmsSchedules.MaxHeats} heats.");
@@ -191,45 +254,30 @@ namespace SailScores.Core.Services
             {
                 throw new RaceSetRuleException("A boat is in more than one heat, or is both in a heat and withdrawn.");
             }
+        }
 
-            var raceSets = await _raceSetService.GetRaceSetsAsync(seriesId).ConfigureAwait(false) ?? [];
-            var (target, from) = TargetAndFrom(raceSets);
-            bool seeding = from == null;
-
-            Guid raceSetId;
-            if (target != null)
+        // A new RaceSet for the division, in the fleet of the race before (or the one chosen, for
+        // seeding).
+        private async Task<Guid> CreateRaceSetAsync(Guid seriesId, RaceSet from, int heatCount,
+            HeatDivisionConfirmation confirmation, string updatedBy)
+        {
+            var fleetId = from == null
+                ? confirmation.FleetId
+                : Heats(from).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId;
+            if (fleetId == null)
             {
-                raceSetId = target.Id;
-                await _raceSetService.ResizeStartsAsync(raceSetId, heats.Count, confirmation.RaceSetLabel,
-                    confirmation.StartLabel, updatedBy).ConfigureAwait(false);
+                throw new RaceSetRuleException("Choose the fleet for the heats.");
             }
-            else
-            {
-                var fleetId = seeding
-                    ? confirmation.FleetId
-                    : Heats(from).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId;
-                if (fleetId == null)
-                {
-                    throw new RaceSetRuleException("Choose the fleet for the heats.");
-                }
-                raceSetId = await _raceSetService.CreateWithStartsAsync(seriesId, heats.Count, fleetId.Value,
-                    confirmation.Date == default ? DateTime.Today : confirmation.Date,
-                    confirmation.RaceSetLabel, confirmation.StartLabel, updatedBy).ConfigureAwait(false);
-            }
+            return await _raceSetService.CreateWithStartsAsync(seriesId, heatCount, fleetId.Value,
+                confirmation.Date == default ? DateTime.Today : confirmation.Date,
+                confirmation.RaceSetLabel, confirmation.StartLabel, updatedBy).ConfigureAwait(false);
+        }
 
-            var raceSet = await _raceSetService.GetRaceSetAsync(raceSetId).ConfigureAwait(false);
-            raceSet.Settings ??= new RaceSetSettings();
-            raceSet.Settings.HeatScoring = seeding ? HeatScoring.Separately : HeatScoring.RunOn;
-            if (confirmation.Schedule is HmsSchedule schedule)
-            {
-                raceSet.Settings.PromoteCount = HmsSchedules.PromoteCount(schedule);
-            }
-            raceSet.UpdatedBy = updatedBy;
-            await _raceSetService.SaveAsync(raceSet).ConfigureAwait(false);
-
-            var starts = raceSet.Races.OrderBy(r => r.StartRank).ToList();
-            var returned = (confirmation.Returned ?? []).ToHashSet();
-            var reason = seeding ? RaceEntryReason.Seeded : RaceEntryReason.Divided;
+        // Each heat's boats in order; withdrawn boats are entered in the lowest heat, after its
+        // boats.
+        private static List<RaceEntry> DivisionEntries(List<Race> starts, List<List<Guid>> heats,
+            List<Guid> withdrawn, HashSet<Guid> returned, RaceEntryReason reason)
+        {
             var entries = new List<RaceEntry>();
             for (int i = 0; i < heats.Count; i++)
             {
@@ -248,8 +296,7 @@ namespace SailScores.Core.Services
                 Order = heats[^1].Count + j + 1,
                 Reason = RaceEntryReason.Withdrawn
             }));
-            await _raceSetService.SetEntriesAsync(raceSetId, entries).ConfigureAwait(false);
-            return raceSetId;
+            return entries;
         }
 
         private async Task<HeatDivisionPlan> ProposeSeedingAsync(Series series, RaceSet target, int targetNumber,

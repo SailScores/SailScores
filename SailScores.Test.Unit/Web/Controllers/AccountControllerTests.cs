@@ -562,7 +562,7 @@ public class AccountControllerTests
                 Mock.Of<ILogger<AccountController>>(),
                 new Mock<ITurnstileService>().Object,
                 new AppSettingsService(configuration),
-                new Mock<IRedirectHelper>().Object);
+                new RedirectHelper(new AppSettingsService(configuration)));
 
             var services = new ServiceCollection();
             services.AddSingleton(AuthenticationService.Object);

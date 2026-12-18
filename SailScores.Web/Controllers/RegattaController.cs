@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QRCoder;
 using SailScores.Core.Model;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
@@ -26,6 +27,7 @@ public class RegattaController : Controller
     private readonly IRegattaShareService _shareService;
     private readonly IRaceSetPageService _raceSetPageService;
     private readonly ITeamPageService _teamPageService;
+    private readonly AppSettingsService _settingsService;
 
     public RegattaController(
         IRegattaService regattaService,
@@ -37,7 +39,8 @@ public class RegattaController : Controller
         ICompetitorFieldService competitorFieldService,
         IRegattaShareService shareService,
         IRaceSetPageService raceSetPageService,
-        ITeamPageService teamPageService)
+        ITeamPageService teamPageService,
+        AppSettingsService settingsService)
     {
         _regattaService = regattaService;
         _clubService = clubService;
@@ -49,6 +52,7 @@ public class RegattaController : Controller
         _shareService = shareService;
         _raceSetPageService = raceSetPageService;
         _teamPageService = teamPageService;
+        _settingsService = settingsService;
     }
 
     [ResponseCache(Duration = 900)]
@@ -115,6 +119,8 @@ public class RegattaController : Controller
         ViewData["NextTeamRace"] = canEdit ? await _teamPageService.GetNextRaceToSailAsync(regatta) : null;
         // Team racing: the Competitors tab lists each team's boats.
         ViewData["Teams"] = await _teamPageService.GetRegattaTeamsAsync(regatta);
+        // The flag button's QR code dialog shows the address it opens.
+        ViewData["PublicUrl"] = canEdit ? PublicUrl(clubInitials, regatta) : null;
 
         var regattaVm = _mapper.Map<RegattaViewModel>(regatta);
 
@@ -215,7 +221,6 @@ public class RegattaController : Controller
 
                 model.SeasonOptions = blank.SeasonOptions;
                 model.ScoringSystemOptions = blank.ScoringSystemOptions;
-                model.FleetOptions = blank.FleetOptions;
 
                 return View(model);
             }
@@ -231,7 +236,6 @@ public class RegattaController : Controller
 
             model.SeasonOptions = blank.SeasonOptions;
             model.ScoringSystemOptions = blank.ScoringSystemOptions;
-            model.FleetOptions = blank.FleetOptions;
 
             ModelState.AddModelError(String.Empty,
                 "A problem occurred creating this regatta. Does a " +
@@ -245,6 +249,63 @@ public class RegattaController : Controller
     private string GetRegattaUrlPath(string clubInitials, Regatta regatta)
     {
         return $"/{Uri.EscapeDataString(clubInitials)}/Regatta/{regatta.Season.UrlName}/{regatta.UrlName}";
+    }
+
+    // The regatta page on the site's preferred host, so a code made on stage still opens the
+    // public site.
+    private string PublicUrl(string clubInitials, Regatta regatta) =>
+        _settingsService.GetPreferredBaseUri(Request)
+        + GetRegattaUrlPath(clubInitials.ToUpperInvariant(), regatta);
+
+    // Null for a regatta of another club, so the codes are only ever for this club's pages.
+    private async Task<Regatta> GetClubRegattaAsync(string clubInitials, Guid id)
+    {
+        var regatta = await _regattaService.GetRegattaAsync(id);
+        return regatta != null && regatta.ClubId == await _clubService.GetClubId(clubInitials)
+            ? regatta
+            : null;
+    }
+
+    private static string QrCodeSvg(string url)
+    {
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(url, QRCodeGenerator.ECCLevel.M);
+        // A viewBox, so the page sizes it: the dialog small, the printed card large.
+        return new SvgQRCode(data).GetGraphic(10, "#000000", "#ffffff", true,
+            SvgQRCode.SizingMode.ViewBoxAttribute);
+    }
+
+    // The QR code for the regatta page, in the flag button's dialog. Race scorekeepers too: they
+    // see the button, and they're the ones at the event.
+    [Authorize(Policy = AuthorizationPolicies.RaceScorekeeper)]
+    public async Task<ActionResult> QrCode(string clubInitials, Guid id)
+    {
+        var regatta = await GetClubRegattaAsync(clubInitials, id);
+        if (regatta == null)
+        {
+            return NotFound();
+        }
+        return Content(QrCodeSvg(PublicUrl(clubInitials, regatta)), "image/svg+xml");
+    }
+
+    // A page to print and post at the event: the regatta's name and its QR code.
+    [Authorize(Policy = AuthorizationPolicies.RaceScorekeeper)]
+    public async Task<ActionResult> QrCard(string clubInitials, Guid id)
+    {
+        var regatta = await GetClubRegattaAsync(clubInitials, id);
+        if (regatta == null)
+        {
+            return NotFound();
+        }
+        var url = PublicUrl(clubInitials, regatta);
+        return View(new RegattaQrCardViewModel
+        {
+            RegattaName = regatta.Name,
+            StartDate = regatta.StartDate,
+            EndDate = regatta.EndDate,
+            Url = url,
+            QrCodeSvg = QrCodeSvg(url)
+        });
     }
 
     [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]
@@ -266,7 +327,7 @@ public class RegattaController : Controller
         var vm = _mapper.Map<RegattaWithOptionsViewModel>(regatta);
         vm.SeasonOptions = blankVm.SeasonOptions;
         vm.ScoringSystemOptions = blankVm.ScoringSystemOptions;
-        vm.FleetOptions = blankVm.FleetOptions;
+        vm.FleetOptions = regatta.Fleets;
         return View(vm);
     }
 
@@ -300,7 +361,7 @@ public class RegattaController : Controller
                 var blankVm = await _regattaService.GetBlankRegattaWithOptions(clubId);
                 model.SeasonOptions = blankVm.SeasonOptions;
                 model.ScoringSystemOptions = blankVm.ScoringSystemOptions;
-                model.FleetOptions = blankVm.FleetOptions;
+                model.FleetOptions = regatta.Fleets;
                 return View(model);
             }
 
@@ -370,6 +431,13 @@ public class RegattaController : Controller
         filename = filename.Replace("+", " ");
         var disposition = $"attachment; filename=\"{filename}\"; filename*=UTF-8''{filename}";
         Response.Headers["content-disposition"] = disposition;
+
+        // Team racing: the stages' team results, as the regatta page shows them, not the boats'
+        // series tables.
+        if (regatta.Series?.Any(s => s.FlatResults?.Teams != null) == true)
+        {
+            return View("ExportTeamRegattaHtml", regatta);
+        }
 
         return View(regatta);
     }

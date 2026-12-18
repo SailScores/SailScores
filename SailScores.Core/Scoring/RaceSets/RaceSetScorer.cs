@@ -115,24 +115,7 @@ public static class RaceSetScorer
         var problems = new List<RaceSetProblem>();
         var heatResults = heats.Select((h, i) => UniqueResults(h, i, problems)).ToList();
 
-        // The highest heat each boat has a result in.
-        var topHeat = new Dictionary<Guid, int>();
-        for (int i = 0; i < heatResults.Count; i++)
-        {
-            foreach (var score in heatResults[i])
-            {
-                if (topHeat.TryGetValue(score.CompetitorId, out _))
-                {
-                    if (scoring == HeatScoring.Separately)
-                    {
-                        problems.Add(new RaceSetProblem(
-                            RaceSetProblemKind.InSeveralSeparateHeats, score.CompetitorId, i));
-                    }
-                    continue;
-                }
-                topHeat[score.CompetitorId] = i;
-            }
-        }
+        var topHeat = TopHeats(heatResults, scoring, problems);
 
         // Promotion only happens when heats are run on.
         bool IsPromoted(Score score, int heatIndex) =>
@@ -141,15 +124,7 @@ public static class RaceSetScorer
         var scheduled = heatResults
             .Select((results, i) => results.Count(s => !IsPromoted(s, i) && codes.IsScheduled(s)))
             .ToList();
-        int lowestHeat = scheduled.FindLastIndex(n => n > 0);
-        if (unrecordedBoats > 0 && scheduled.Count > 0)
-        {
-            if (lowestHeat < 0)
-            {
-                lowestHeat = scheduled.Count - 1;
-            }
-            scheduled[lowestHeat] += unrecordedBoats;
-        }
+        int lowestHeat = AddUnrecorded(scheduled, unrecordedBoats);
         int largestHeat = scheduled.DefaultIfEmpty(0).Max();
 
         var all = new List<RaceSetScore>();
@@ -186,6 +161,46 @@ public static class RaceSetScorer
         }
 
         return new RaceSetResult { All = all, Problems = problems };
+    }
+
+    // The highest heat each boat has a result in. Heats scored separately: a boat in more than
+    // one of them is a problem.
+    private static Dictionary<Guid, int> TopHeats(
+        List<List<Score>> heatResults, HeatScoring scoring, List<RaceSetProblem> problems)
+    {
+        var topHeat = new Dictionary<Guid, int>();
+        for (int i = 0; i < heatResults.Count; i++)
+        {
+            foreach (var score in heatResults[i])
+            {
+                if (topHeat.TryAdd(score.CompetitorId, i))
+                {
+                    continue;
+                }
+                if (scoring == HeatScoring.Separately)
+                {
+                    problems.Add(new RaceSetProblem(
+                        RaceSetProblemKind.InSeveralSeparateHeats, score.CompetitorId, i));
+                }
+            }
+        }
+        return topHeat;
+    }
+
+    // Counts the unrecorded boats as scheduled in the lowest heat with scheduled boats (the last
+    // heat when none has any), and returns that heat's index: -1 when there are none.
+    private static int AddUnrecorded(List<int> scheduled, int unrecordedBoats)
+    {
+        int lowestHeat = scheduled.FindLastIndex(n => n > 0);
+        if (unrecordedBoats > 0 && scheduled.Count > 0)
+        {
+            if (lowestHeat < 0)
+            {
+                lowestHeat = scheduled.Count - 1;
+            }
+            scheduled[lowestHeat] += unrecordedBoats;
+        }
+        return lowestHeat;
     }
 
     // The heat's results, one per boat; a boat recorded again in the heat is a problem and only

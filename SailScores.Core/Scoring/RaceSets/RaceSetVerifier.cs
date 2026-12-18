@@ -12,6 +12,15 @@ public sealed record RaceSetCheck(bool IsProblem, string Message);
 // an event is run, so going over them is noted, not refused.
 public sealed record RaceSetLimits(int MaxHeats, int MaxBoatsPerHeat, int MaxBoats);
 
+// What RaceSetVerifier.Verify checks besides the results. Limits: the format's, noted when gone
+// over. Entries: a confirmed heat division's entries by race, when there is one; results are then
+// checked against who was scheduled in each heat. Promotion: the boats moving up from a heat
+// (null: HmsPromotion without a tie-break, so a tie split by the promote count is left to decide).
+public sealed record RaceSetVerifyOptions(
+    RaceSetLimits Limits = null,
+    IDictionary<Guid, IList<RaceEntry>> Entries = null,
+    Func<Race, PromotionResult> Promotion = null);
+
 // Checks a RaceSet's heat results as the MYA workbook's Verify does (HMS): every boat in the event
 // has a result, each boat is in the heats it can be in, and the boats that moved up are the first
 // finishers of the heat below (HmsPromotion). Scoring doesn't need any of this; it scores whatever
@@ -21,22 +30,17 @@ public static class RaceSetVerifier
     private const int NamesListed = 5;
 
     // raceSet.Races are its heats with their scores. eventBoatIds are the boats in the event (the
-    // series' competitors); boatName gives the name shown for a boat (its sail number). entries:
-    // a confirmed heat division's entries by race, when there is one; results are then checked
-    // against who was scheduled in each heat. promotion: the boats moving up from a heat (null:
-    // HmsPromotion without a tie-break, so a tie split by the promote count is left to decide).
+    // series' competitors); boatName gives the name shown for a boat (its sail number).
     public static IReadOnlyList<RaceSetCheck> Verify(
         RaceSet raceSet,
         IEnumerable<Guid> eventBoatIds,
         int promoteCount,
         string heatLabel,
         Func<Guid, string> boatName,
-        RaceSetLimits limits = null,
-        IDictionary<Guid, IList<RaceEntry>> entries = null,
-        Func<Race, PromotionResult> promotion = null)
+        RaceSetVerifyOptions options = null)
     {
-        promotion ??= heat => HmsPromotion.MovingUp(heat.Scores, promoteCount);
         ArgumentNullException.ThrowIfNull(raceSet);
+        options ??= new RaceSetVerifyOptions();
         var heats = (raceSet.Races ?? [])
             .Where(r => r.State != Api.Enumerations.RaceState.Abandoned)
             .OrderBy(r => r.StartRank)
@@ -46,176 +50,242 @@ public static class RaceSetVerifier
             return [];
         }
         var heatScoring = raceSet.Settings?.HeatScoring ?? RaceSetSettings.DefaultHeatScoring(raceSet.Number);
-        var boatsIn = heats.Select(h => (h.Scores ?? []).Select(s => s.CompetitorId).ToHashSet()).ToList();
-        string Heat(int index) => $"{heatLabel} {heats[index].StartName}";
-        string Names(IEnumerable<Guid> ids) => List(ids.Select(boatName).OrderBy(n => n, StringComparer.CurrentCulture));
-
-        var problems = new List<RaceSetCheck>();
-        var notes = new List<RaceSetCheck>();
-
-        // Heats each boat has a result in.
-        var heatsByBoat = boatsIn
-            .SelectMany((boats, index) => boats.Select(boat => (boat, index)))
-            .GroupBy(x => x.boat, x => x.index)
-            .ToDictionary(g => g.Key, g => g.OrderBy(i => i).ToList());
+        var checks = new Checks(heats, promoteCount, heatLabel, boatName);
 
         if (heatScoring == HeatScoring.Separately)
         {
-            foreach (var (boat, indexes) in heatsByBoat.Where(kv => kv.Value.Count > 1))
-            {
-                problems.Add(new(true, $"{boatName(boat)} has results in {List(indexes.Select(Heat))}. "
-                    + $"In this race each boat sails one {heatLabel.ToLowerInvariant()}."));
-            }
+            checks.OneHeatEach();
         }
         else
         {
-            // A boat moves up one heat at a time, so its heats are next to each other.
-            foreach (var (boat, indexes) in heatsByBoat)
+            checks.HeatsNextToEachOther();
+            checks.MovedUp(options.Promotion ?? (heat => HmsPromotion.MovingUp(heat.Scores, promoteCount)));
+        }
+        if (options.Limits != null)
+        {
+            checks.WithinLimits(options.Limits, eventBoatIds);
+        }
+        var withdrawn = checks.AgainstDivision(options.Entries, heatScoring);
+        checks.EveryBoatHasAResult(eventBoatIds, withdrawn);
+        return checks.Results();
+    }
+
+    // The checks of one RaceSet. Problems come before notes, each in the order found.
+    private sealed class Checks
+    {
+        private readonly List<Race> _heats;
+        private readonly int _promoteCount;
+        private readonly string _heatLabel;
+        private readonly Func<Guid, string> _boatName;
+        // The boats with a result in each heat, and the heats each boat has a result in.
+        private readonly List<HashSet<Guid>> _boatsIn;
+        private readonly Dictionary<Guid, List<int>> _heatsByBoat;
+        private readonly List<RaceSetCheck> _problems = [];
+        private readonly List<RaceSetCheck> _notes = [];
+
+        public Checks(List<Race> heats, int promoteCount, string heatLabel, Func<Guid, string> boatName)
+        {
+            _heats = heats;
+            _promoteCount = promoteCount;
+            _heatLabel = heatLabel;
+            _boatName = boatName;
+            _boatsIn = heats.Select(h => (h.Scores ?? []).Select(s => s.CompetitorId).ToHashSet()).ToList();
+            _heatsByBoat = _boatsIn
+                .SelectMany((boats, index) => boats.Select(boat => (boat, index)))
+                .GroupBy(x => x.boat, x => x.index)
+                .ToDictionary(g => g.Key, g => g.OrderBy(i => i).ToList());
+        }
+
+        public IReadOnlyList<RaceSetCheck> Results() => _problems.Concat(_notes).ToList();
+
+        private string HeatWord => _heatLabel.ToLowerInvariant();
+
+        private string Heat(int index) => $"{_heatLabel} {_heats[index].StartName}";
+
+        private string Names(IEnumerable<Guid> ids) =>
+            List(ids.Select(_boatName).OrderBy(n => n, StringComparer.CurrentCulture));
+
+        private void Problem(string message) => _problems.Add(new(true, message));
+
+        private void Note(string message) => _notes.Add(new(false, message));
+
+        // Heats scored separately: each boat sails one heat.
+        public void OneHeatEach()
+        {
+            foreach (var (boat, indexes) in _heatsByBoat.Where(kv => kv.Value.Count > 1))
+            {
+                Problem($"{_boatName(boat)} has results in {List(indexes.Select(Heat))}. "
+                    + $"In this race each boat sails one {HeatWord}.");
+            }
+        }
+
+        // A boat moves up one heat at a time, so its heats are next to each other.
+        public void HeatsNextToEachOther()
+        {
+            foreach (var (boat, indexes) in _heatsByBoat)
             {
                 var skipped = Enumerable.Range(indexes[0], indexes[^1] - indexes[0] + 1).Except(indexes).ToList();
                 if (skipped.Count > 0)
                 {
-                    problems.Add(new(true, $"{boatName(boat)} has results in {List(indexes.Select(Heat))} "
-                        + $"but not {List(skipped.Select(Heat))}."));
-                }
-            }
-
-            // The boats that moved up from each heat: its first finishers (HmsPromotion).
-            for (int lower = 1; lower < heats.Count; lower++)
-            {
-                if (boatsIn[lower].Count == 0)
-                {
-                    continue;
-                }
-                var promoted = promotion(heats[lower]);
-                var tied = promoted.Tied.ToHashSet();
-                if (boatsIn[lower - 1].Count == 0)
-                {
-                    // The heat above is still to sail: a tie the tie-break can't break needs a
-                    // decision before it starts.
-                    if (tied.Count > 0)
-                    {
-                        notes.Add(new(false, TiedText(promoted, Names(tied), Heat(lower), Heat(lower - 1))
-                            + " The race officer decides which (a coin toss, HMS 1.5(a)) before "
-                            + $"{Heat(lower - 1)} starts."));
-                    }
-                    continue;
-                }
-                var movedUp = boatsIn[lower].Where(boatsIn[lower - 1].Contains).ToHashSet();
-                var first = promoted.MovingUp.ToHashSet();
-                var extra = movedUp.Except(first).Except(tied).ToList();
-                var stayed = first.Except(movedUp).ToList();
-                if (extra.Count > 0)
-                {
-                    notes.Add(new(false, $"{Names(extra)} moved up from {Heat(lower)} to {Heat(lower - 1)} "
-                        + $"without finishing in its first {promoteCount}."));
-                }
-                if (stayed.Count > 0)
-                {
-                    notes.Add(new(false, $"{Names(stayed)} finished in the first {promoteCount} of {Heat(lower)} "
-                        + $"but {(stayed.Count == 1 ? "has" : "have")} no result in {Heat(lower - 1)}."));
-                }
-                if (tied.Count > 0)
-                {
-                    int tiedUp = tied.Count(movedUp.Contains);
-                    if (tiedUp != promoted.TiedPlaces)
-                    {
-                        notes.Add(new(false, TiedText(promoted, Names(tied), Heat(lower), Heat(lower - 1))
-                            + $" {promoted.TiedPlaces} of them should sail in {Heat(lower - 1)}; "
-                            + $"{(tiedUp == 0 ? "none" : tiedUp.ToString())} {(tiedUp == 1 ? "has" : "have")} a result in it."));
-                    }
+                    Problem($"{_boatName(boat)} has results in {List(indexes.Select(Heat))} "
+                        + $"but not {List(skipped.Select(Heat))}.");
                 }
             }
         }
 
-        if (limits != null)
+        // The boats that moved up from each heat: its first finishers (HmsPromotion).
+        public void MovedUp(Func<Race, PromotionResult> promotion)
         {
-            var heatWord = heatLabel.ToLowerInvariant();
-            if (heats.Count > limits.MaxHeats)
+            for (int lower = 1; lower < _heats.Count; lower++)
             {
-                notes.Add(new(false, $"This race has {heats.Count} {heatWord}s; the rules allow {limits.MaxHeats}."));
-            }
-            for (int i = 0; i < heats.Count; i++)
-            {
-                if (boatsIn[i].Count > limits.MaxBoatsPerHeat)
+                if (_boatsIn[lower].Count > 0)
                 {
-                    notes.Add(new(false, $"{Heat(i)} has {boatsIn[i].Count} boats; the rules allow {limits.MaxBoatsPerHeat} a {heatWord}."));
+                    MovedUpFrom(lower, promotion(_heats[lower]));
+                }
+            }
+        }
+
+        private void MovedUpFrom(int lower, PromotionResult promoted)
+        {
+            var tied = promoted.Tied.ToHashSet();
+            var from = Heat(lower);
+            var to = Heat(lower - 1);
+            if (_boatsIn[lower - 1].Count == 0)
+            {
+                // The heat above is still to sail: a tie the tie-break can't break needs a
+                // decision before it starts.
+                if (tied.Count > 0)
+                {
+                    Note(TiedText(promoted, Names(tied), from, to)
+                        + $" The race officer decides which (a coin toss, HMS 1.5(a)) before {to} starts.");
+                }
+                return;
+            }
+            var movedUp = _boatsIn[lower].Where(_boatsIn[lower - 1].Contains).ToHashSet();
+            var first = promoted.MovingUp.ToHashSet();
+            var extra = movedUp.Except(first).Except(tied).ToList();
+            var stayed = first.Except(movedUp).ToList();
+            if (extra.Count > 0)
+            {
+                Note($"{Names(extra)} moved up from {from} to {to} without finishing in its first {_promoteCount}.");
+            }
+            if (stayed.Count > 0)
+            {
+                Note($"{Names(stayed)} finished in the first {_promoteCount} of {from} "
+                    + $"but {Has(stayed.Count)} no result in {to}.");
+            }
+            int tiedUp = tied.Count(movedUp.Contains);
+            if (tied.Count > 0 && tiedUp != promoted.TiedPlaces)
+            {
+                Note(TiedText(promoted, Names(tied), from, to)
+                    + $" {promoted.TiedPlaces} of them should sail in {to}; "
+                    + $"{(tiedUp == 0 ? "none" : tiedUp.ToString())} {Has(tiedUp)} a result in it.");
+            }
+        }
+
+        public void WithinLimits(RaceSetLimits limits, IEnumerable<Guid> eventBoatIds)
+        {
+            if (_heats.Count > limits.MaxHeats)
+            {
+                Note($"This race has {_heats.Count} {HeatWord}s; the rules allow {limits.MaxHeats}.");
+            }
+            for (int i = 0; i < _heats.Count; i++)
+            {
+                if (_boatsIn[i].Count > limits.MaxBoatsPerHeat)
+                {
+                    Note($"{Heat(i)} has {_boatsIn[i].Count} boats; the rules allow {limits.MaxBoatsPerHeat} a {HeatWord}.");
                 }
             }
             var eventBoats = (eventBoatIds ?? []).Distinct().Count();
             if (eventBoats > limits.MaxBoats)
             {
-                notes.Add(new(false, $"The event has {eventBoats} boats; the rules allow {limits.MaxBoats}."));
+                Note($"The event has {eventBoats} boats; the rules allow {limits.MaxBoats}.");
             }
         }
 
         // Against the division: scheduled boats need a result in their heat, withdrawn boats a
         // WDN, and a boat in a heat should be scheduled in it or have moved up from the one below.
-        var withdrawn = new HashSet<Guid>();
-        if (entries != null && heats.Any(h => entries.ContainsKey(h.Id)))
+        // Returns the withdrawn boats.
+        public HashSet<Guid> AgainstDivision(IDictionary<Guid, IList<RaceEntry>> entries, HeatScoring heatScoring)
         {
-            for (int i = 0; i < heats.Count; i++)
+            var withdrawn = new HashSet<Guid>();
+            if (entries == null || !_heats.Any(h => entries.ContainsKey(h.Id)))
             {
-                var heatEntries = entries.TryGetValue(heats[i].Id, out var list) ? list : [];
+                return withdrawn;
+            }
+            for (int i = 0; i < _heats.Count; i++)
+            {
+                var heatEntries = entries.TryGetValue(_heats[i].Id, out var list) ? list : [];
                 withdrawn.UnionWith(heatEntries
                     .Where(e => e.Reason == Api.Enumerations.RaceEntryReason.Withdrawn)
                     .Select(e => e.CompetitorId));
-                if (boatsIn[i].Count == 0)
+                if (_boatsIn[i].Count > 0)
                 {
-                    continue;
+                    AgainstHeatEntries(i, heatEntries, heatScoring, withdrawn);
                 }
-                var scheduled = heatEntries
-                    .Where(e => e.Reason != Api.Enumerations.RaceEntryReason.Withdrawn)
-                    .Select(e => e.CompetitorId)
-                    .ToHashSet();
-                var absent = scheduled.Where(b => !boatsIn[i].Contains(b)).ToList();
-                if (absent.Count > 0)
-                {
-                    problems.Add(new(true, $"{Names(absent)} {(absent.Count == 1 ? "is" : "are")} scheduled in "
-                        + $"{Heat(i)} but {(absent.Count == 1 ? "has" : "have")} no result in it."));
-                }
-                var movedUpFromBelow = heatScoring == HeatScoring.RunOn && i + 1 < heats.Count
-                    ? boatsIn[i + 1]
-                    : [];
-                var unexpected = boatsIn[i]
-                    .Where(b => !scheduled.Contains(b) && !movedUpFromBelow.Contains(b) && !withdrawn.Contains(b))
-                    .ToList();
-                if (unexpected.Count > 0)
-                {
-                    notes.Add(new(false, $"{Names(unexpected)} {(unexpected.Count == 1 ? "isn't" : "aren't")} scheduled "
-                        + $"in {Heat(i)} and didn't move up from the {heatLabel.ToLowerInvariant()} below."));
-                }
+            }
+            return withdrawn;
+        }
+
+        private void AgainstHeatEntries(int i, IList<RaceEntry> heatEntries, HeatScoring heatScoring,
+            HashSet<Guid> withdrawn)
+        {
+            var scheduled = heatEntries
+                .Where(e => e.Reason != Api.Enumerations.RaceEntryReason.Withdrawn)
+                .Select(e => e.CompetitorId)
+                .ToHashSet();
+            var absent = scheduled.Where(b => !_boatsIn[i].Contains(b)).ToList();
+            if (absent.Count > 0)
+            {
+                Problem($"{Names(absent)} {Is(absent.Count)} scheduled in {Heat(i)} "
+                    + $"but {Has(absent.Count)} no result in it.");
+            }
+            var movedUpFromBelow = heatScoring == HeatScoring.RunOn && i + 1 < _heats.Count
+                ? _boatsIn[i + 1]
+                : [];
+            var unexpected = _boatsIn[i]
+                .Where(b => !scheduled.Contains(b) && !movedUpFromBelow.Contains(b) && !withdrawn.Contains(b))
+                .ToList();
+            if (unexpected.Count > 0)
+            {
+                Note($"{Names(unexpected)} {(unexpected.Count == 1 ? "isn't" : "aren't")} scheduled "
+                    + $"in {Heat(i)} and didn't move up from the {HeatWord} below.");
             }
         }
 
-        var waiting = Enumerable.Range(0, heats.Count).Where(i => boatsIn[i].Count == 0).ToList();
-        if (waiting.Count > 0)
+        // Once every heat has results: every boat in the event has one, withdrawn boats as WDN.
+        // Until then, the heats still waiting.
+        public void EveryBoatHasAResult(IEnumerable<Guid> eventBoatIds, HashSet<Guid> withdrawn)
         {
-            if (waiting.Count < heats.Count)
+            var waiting = Enumerable.Range(0, _heats.Count).Where(i => _boatsIn[i].Count == 0).ToList();
+            if (waiting.Count > 0)
             {
-                notes.Add(new(false, $"{List(waiting.Select(Heat))} {(waiting.Count == 1 ? "has" : "have")} no results yet."));
+                if (waiting.Count < _heats.Count)
+                {
+                    Note($"{List(waiting.Select(Heat))} {Has(waiting.Count)} no results yet.");
+                }
+                return;
             }
-        }
-        else
-        {
-            var withdrawnMissing = withdrawn.Where(b => !heatsByBoat.ContainsKey(b)).ToList();
+            var withdrawnMissing = withdrawn.Where(b => !_heatsByBoat.ContainsKey(b)).ToList();
             if (withdrawnMissing.Count > 0)
             {
-                problems.Add(new(true, $"{Names(withdrawnMissing)} {(withdrawnMissing.Count == 1 ? "is" : "are")} "
-                    + $"withdrawn: enter {(withdrawnMissing.Count == 1 ? "it" : "them")} as WDN in {Heat(heats.Count - 1)}."));
+                Problem($"{Names(withdrawnMissing)} {Is(withdrawnMissing.Count)} withdrawn: "
+                    + $"enter {(withdrawnMissing.Count == 1 ? "it" : "them")} as WDN in {Heat(_heats.Count - 1)}.");
             }
             var missing = (eventBoatIds ?? []).Distinct()
-                .Where(b => !heatsByBoat.ContainsKey(b) && !withdrawn.Contains(b))
+                .Where(b => !_heatsByBoat.ContainsKey(b) && !withdrawn.Contains(b))
                 .ToList();
             if (missing.Count > 0)
             {
                 // Scored DNC, with no heat shown: the boat didn't sail one.
-                problems.Add(new(true, $"{Names(missing)} {(missing.Count == 1 ? "has" : "have")} no result in this race."));
+                Problem($"{Names(missing)} {Has(missing.Count)} no result in this race.");
             }
         }
-
-        return problems.Concat(notes).ToList();
     }
+
+    private static string Has(int count) => count == 1 ? "has" : "have";
+
+    private static string Is(int count) => count == 1 ? "is" : "are";
 
     // "A and B are tied for the last place moving up from Heat B to Heat A, and the tie-break
     // doesn't separate them."
@@ -223,7 +293,8 @@ public static class RaceSetVerifier
         $"{names} are tied for the last {(promoted.TiedPlaces == 1 ? "place" : $"{promoted.TiedPlaces} places")} "
         + $"moving up from {from} to {to}, and the tie-break doesn't separate them.";
 
-    private static string List(IEnumerable<string> names)
+    // "a, b and c", or "a, b, c, d, e and 3 more". Shared with ShrsVerifier.
+    internal static string List(IEnumerable<string> names)
     {
         var all = names.ToList();
         var shown = all.Take(NamesListed).ToList();

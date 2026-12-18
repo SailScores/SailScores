@@ -32,7 +32,7 @@ public class ScoreCodeGroupControllerTests
             _clubServiceMock.Object,
             _scoringServiceMock.Object,
             _authServiceMock.Object,
-            new RedirectHelper());
+            ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock
             .Setup(u => u.IsLocalUrl(It.IsAny<string>()))

@@ -8,6 +8,8 @@ import "bootstrap";
 import { competitorDto, scoreCodeDto, seriesDto, speechInfo } from "./interfaces/server";
 import { initializeOcrRaceEntry, OcrRaceEntry } from "./ocrRaceEntry";
 import { findSailNumberMatches } from "./racePasteEntries";
+import { HeatContext, markHeatPromotions as markHeatRows } from "./heatEntry";
+import { TeamOption, markTeamColumns } from "./teamRaceColumns";
 import { BoatPicker } from "./boatPicker";
 
 declare let scoreCodes: scoreCodeDto[];
@@ -106,7 +108,6 @@ function checkEnter(e: KeyboardEvent) {
 
 export function initialize() {
     includeInactiveCompetitors = detectIncludeInactiveCompetitors();
-    previousRaceCompetitorIds = getPreviousRaceCompetitorIds();
     heatContext = readHeatContext();
     teamRaceContext = readTeamRaceContext();
     document.querySelector('form')?.addEventListener('keypress', checkEnter);
@@ -140,6 +141,8 @@ export function initialize() {
     }
 
     document.getElementById('date')?.addEventListener('change', dateChanged);
+    // Edit's race number decides which race of the day comes before it.
+    document.getElementById('Order')?.addEventListener('change', loadSameDayRace);
     updateRegattaDateNotice();
 
 
@@ -264,6 +267,7 @@ export function loadFleet() {
         ocrModule.setCurrentFleet(fleetId, clubId);
     }
     displayRaceNumber();
+    loadSameDayRace();
 }
 
 export function dateChanged() {
@@ -284,6 +288,7 @@ export function dateChanged() {
     }
 
     displayRaceNumber();
+    loadSameDayRace();
 }
 
 interface RegattaDateOption {
@@ -843,7 +848,48 @@ function competitorIsInResults(comp: competitorDto) {
 }
 
 let allCompetitors: competitorDto[];
-let previousRaceCompetitorIds = new Set<string>();
+
+// The boats of another race of the fleet that day, marked on the quick-add buttons as likely
+// starters (#517): for a new race the day's last, for an edited race the one before it (or after
+// it, for the day's first). Heats and team races have their own marks, so they don't look.
+let sameDayRaceCompetitorIds = new Set<string>();
+let sameDayRaceNumber = 0;
+let sameDayRaceRequest = 0;
+function loadSameDayRace() {
+    const request = ++sameDayRaceRequest;
+    const clubInitials = $("#clubInitials").val() as string;
+    const fleetId = $("#fleetId").val() as string;
+    const date = $("#date").val() as string;
+    const showSameDayRace = (ids: string[], raceNumber: number) => {
+        if (request !== sameDayRaceRequest) {
+            return;
+        }
+        sameDayRaceCompetitorIds = new Set(ids);
+        sameDayRaceNumber = raceNumber;
+        racePicker?.refresh();
+    };
+    if (heatContext || teamRaceContext || !clubInitials || !date || !fleetId || fleetId.length < 32) {
+        showSameDayRace([], 0);
+        return;
+    }
+    const params: Record<string, string> = { fleetId, date };
+    const regattaId = $("#regattaId").val() as string;
+    if (regattaId) {
+        params.regattaId = regattaId;
+    }
+    const raceId = $("#Id").val() as string;
+    if (raceId) {
+        params.raceId = raceId;
+        const order = $("#Order").val() as string;
+        if (order) {
+            params.order = order;
+        }
+    }
+    $.getJSON(`/${encodeURIComponent(clubInitials)}/Race/SameDayRace`, params)
+        .done((data: { raceNumber: number; competitorIds: string[] }) =>
+            showSameDayRace((data?.competitorIds ?? []).map(id => id.toString()), data?.raceNumber ?? 0))
+        .fail(() => showSameDayRace([], 0));
+}
 function getCompetitors(clubId: string, fleetId: string): JQuery.jqXHR | undefined {
     if ($ && clubId && fleetId && fleetId.length >31) {
         return $.getJSON("/api/Competitors",
@@ -1044,7 +1090,7 @@ function decorateCompetitorButton(element: HTMLButtonElement, c: competitorDto, 
     const tiedForUp = heatContext?.movingUpTiedIds.has(id) ?? false;
     const expectedInHeat = !inResults && (heatContext?.expectedIds.has(id) ?? false);
     const inPreviousRace = !inResults
-        && (movingUp || tiedForUp || expectedInHeat || previousRaceCompetitorIds.has(id));
+        && (movingUp || tiedForUp || expectedInHeat || sameDayRaceCompetitorIds.has(id));
     const button = $(element).toggleClass('quick-comp-previous', inPreviousRace);
     if (movingUp && heatContext) {
         const from = `${heatContext.heatLabel} ${heatContext.heatBelowName}`;
@@ -1063,8 +1109,9 @@ function decorateCompetitorButton(element: HTMLButtonElement, c: competitorDto, 
         button.attr('title', `In ${heatContext.expectedFrom}`);
         button.append($('<span class="visually-hidden"></span>').text(`, in ${heatContext.expectedFrom}`));
     } else if (inPreviousRace) {
-        button.attr('title', 'In the previous race');
-        button.append($('<span class="visually-hidden"></span>').text(', in the previous race'));
+        const race = sameDayRaceNumber ? `race ${sameDayRaceNumber}` : 'another race today';
+        button.attr('title', `In ${race}`);
+        button.append($('<span class="visually-hidden"></span>').text(`, in ${race}`));
     }
     const team = teamRaceContext ? teamOf(teamRaceContext, id) : null;
     if (team) {
@@ -1073,14 +1120,7 @@ function decorateCompetitorButton(element: HTMLButtonElement, c: competitorDto, 
 }
 
 // A team race (a race in a team racing regatta). Read from the #teamRaceContext element on the
-// race form; null on other races.
-interface TeamOption {
-    id: string;
-    name: string;
-    shortName: string | null;
-    memberIds: string[];
-}
-
+// race form; null on other races. Its teams are TeamOptions (teamRaceColumns.d.ts).
 // A race scheduled and not yet sailed, with its form's address. Listed for a new race only.
 interface TeamRaceToSail {
     label: string;
@@ -1224,99 +1264,6 @@ function markTeamRace(resultItems: HTMLLIElement[]) {
     }
 }
 
-// With both teams chosen, each boat's place (or code) moves from the row's start into its team's
-// column, port then starboard, under the teams' short names, as on the race card; a boat on
-// neither team spans both, muted. Without them, the list is as for any race.
-function markTeamColumns(resultItems: HTMLLIElement[], sides: TeamOption[]) {
-    const list = document.getElementById('results');
-    if (!list) {
-        return;
-    }
-    const on = sides.length === 2;
-    list.classList.toggle('team-race-results', on);
-
-    let header = document.getElementById('teamResultsHeader');
-    if (on && !header) {
-        header = document.createElement('div');
-        header.id = 'teamResultsHeader';
-        header.className = 'team-results-header small';
-        header.setAttribute('aria-hidden', 'true');
-        list.before(header);
-    }
-    if (header) {
-        header.hidden = !on;
-        if (on) {
-            header.replaceChildren(teamColumns(
-                badgeLabel('port', sides[0].shortName || sides[0].name),
-                badgeLabel('starboard', sides[1].shortName || sides[1].name)));
-        }
-    }
-
-    for (const item of resultItems) {
-        const row = item.firstElementChild as HTMLElement | null;
-        item.querySelector('.team-cols')?.remove();
-        if (!on || !row) {
-            continue;
-        }
-        const place = item.querySelector('.race-place')?.textContent ?? '';
-        const id = item.dataset.competitorId ?? '';
-        const side = sides.findIndex(t => t.memberIds.includes(id));
-        const badge = () => {
-            const span = document.createElement('span');
-            span.className = 'badge rounded-pill ' + (side < 0 ? 'text-bg-light' : 'text-bg-secondary');
-            span.textContent = place;
-            return span;
-        };
-        const cols = side < 0
-            ? teamColumns(null, null, badge())
-            : teamColumns(side === 0 ? badge() : null, side === 1 ? badge() : null);
-        if (side < 0) {
-            cols.title = 'On neither team';
-        }
-        row.insertBefore(cols, row.children[1] ?? null);
-    }
-}
-
-// The two team columns; with "both", one cell spans them.
-function teamColumns(port: Node | null, starboard: Node | null, both: Node | null = null): HTMLElement {
-    const cols = document.createElement('div');
-    cols.className = 'team-cols';
-    const cell = (className: string, content: Node | null) => {
-        const span = document.createElement('span');
-        span.className = className;
-        if (content) {
-            span.append(content);
-        }
-        return span;
-    };
-    if (both) {
-        cols.append(cell('team-col team-col-both', both));
-    } else {
-        cols.append(cell('team-col team-col-port', port), cell('team-col team-col-starboard', starboard));
-    }
-    return cols;
-}
-
-// A team's short name with its side's dot outside it, as on the race card.
-function badgeLabel(side: 'port' | 'starboard', name: string): HTMLElement {
-    const label = document.createElement('span');
-    label.className = 'text-truncate';
-    label.title = name;
-    const dot = document.createElement('span');
-    dot.className = `team-side-badge team-side-${side}`;
-    dot.textContent = side === 'port' ? 'P' : 'S';
-    // The name hides on a phone, leaving the dot over its side of the one narrow column.
-    const text = document.createElement('span');
-    text.className = 'team-header-name';
-    text.textContent = name;
-    if (side === 'port') {
-        label.append(dot, text);
-    } else {
-        label.append(text, dot);
-    }
-    return label;
-}
-
 // The first race still to sail with these sides, in the chosen stage; failing that, the first
 // with them swapped. Null when there's none. A double round robin has both, so the sides choose
 // between them. Without a Stage list there's one stage, so every race is in it.
@@ -1335,28 +1282,7 @@ function scheduledRaceFor(portId: string, starboardId: string): TeamRaceToSail |
 }
 
 // Heat entry (a race that is a start of a RaceSet, such as an HMS heat). Read from the
-// #heatContext element on the race form; null on other races.
-interface HeatContext {
-    heatLabel: string;
-    promotes: boolean;
-    promoteCount: number;
-    heatAboveName: string;
-    heatAboveHasResults: boolean;
-    heatAboveIds: Set<string>;
-    savedMovingUpIds: string[];
-    heatBelowName: string;
-    movingUpIds: Set<string>;
-    // The heat below's boats tied for its last places moving up: the race officer decides.
-    movingUpTiedIds: Set<string>;
-    // HMS 1.5(a) rank of each boat, 0 the best; equal ranks are still tied. Empty: no race
-    // before counts, so every tie is the race officer's.
-    tieBreakRanks: Map<string, number>;
-    // Codes that tie a boat with the boat ahead (TIE), upper case.
-    tieCodes: Set<string>;
-    expectedIds: Set<string>;
-    expectedFrom: string;
-}
-
+// #heatContext element on the race form; null on other races (HeatContext: heatEntry.d.ts).
 let heatContext: HeatContext | null = null;
 
 function readHeatContext(): HeatContext | null {
@@ -1403,162 +1329,9 @@ function heatButtonOrder(competitors: competitorDto[]): competitorDto[] {
         .map(x => x.c);
 }
 
-// The boats moving up from this heat as the form stands, worked out as HmsPromotion does on the
-// server: the first finishers (a place and no code, or TIE), as many as the promote count. When
-// the count splits boats tied at the finish (TIE), the tie-break ranks decide; boats they can't
-// separate are left to the race officer (a coin toss, HMS 1.5(a)).
-interface HeatPromotion {
-    up: string[];
-    tied: string[];
-    tiedPlaces: number;
-    // Moving up ahead of boats in their dead heat on the tie-break, and the boats they beat.
-    upOnTieBreak: string[];
-    beatenOnTieBreak: string[];
-}
-
-function heatPromotion(context: HeatContext, resultItems: HTMLLIElement[]): HeatPromotion {
-    const result: HeatPromotion = { up: [], tied: [], tiedPlaces: 0, upOnTieBreak: [], beatenOnTieBreak: [] };
-    const groups: string[][] = [];
-    for (const item of resultItems) {
-        const id = item.dataset.competitorId;
-        const place = Number.parseInt(item.dataset.place ?? '', 10);
-        const code = getCompetitorCode(item);
-        const isTie = code !== null && context.tieCodes.has(code.toUpperCase());
-        if (!id || !(place > 0) || (code !== null && !isTie)) {
-            continue;
-        }
-        if (isTie && groups.length > 0) {
-            groups[groups.length - 1].push(id);
-        } else {
-            groups.push([id]);
-        }
-    }
-    const rank = (id: string) => context.tieBreakRanks.get(id) ?? Number.MAX_SAFE_INTEGER;
-    for (const group of groups) {
-        const left = context.promoteCount - result.up.length;
-        if (left <= 0) {
-            break;
-        }
-        if (group.length <= left) {
-            result.up.push(...group);
-            continue;
-        }
-        // Array.prototype.sort is stable: boats with equal ranks stay in finishing order.
-        const ordered = [...group].sort((a, b) => rank(a) - rank(b));
-        const lastRank = rank(ordered[left - 1]);
-        if (lastRank !== rank(ordered[left])) {
-            result.upOnTieBreak = ordered.slice(0, left);
-            result.beatenOnTieBreak = ordered.slice(left);
-            result.up.push(...result.upOnTieBreak);
-            break;
-        }
-        const start = ordered.findIndex(id => rank(id) === lastRank);
-        result.tied = ordered.filter(id => rank(id) === lastRank);
-        result.tiedPlaces = left - start;
-        result.upOnTieBreak = ordered.slice(0, start);
-        result.beatenOnTieBreak = start > 0 ? ordered.slice(start).filter(id => !result.tied.includes(id)) : [];
-        result.up.push(...result.upOnTieBreak);
-        break;
-    }
-    return result;
-}
-
-// Marks the first finishers that move up to the heat above (heatPromotion), and says what that
-// means. Before the heat above has results, a boat that gets a code simply stops moving up and
-// the next finisher takes its place. Once the heat above has results, a change here doesn't
-// change that heat, so the note warns instead (HMS: a boat in the wrong heat is for the protest
-// committee).
+// Marks the boats moving up from this heat and says what that means (heatEntry.js).
 function markHeatPromotions(resultItems: HTMLLIElement[]) {
-    if (!heatContext?.promotes) {
-        return;
-    }
-    const context = heatContext;
-    const above = `${context.heatLabel} ${context.heatAboveName}`;
-    const promotion = heatPromotion(context, resultItems);
-    const names = new Map<string, string>();
-    for (const item of resultItems) {
-        const id = item.dataset.competitorId;
-        if (!id) {
-            continue;
-        }
-        names.set(id, item.querySelector('.sail-number')?.textContent?.trim()
-            || item.querySelector('.competitor-name')?.textContent?.trim() || '');
-        const movesUp = promotion.up.includes(id);
-        const tied = promotion.tied.includes(id);
-        let badge = item.querySelector('.moves-up') as HTMLElement | null;
-        if (movesUp || tied) {
-            if (!badge) {
-                badge = document.createElement('span');
-                item.querySelector('.race-place')?.after(badge);
-            }
-            badge.className = `badge ${movesUp ? 'text-bg-warning' : 'text-bg-secondary'} ms-1 moves-up`;
-            badge.textContent = movesUp ? 'UP' : 'UP?';
-            badge.title = movesUp
-                ? `Moves up to ${above}`
-                : `Tied for a place moving up to ${above}: the race officer decides`;
-        } else {
-            badge?.remove();
-        }
-    }
-    const note = document.getElementById('heatPromotionNote');
-    if (!note) {
-        return;
-    }
-    note.textContent = heatPromotionText(context, above, promotion, names);
-    const mayBeUp = (id: string) => promotion.up.includes(id) || promotion.tied.includes(id);
-    note.classList.toggle('text-warning-emphasis', promotion.tied.length > 0 || (context.heatAboveHasResults
-        && (promotion.up.some(id => !context.heatAboveIds.has(id))
-            || Array.from(names.keys()).some(id => context.heatAboveIds.has(id) && !mayBeUp(id)))));
-}
-
-function heatPromotionText(context: HeatContext, above: string, promotion: HeatPromotion,
-    names: Map<string, string>): string {
-    const list = (ids: string[]) => ids.map(id => names.get(id) || '?').join(', ');
-    const upIds = promotion.up;
-    let ties = '';
-    if (promotion.upOnTieBreak.length > 0 && promotion.beatenOnTieBreak.length > 0) {
-        ties += ` ${list(promotion.upOnTieBreak)} ${promotion.upOnTieBreak.length === 1 ? 'moves' : 'move'} up `
-            + `ahead of ${list(promotion.beatenOnTieBreak)} on the tie-break (HMS 1.5(a)).`;
-    }
-    if (promotion.tied.length > 0) {
-        const places = promotion.tiedPlaces === 1 ? 'place' : `${promotion.tiedPlaces} places`;
-        ties += ` ${list(promotion.tied)} are tied for the last ${places} moving up, and the tie-break `
-            + `doesn't separate them: the race officer decides (a coin toss). Enter the boat that moves up in ${above}.`;
-    }
-    if (context.heatAboveHasResults) {
-        const notInAbove = upIds.filter(id => !context.heatAboveIds.has(id));
-        const inAboveNotUp = Array.from(names.keys())
-            .filter(id => context.heatAboveIds.has(id) && !upIds.includes(id) && !promotion.tied.includes(id));
-        if (notInAbove.length === 0 && inAboveNotUp.length === 0) {
-            const movedUp = [...upIds, ...promotion.tied.filter(id => context.heatAboveIds.has(id))];
-            return movedUp.length > 0 ? `Moved up to ${above}: ${list(movedUp)}.` : '';
-        }
-        const parts: string[] = [];
-        if (notInAbove.length > 0) {
-            parts.push(`${list(notInAbove)} would move up but ${notInAbove.length === 1 ? 'is' : 'are'} not in ${above}`);
-        }
-        if (inAboveNotUp.length > 0) {
-            parts.push(`${list(inAboveNotUp)} sailed in ${above}`);
-        }
-        return `${above} has results: ${parts.join('; ')}. Saving this doesn't change ${above}. `
-            + 'A boat that sailed in the wrong heat is for the protest committee.' + ties;
-    }
-    if (upIds.length === 0 && promotion.tied.length === 0) {
-        return `The first ${context.promoteCount} finishers move up to ${above}.`;
-    }
-    let text = upIds.length > 0 ? `Moving up to ${above}: ${list(upIds)}.` : '';
-    const nowUp = upIds.filter(id => !context.savedMovingUpIds.includes(id));
-    const noLongerUp = context.savedMovingUpIds.filter(id => !upIds.includes(id) && names.has(id));
-    if (context.savedMovingUpIds.length > 0 && nowUp.length > 0 && noLongerUp.length > 0) {
-        text += ` ${list(nowUp)} now ${nowUp.length === 1 ? 'moves' : 'move'} up instead of ${list(noLongerUp)}.`;
-    }
-    return (text + ties).trim();
-}
-
-// Empty on Edit and on a plain Create form, which leaves every button unhighlighted.
-function getPreviousRaceCompetitorIds() {
-    const ids = document.getElementById('scoreButtonDiv')?.dataset.previousCompetitorIds;
-    return new Set(ids ? ids.split(',') : []);
+    markHeatRows(heatContext, resultItems, getCompetitorCode);
 }
 
 // A series can hold races from several fleets, so a new fleet doesn't clear the series.

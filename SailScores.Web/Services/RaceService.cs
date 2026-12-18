@@ -14,8 +14,6 @@ namespace SailScores.Web.Services;
 
 public class RaceService : IRaceService
 {
-    private const string DidNotComeCode = "DNC";
-
     private readonly Core.Services.IClubService _coreClubService;
     private readonly Core.Services.IRaceService _coreRaceService;
     private readonly Core.Services.ISeriesService _coreSeriesService;
@@ -293,9 +291,36 @@ public class RaceService : IRaceService
     {
         model.PreviousRaceId = previousRace?.Id;
         model.PreviousRaceFleetId = previousRace?.Fleet?.Id;
-        model.PreviousRaceCompetitorIds = previousRace == null
+    }
+
+    public async Task<SameDayRaceViewModel> GetSameDayRaceAsync(
+        string clubInitials,
+        Guid fleetId,
+        DateTime date,
+        Guid? regattaId,
+        Guid? raceId,
+        int? order)
+    {
+        var clubId = await _coreClubService.GetClubId(clubInitials);
+        if (raceId.HasValue)
+        {
+            // A saved race's regatta comes from the race; the edit form doesn't post it.
+            var race = await GetClubRaceAsync(clubId, raceId.Value);
+            if (race == null)
+            {
+                return null;
+            }
+            regattaId = (await _coreRegattaService.GetRegattaForRace(race.Id))?.Id;
+        }
+        var sameDay = await _coreRaceService.GetSameDayRaceAsync(
+            clubId, fleetId, date, regattaId, raceId, order);
+        return sameDay == null
             ? null
-            : GetPreviousRaceCompetitorIds(previousRace);
+            : new SameDayRaceViewModel
+            {
+                RaceNumber = sameDay.Order,
+                CompetitorIds = sameDay.CompetitorIds
+            };
     }
 
     // Core lookups by race id aren't limited to a club, so callers must check it.
@@ -361,15 +386,6 @@ public class RaceService : IRaceService
     }
 
     // Regatta saves give every fleet member a DNC, so DNC doesn't show a boat was in the race.
-    private static List<Guid> GetPreviousRaceCompetitorIds(Race race)
-    {
-        return (race.Scores ?? new List<Score>())
-            .Where(s => !string.Equals(s.Code, DidNotComeCode, StringComparison.OrdinalIgnoreCase))
-            .Select(s => s.CompetitorId)
-            .Distinct()
-            .ToList();
-    }
-
     private async Task<IList<ScoreCode>> GetScoreCodeOptionsAsync(Guid clubId, Guid? scoringSystemId)
     {
         if (!scoringSystemId.HasValue)

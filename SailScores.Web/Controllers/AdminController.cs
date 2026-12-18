@@ -56,6 +56,8 @@ public class AdminController : Controller
         ViewData[ClubInitialsVarName] = clubInitials;
         var vm = await _adminService.GetClubForEdit(clubInitials);
         var editVm = _mapper.Map<AdminEditViewModel>(vm);
+        // The mapping rebuilds these lists without the delete flags GetClubForEdit set.
+        CopySettingsLists(editVm, vm);
         editVm.RaceCount = await _adminService.GetRaceCountAsync(vm.Id);
         return View(editVm);
     }
@@ -156,6 +158,14 @@ public class AdminController : Controller
             var clubObject = _mapper.Map<Club>(club);
             clubObject.Initials = clubInitials;
             clubObject.EnableCustomCompetitorFields = isEnabled;
+            // UpdateClub saves the weather settings too, and the mapping leaves them empty.
+            clubObject.WeatherSettings = new WeatherSettings
+            {
+                Latitude = club.Latitude,
+                Longitude = club.Longitude,
+                TemperatureUnits = club.TemperatureUnits,
+                WindSpeedUnits = club.SpeedUnits
+            };
             await _adminService.UpdateClub(clubObject);
 
             return Json(new { success = true, isEnabled });

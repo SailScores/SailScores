@@ -1,0 +1,35 @@
+@using SailScores.Web.Models.SailScores
+@model RegattaQrCardViewModel
+@{
+    // A page of its own, without the site's header, so it prints as one card.
+    Layout = null;
+    var dates = Model.StartDate?.ToString("D");
+    if (Model.EndDate.HasValue && Model.EndDate != Model.StartDate)
+    {
+        dates += " – " + Model.EndDate?.ToString("D");
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>@Model.RegattaName results</title>
+    <link rel="stylesheet" href="~/css/site.min.css" asp-append-version="true" />
+</head>
+<body class="regatta-qr-card">
+    <main>
+        <h1>@Model.RegattaName</h1>
+        @if (!String.IsNullOrEmpty(dates))
+        {
+            <p class="regatta-qr-card-dates">@dates</p>
+        }
+        <div class="regatta-qr-card-code">@Html.Raw(Model.QrCodeSvg)</div>
+        <p class="regatta-qr-card-scan">Scan for results</p>
+        <p class="regatta-qr-card-url">@Model.Url</p>
+        <button type="button" class="btn btn-primary d-print-none" onclick="window.print()">Print</button>
+    </main>
+    <script>window.addEventListener("load", function () { window.print(); });</script>
+</body>
+</html>

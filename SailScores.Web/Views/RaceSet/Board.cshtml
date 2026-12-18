@@ -11,6 +11,44 @@
         // A shared screen: the full width, without the site's header and footer (scss/_fleet-board.scss).
         ViewData["WideLayout"] = true;
     }
+
+    // How boats move between heats.
+    string MovementNote()
+    {
+        if (!Model.IsShrs)
+        {
+            return "The top boats move to a subsequent heat.";
+        }
+        return Model.IsFinal
+            ? "Each finals fleet sails its own races."
+            : $"{Model.RaceLabel}s move by the heat movement table after each race.";
+    }
+}
+
+@* The time of the last refresh, and a ring that fills until the next one (Scripts/fleetBoard.ts). *@
+@{
+    void RefreshStatus(string cssClass)
+    {
+        <span class="fleet-board-refresh @cssClass" title="Refreshes every @Model.RefreshSeconds seconds">
+            <svg class="fleet-board-ring" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <circle class="fleet-board-ring-track" cx="8" cy="8" r="6" />
+                <circle class="fleet-board-ring-fill" cx="8" cy="8" r="6" pathLength="100" />
+            </svg>
+            <span id="fleetBoardStatus" role="status">Refreshes every @Model.RefreshSeconds seconds</span>
+        </span>
+    }
+
+    // All the race's heats, or just those still to finish. Shown by the script only while the
+    // race has both; it remembers the choice.
+    void HeatFilter()
+    {
+        <div class="btn-group btn-group-sm" role="group" aria-label="Heats to show" data-heat-filter hidden>
+            <input type="radio" class="btn-check" name="fleetBoardHeats" id="fleetBoardHeatsAll" value="all" autocomplete="off">
+            <label class="btn btn-outline-secondary" for="fleetBoardHeatsAll">All</label>
+            <input type="radio" class="btn-check" name="fleetBoardHeats" id="fleetBoardHeatsUpcoming" value="upcoming" autocomplete="off" checked>
+            <label class="btn btn-outline-secondary" for="fleetBoardHeatsUpcoming">Upcoming</label>
+        </div>
+    }
 }
 
 <div id="fleetBoard" class="fleet-board @(Model.Display ? "fleet-board-display" : "")"
@@ -22,8 +60,8 @@
     {
         <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1 fleet-board-display-head">
             <h1 class="mb-0">@Model.SeriesName</h1>
-            <span id="fleetBoardStatus" role="status" aria-live="polite">Updates every @Model.RefreshSeconds seconds.</span>
-            <span class="ms-auto d-flex gap-2">
+            <span class="ms-auto d-flex align-items-center gap-2">
+                @{ RefreshStatus("text-muted"); HeatFilter(); }
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-fullscreen hidden>
                     <span class="fas fa-expand me-1" aria-hidden="true"></span>Full screen
                 </button>
@@ -36,20 +74,16 @@
         <div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
             <h1 class="h3 mb-0">Fleet board</h1>
             <a href="@Model.SeriesPath">@Model.SeriesName</a>
-            <a class="btn btn-sm btn-outline-primary ms-auto" href="@displayUrl"
-               title="Large type for a screen on shore: the @Model.RaceLabel.ToLowerInvariant() sailing and the one after">
+            @{ RefreshStatus("small text-muted ms-auto"); }
+            <a class="btn btn-sm btn-outline-primary" href="@displayUrl"
+               title="Large type for a screen on shore, with every @Model.RaceLabel.ToLowerInvariant()">
                 <span class="fas fa-tv me-1" aria-hidden="true"></span>Show on a screen
             </a>
         </div>
-        <p class="small text-muted mb-2">
-            <span id="fleetBoardStatus" role="status" aria-live="polite">Updates every @Model.RefreshSeconds seconds.</span>
-            <span aria-hidden="true">·</span>
-            @(Model.IsShrs
-                ? Model.IsFinal
-                    ? "Each finals fleet sails its own races."
-                    : $"{Model.RaceLabel}s move by the heat movement table after each race."
-                : $"{Model.RaceLabel}s sail from the lowest up; the first boats in each move up to the next.")
-        </p>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <p class="small text-muted mb-0">@MovementNote()</p>
+            <span class="ms-auto">@{ HeatFilter(); }</span>
+        </div>
     }
     <div id="fleetBoardContent">
         <partial name="_FleetBoardContent" model="Model" />

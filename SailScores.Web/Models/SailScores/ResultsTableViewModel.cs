@@ -99,25 +99,27 @@ public class ResultsTableViewModel
             .ToList();
     }
 
+    private static string Total(decimal? value) => string.Format("{0:0.###}", value);
+
     // A competitor's total as the page shows it. Percent systems fall back to the points earned
     // or average, muted, for competitors who aren't ranked yet.
     public ResultsTotalDisplay GetTotalDisplay(FlatSeriesScore score)
     {
         if (Results?.IsPercentSystem != true)
         {
-            return new ResultsTotalDisplay(string.Format("{0:0.###}", score?.TotalScore), false);
+            return new ResultsTotalDisplay(Total(score?.TotalScore), false);
         }
         if (score?.TotalScore != null)
         {
-            return new ResultsTotalDisplay(string.Format("{0:0.###}", score.TotalScore), false);
+            return new ResultsTotalDisplay(Total(score.TotalScore), false);
         }
         if (Results.UnrankedShowsPoints && score?.PointsEarned != null)
         {
-            return new ResultsTotalDisplay(string.Format("{0:0.###}", score.PointsEarned), true);
+            return new ResultsTotalDisplay(Total(score.PointsEarned), true);
         }
         if (score?.Average != null)
         {
-            return new ResultsTotalDisplay(string.Format("{0:0.###}", score.Average), true);
+            return new ResultsTotalDisplay(Total(score.Average), true);
         }
         return new ResultsTotalDisplay("—", false);
     }

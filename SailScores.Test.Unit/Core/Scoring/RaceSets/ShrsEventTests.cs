@@ -194,4 +194,62 @@ public class ShrsEventTests
 
         Assert.Contains(checks, c => c.IsProblem && c.Message.StartsWith("B is in Gold but has no result in it"));
     }
+
+    [Fact]
+    public void Verify_FinalsBoatInTwoFleets_Problem()
+    {
+        var raceSets = new List<RaceSet>
+        {
+            Qualifying(1, "A:1 B:2", "C:1 D:2"),
+            Final(2, ("Gold", "A:1 B:2"), ("Silver", "A:1 C:2 D:3"))
+        };
+
+        var checks = ShrsVerifier.Verify(raceSets, _boats.Values, "Heat", Name)[raceSets[1].Id];
+
+        Assert.Contains(checks, c => c.IsProblem
+            && c.Message == "A has results in Gold and Silver. Each boat sails in one finals fleet.");
+    }
+
+    [Fact]
+    public void Verify_FinalsFleetWaiting_Note()
+    {
+        var raceSets = new List<RaceSet>
+        {
+            Qualifying(1, "A:1 B:2", "C:1 D:2"),
+            Final(2, ("Gold", "A:1 B:2"), ("Silver", ""))
+        };
+
+        var check = Assert.Single(ShrsVerifier.Verify(raceSets, _boats.Values, "Heat", Name)[raceSets[1].Id]);
+
+        Assert.False(check.IsProblem);
+        Assert.Equal("Silver has no results yet.", check.Message);
+    }
+
+    // Every finals check at once, to pin each message and their order: problems first.
+    [Fact]
+    public void Verify_FinalsWithSeveralFindings_ProblemsThenNotes()
+    {
+        var final2 = Final(3, ("Gold", "A:1 B:2 D:3"), ("Silver", "D:1"), ("Bronze", ""));
+        var raceSets = new List<RaceSet>
+        {
+            Qualifying(1, "A:1 B:2", "C:1 D:2"),
+            Final(2, ("Gold", "A:1 C:2"), ("Silver", "B:1 D:2")),
+            final2
+        };
+        var entries = new Dictionary<Guid, IList<RaceEntry>>
+        {
+            [final2.Races[0].Id] = [new RaceEntry { CompetitorId = Boat("A") }, new RaceEntry { CompetitorId = Boat("C") }]
+        };
+
+        var checks = ShrsVerifier.Verify(raceSets, _boats.Values, "Heat", Name, new RaceSetLimits(5, 2, 84), entries)[final2.Id];
+
+        Assert.Equal(new[]
+        {
+            (true, "D has results in Gold and Silver. Each boat sails in one finals fleet."),
+            (true, "B sailed in Silver in Final 1 but in Gold here. A boat stays in its finals fleet."),
+            (true, "C is in Gold but has no result in it. Enter DNC for a boat that didn't start."),
+            (false, "Gold has 3 boats; the rules allow 2 a heat."),
+            (false, "Bronze has no results yet.")
+        }, checks.Select(c => (c.IsProblem, c.Message)));
+    }
 }

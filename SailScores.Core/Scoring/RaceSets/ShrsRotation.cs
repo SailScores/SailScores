@@ -214,32 +214,15 @@ public static class ShrsRotation
     private static int[] Exact(long[,] cost, int boats, int heats)
     {
         int states = 1 << heats;
+        // best[i, used]: the least cost for boats i on with the heats in used taken; 0 for no
+        // boats left (the last row stays at its default).
         var best = new long[boats + 1, states];
         var choice = new int[boats + 1, states];
-        for (int i = boats; i >= 0; i--)
+        for (int i = boats - 1; i >= 0; i--)
         {
             for (int used = 0; used < states; used++)
             {
-                if (i == boats)
-                {
-                    best[i, used] = 0;
-                    continue;
-                }
-                best[i, used] = long.MaxValue;
-                choice[i, used] = -1;
-                for (int h = 0; h < heats; h++)
-                {
-                    if ((used & (1 << h)) != 0 || best[i + 1, used | (1 << h)] == long.MaxValue)
-                    {
-                        continue;
-                    }
-                    long total = cost[i, h] + best[i + 1, used | (1 << h)];
-                    if (total < best[i, used])
-                    {
-                        best[i, used] = total;
-                        choice[i, used] = h;
-                    }
-                }
+                (best[i, used], choice[i, used]) = BestHeat(cost, best, i, used, heats);
             }
         }
         var result = new int[boats];
@@ -250,6 +233,29 @@ public static class ShrsRotation
             state |= 1 << result[i];
         }
         return result;
+    }
+
+    // Boat i's best free heat, given the heats in used are taken: the least cost and the heat,
+    // or long.MaxValue and -1 when no heat is free.
+    private static (long Cost, int Heat) BestHeat(long[,] cost, long[,] best, int i, int used, int heats)
+    {
+        long least = long.MaxValue;
+        int pick = -1;
+        for (int h = 0; h < heats; h++)
+        {
+            int next = used | (1 << h);
+            if ((used & (1 << h)) != 0 || best[i + 1, next] == long.MaxValue)
+            {
+                continue;
+            }
+            long total = cost[i, h] + best[i + 1, next];
+            if (total < least)
+            {
+                least = total;
+                pick = h;
+            }
+        }
+        return (least, pick);
     }
 
     private static int[] Greedy(long[,] cost, int boats, int heats)

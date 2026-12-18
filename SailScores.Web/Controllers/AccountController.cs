@@ -750,17 +750,8 @@ public class AccountController : Controller
         }
     }
 
-    private IActionResult RedirectToLocal(string returnUrl)
-    {
-        if (Url.IsLocalUrl(returnUrl))
-        {
-            return Redirect(returnUrl);
-        }
-        else
-        {
-            return RedirectToAction(nameof(HomeController.Index), "Home");
-        }
-    }
+    private IActionResult RedirectToLocal(string returnUrl) =>
+        _redirectHelper.SafeRedirect(Url, Request, returnUrl, nameof(HomeController.Index), "Home");
 
 
     private async Task<object> GenerateJwtToken(string email, ApplicationUser user)

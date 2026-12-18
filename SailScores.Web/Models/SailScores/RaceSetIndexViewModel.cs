@@ -1,6 +1,7 @@
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring.RaceSets;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SailScores.Web.Models.SailScores;
 
@@ -12,6 +13,8 @@ public class RaceSetIndexViewModel
     public Guid SeriesId { get; set; }
     public string SeriesName { get; set; }
     public string SeriesPath { get; set; }
+    // When the series is in a regatta: SeriesPath is then the regatta page.
+    public string RegattaName { get; set; }
 
     // "Race" and "Heat" for HMS.
     public string RaceSetLabel { get; set; }
@@ -159,6 +162,7 @@ public class RaceSetCheckViewModel
 
 // Heat entry: what the race form shows when the race is a start of a RaceSet. Built on the
 // server; never bound from the form.
+[BindNever]
 public class HeatEntryViewModel
 {
     public string RaceSetLabel { get; set; }

@@ -444,6 +444,7 @@ public class RegattaServiceTests
             .SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken);
         Assert.Equal(fleet.Id, series.FleetId);
         Assert.Equal(SeriesType.Regatta, series.Type);
+        Assert.True(series.ExcludeFromCompetitorStats);
         Assert.Empty(series.RaceSeries);
         Assert.Equal(new DateOnly(2026, 6, 6), series.EnforcedStartDate);
         Assert.Equal(new DateOnly(2026, 6, 7), series.EnforcedEndDate);

@@ -5,6 +5,8 @@
     Layout = "~/Views/Shared/_ClubLayout.cshtml";
     var error = TempData[SailScores.Web.Controllers.TeamRacingController.ErrorKey] as string;
     var message = TempData[SailScores.Web.Controllers.TeamRacingController.MessageKey] as string;
+
+    static string Penalties(int count) => count == 1 ? ", 1 penalty" : $", {count} penalties";
 }
 
 <div class="teams">
@@ -123,7 +125,7 @@
                 <li>
                     <a href="@stage.Path">@stage.Name</a>
                     <span class="small text-muted">
-                        @stage.RaceCount race@(stage.RaceCount == 1 ? "" : "s")@(stage.IsCompleted ? ", completed" : "")@(stage.CarriedFromName != null ? $", carrying forward {stage.CarriedFromName}" : "")@(stage.PenaltyCount > 0 ? $", {stage.PenaltyCount} penalt{(stage.PenaltyCount == 1 ? "y" : "ies")}" : "")@(stage.DisplayOrder.HasValue ? $", listed {numbered.IndexOf(stage.Id) + 1} of {Model.Stages.Count} on the results page" : "")
+                        @stage.RaceCount race@(stage.RaceCount == 1 ? "" : "s")@(stage.IsCompleted ? ", completed" : "")@(stage.CarriedFromName != null ? $", carrying forward {stage.CarriedFromName}" : "")@(stage.PenaltyCount > 0 ? Penalties(stage.PenaltyCount) : "")@(stage.DisplayOrder.HasValue ? $", listed {numbered.IndexOf(stage.Id) + 1} of {Model.Stages.Count} on the results page" : "")
                     </span>
                     <a class="small ms-1" asp-action="Stage" asp-route-regattaId="@Model.RegattaId"
                        asp-route-seriesId="@stage.Id">Settings</a>

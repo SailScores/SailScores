@@ -6,6 +6,13 @@ namespace SailScores.Web.Services;
 
 public class RedirectHelper : IRedirectHelper
 {
+    private readonly AppSettingsService _appSettingsService;
+
+    public RedirectHelper(AppSettingsService appSettingsService)
+    {
+        _appSettingsService = appSettingsService;
+    }
+
     /// <summary>
     /// Safely redirects to a return URL if it's local, otherwise redirects to a default action.
     /// This prevents open redirect vulnerabilities by validating the return URL using IsLocalUrl
@@ -36,7 +43,7 @@ public class RedirectHelper : IRedirectHelper
 
     /// <summary>
     /// The return URL as a local URL, or null if it isn't one. An absolute URL to this site
-    /// (same scheme, host and port) comes back as its path, query and fragment.
+    /// (see AppSettingsService.IsSameHostUrl) comes back as its path, query and fragment.
     /// </summary>
     public string GetSafeReturnUrl(
         IUrlHelper urlHelper,
@@ -54,32 +61,16 @@ public class RedirectHelper : IRedirectHelper
             return returnUrl;
         }
 
-        if (!Uri.TryCreate(returnUrl, UriKind.Absolute, out var uri)
-            || !string.Equals(uri.Scheme, request.Scheme, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(uri.Host, request.Host.Host, StringComparison.OrdinalIgnoreCase)
-            || uri.Port != RequestPort(request))
+        // An absolute URL to this site, such as one built with GetPreferredUri.
+        if (!_appSettingsService.IsSameHostUrl(request, returnUrl))
         {
             return null;
         }
 
-        // The same site: keep only the local part. Checked again, since a path such as
-        // "//other.example" would leave the site.
+        // Keep only the local part. Checked again, since a path such as "//other.example"
+        // would leave the site.
+        var uri = new Uri(returnUrl, UriKind.Absolute);
         var local = uri.PathAndQuery + uri.Fragment;
         return urlHelper.IsLocalUrl(local) ? local : null;
-    }
-
-    // A Host header usually has no port. Uri fills in the scheme's default port, so compare
-    // against that default rather than against a missing port.
-    private static int RequestPort(HttpRequest request)
-    {
-        if (request.Host.Port is int port)
-        {
-            return port;
-        }
-        if (string.Equals(request.Scheme, "https", StringComparison.OrdinalIgnoreCase))
-        {
-            return 443;
-        }
-        return string.Equals(request.Scheme, "http", StringComparison.OrdinalIgnoreCase) ? 80 : -1;
     }
 }

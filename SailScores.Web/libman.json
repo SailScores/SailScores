@@ -22,7 +22,7 @@
       ]
     },
     {
-      "library": "jquery@3.7.1",
+      "library": "jquery@3.8.0",
       "destination": "wwwroot/vendor/jquery"
     },
     {

@@ -23,6 +23,15 @@ public interface IRaceService
         string clubInitials,
         Guid previousRaceId,
         bool includeInactive = false);
+    // The fleet's other race on the date whose boats the race form marks; null when there's
+    // none. An edited race (raceId) keeps to its own regatta, or to club races.
+    Task<SameDayRaceViewModel> GetSameDayRaceAsync(
+        string clubInitials,
+        Guid fleetId,
+        DateTime date,
+        Guid? regattaId,
+        Guid? raceId,
+        int? order);
     Task SaveAsync(RaceWithOptionsViewModel race);
     // After SaveAsync: one for each of the race's series whose scoring system doesn't
     // define one of the race's codes.

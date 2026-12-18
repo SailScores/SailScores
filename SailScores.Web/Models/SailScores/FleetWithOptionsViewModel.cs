@@ -1,6 +1,7 @@
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SailScores.Web.Models.SailScores;
 
@@ -70,12 +71,16 @@ public class FleetWithOptionsViewModel
         IsShrs = source.IsShrs;
     }
 
+    // Display only: filled on the server for each page, with CopyOptionsFrom after a post.
+    [BindNever]
     public RegattaSummaryViewModel Regatta { get; set; }
 
     // A fleet for a regatta scored as team racing: its create page gives team racing tips.
+    [BindNever]
     public bool IsTeamRacing { get; set; }
 
     // A fleet for a regatta scored by SHRS: one per class, not one per finals fleet.
+    [BindNever]
     public bool IsShrs { get; set; }
 
     public Guid? RegattaId { get; set; }

@@ -22,6 +22,7 @@ public class TeamPageService : ITeamPageService
     public const string StageWithRaces = "Can't be deleted: it has races.";
 
     // A team racing regatta's fleet, as the regatta page shows it.
+    private const string NotTheClubsRegatta = "The regatta isn't the club's.";
     public const string TeamFleetNickName = "Teams";
 
     public TeamPageService(
@@ -176,7 +177,7 @@ public class TeamPageService : ITeamPageService
     public async Task FillEditOptionsAsync(string clubInitials, TeamEditViewModel model)
     {
         var regatta = await GetClubRegattaAsync(clubInitials, model.RegattaId)
-            ?? throw new UnauthorizedAccessException("The regatta isn't the club's.");
+            ?? throw new UnauthorizedAccessException(NotTheClubsRegatta);
         await FillEditOptionsAsync(clubInitials, regatta, model);
     }
 
@@ -195,14 +196,24 @@ public class TeamPageService : ITeamPageService
         model.BoatOptions = (await RegattaBoatsAsync(regatta, teams))
             .Select(b => Boat(b, otherTeamOf.GetValueOrDefault(b.Id), selected.Contains(b.Id)))
             // This team's boats first, then the free ones, then those on other teams.
-            .OrderBy(b => b.Selected ? 0 : b.OtherTeamName == null ? 1 : 2)
+            .OrderBy(BoatOrder)
             .ToList();
+    }
+
+    // This team's boats, then free boats, then boats on other teams.
+    private static int BoatOrder(TeamBoatViewModel boat)
+    {
+        if (boat.Selected)
+        {
+            return 0;
+        }
+        return boat.OtherTeamName == null ? 1 : 2;
     }
 
     public async Task SaveAsync(string clubInitials, TeamEditViewModel model)
     {
         var regatta = await GetClubRegattaAsync(clubInitials, model.RegattaId)
-            ?? throw new UnauthorizedAccessException("The regatta isn't the club's.");
+            ?? throw new UnauthorizedAccessException(NotTheClubsRegatta);
         if (model.Id != Guid.Empty)
         {
             var existing = await _teamService.GetTeamAsync(model.Id);
@@ -441,7 +452,7 @@ public class TeamPageService : ITeamPageService
         var postedSeriesId = input?.SeriesId;
         var postedFleetId = input?.FleetId;
         var model = await GetScheduleAsync(clubInitials, input)
-            ?? throw new UnauthorizedAccessException("The regatta isn't the club's.");
+            ?? throw new UnauthorizedAccessException(NotTheClubsRegatta);
         if (postedSeriesId is not Guid seriesId || model.SeriesId != seriesId)
         {
             throw new TeamRuleException("Choose the stage (series) for the races.");
@@ -534,7 +545,7 @@ public class TeamPageService : ITeamPageService
     {
         ArgumentNullException.ThrowIfNull(model);
         var regatta = await GetClubRegattaAsync(clubInitials, model.RegattaId)
-            ?? throw new UnauthorizedAccessException("The regatta isn't the club's.");
+            ?? throw new UnauthorizedAccessException(NotTheClubsRegatta);
         // Checked before the stage is created, so a refused setting doesn't leave a stage behind.
         // (Nothing carries from a new stage, so its carry-forward can't make a loop.)
         var stages = await StagesAsync(regatta);
@@ -645,7 +656,7 @@ public class TeamPageService : ITeamPageService
     private async Task CheckStageAsync(string clubInitials, Guid regattaId, Guid seriesId)
     {
         var regatta = await GetClubRegattaAsync(clubInitials, regattaId)
-            ?? throw new UnauthorizedAccessException("The regatta isn't the club's.");
+            ?? throw new UnauthorizedAccessException(NotTheClubsRegatta);
         if (!(await StagesAsync(regatta)).Any(s => s.Id == seriesId))
         {
             throw new UnauthorizedAccessException("The series isn't a stage of the regatta.");
@@ -731,9 +742,7 @@ public class TeamPageService : ITeamPageService
         return new TeamStageLinksViewModel
         {
             RegattaId = full.Id,
-            RegattaName = full.Name,
             RaceCount = await _teamService.GetRaceCountAsync(stage.Id),
-            RegattaPath = RegattaPath(clubInitials, full),
             NextRace = RacesToSail([stage], null).FirstOrDefault()
         };
     }

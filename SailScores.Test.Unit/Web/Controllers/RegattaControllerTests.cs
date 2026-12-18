@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AutoMapper;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using SailScores.Core.Model;
 using SailScores.Web.Controllers;
 using SailScores.Web.Models.SailScores;
+using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
 using Xunit;
 
@@ -33,6 +36,9 @@ public class RegattaControllerTests
         _regattaService.Setup(r => r.GetRegattaAsync(_regatta.Id)).ReturnsAsync(_regatta);
         _regattaService.Setup(r => r.GetBlankRegattaWithOptions(_clubId))
             .ReturnsAsync(new RegattaWithOptionsViewModel());
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string> { ["PreferredHost"] = "www.sailscores.com" })
+            .Build();
         _controller = new RegattaController(
             _regattaService.Object,
             clubService.Object,
@@ -43,7 +49,64 @@ public class RegattaControllerTests
             Mock.Of<SailScores.Core.Services.Interfaces.ICompetitorFieldService>(),
             Mock.Of<IRegattaShareService>(),
             _raceSetPageService.Object,
-            Mock.Of<ITeamPageService>());
+            Mock.Of<ITeamPageService>(),
+            new AppSettingsService(configuration));
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Scheme = "https";
+        httpContext.Request.Host = new HostString("stage.sailscores.com");
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+    }
+
+    private Regatta ClubRegatta()
+    {
+        _regatta.Name = "Nationals";
+        _regatta.UrlName = "nationals";
+        _regatta.Season = new Season { UrlName = "2026" };
+        _regatta.StartDate = new DateTime(2026, 7, 10);
+        _regatta.EndDate = new DateTime(2026, 7, 12);
+        return _regatta;
+    }
+
+    [Fact]
+    public async Task QrCode_ClubRegatta_SvgImage()
+    {
+        var regatta = ClubRegatta();
+
+        var result = await _controller.QrCode(ClubInitials, regatta.Id);
+
+        var content = Assert.IsType<ContentResult>(result);
+        Assert.Equal("image/svg+xml", content.ContentType);
+        Assert.Contains("<svg", content.Content);
+    }
+
+    // On the preferred host, so a card printed from stage opens the public site.
+    [Fact]
+    public async Task QrCard_ClubRegatta_ForThePublicRegattaPage()
+    {
+        var regatta = ClubRegatta();
+
+        var result = await _controller.QrCard(ClubInitials, regatta.Id);
+
+        var model = Assert.IsType<RegattaQrCardViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal("https://www.sailscores.com/LHYC/Regatta/2026/nationals", model.Url);
+        Assert.Equal("Nationals", model.RegattaName);
+        Assert.Contains("<svg", model.QrCodeSvg);
+    }
+
+    [Fact]
+    public async Task QrCode_AnotherClubsRegatta_NotFound()
+    {
+        var regatta = ClubRegatta();
+        regatta.ClubId = Guid.NewGuid();
+
+        Assert.IsType<NotFoundResult>(await _controller.QrCode(ClubInitials, regatta.Id));
+        Assert.IsType<NotFoundResult>(await _controller.QrCard(ClubInitials, regatta.Id));
+    }
+
+    [Fact]
+    public async Task QrCode_MissingRegatta_NotFound()
+    {
+        Assert.IsType<NotFoundResult>(await _controller.QrCode(ClubInitials, Guid.NewGuid()));
     }
 
     private RegattaWithOptionsViewModel ChangeScoring(bool heatsLost)

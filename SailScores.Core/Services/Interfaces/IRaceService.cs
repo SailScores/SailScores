@@ -33,6 +33,18 @@ namespace SailScores.Core.Services
             DateTime? raceDate,
             Guid fleetId);
         Task<int> GetNewRaceNumberAsync(Guid clubId, Guid fleetId, DateTime? date, Guid? regattaId);
+
+        // The fleet's other race on the date whose boats a race form marks: for a new race
+        // (raceId null) the day's last; for a race being edited, the one before its order, or
+        // the one after when it's the day's first. Only Raced or Preliminary races with results,
+        // in the same regatta, or outside any regatta for a club race. Null when there's none.
+        Task<SameDayRace> GetSameDayRaceAsync(
+            Guid clubId,
+            Guid fleetId,
+            DateTime date,
+            Guid? regattaId,
+            Guid? raceId = null,
+            int? order = null);
         Task<Season> GetMostRecentRaceSeasonAsync(Guid clubId);
         Task<bool> HasRacesAsync(Guid clubId);
         Task<IList<Guid>> GetStatsExcludedRaces(Guid clubId, Guid seasonId);

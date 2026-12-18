@@ -68,11 +68,10 @@ BEGIN
         ('RDG', NULL, NULL), ('RDGAve', NULL, NULL), ('TIE', NULL, NULL);
 
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     SELECT NEWID(), sc.[Name], sc.[Description], sc.[PreserveResult], sc.[Discardable], sc.[Started],
-        COALESCE(f.[FormulaValue], sc.[FormulaValue]),
         COALESCE(CAST(f.[FormulaValue] AS DECIMAL(18, 3)), sc.[FormulaValue_Decimal]),
         sc.[AdjustOtherScores], sc.[CameToStart], sc.[Finished],
         COALESCE(f.[Formula], sc.[Formula]), sc.[ScoreLike], sc.[CountAsParticipation],
@@ -83,11 +82,11 @@ BEGIN
 
     -- RDGAveP: redress, the average of the races before this one.
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     SELECT NEWID(), 'RDGAveP', 'Redress: average of previous races', sc.[PreserveResult],
-        sc.[Discardable], sc.[Started], sc.[FormulaValue], sc.[FormulaValue_Decimal],
+        sc.[Discardable], sc.[Started], sc.[FormulaValue_Decimal],
         sc.[AdjustOtherScores], sc.[CameToStart], sc.[Finished], 'AVE P', NULL,
         sc.[CountAsParticipation], sc.[IncludeInAverage], @SystemId
     FROM [ScoreCodes] sc

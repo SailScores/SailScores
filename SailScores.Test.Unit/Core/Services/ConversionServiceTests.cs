@@ -97,5 +97,18 @@ namespace SailScores.Test.Unit.Core.Services
             Assert.Throws<InvalidOperationException>(
                 () => _service.Convert("10", "Celsius", "MPH"));
         }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t")]
+        public void Convert_MissingUnits_ThrowsArgumentException(string units)
+        {
+            var sourceError = Assert.ThrowsAny<ArgumentException>(() => _service.Convert(1m, units, "Celsius"));
+            var destinationError = Assert.ThrowsAny<ArgumentException>(() => _service.Convert(1m, "Kelvin", units));
+
+            Assert.Equal("sourceUnits", sourceError.ParamName);
+            Assert.Equal("destinationUnits", destinationError.ParamName);
+        }
     }
 }

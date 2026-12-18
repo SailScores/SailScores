@@ -101,6 +101,11 @@ namespace SailScores.Core.Services
         public async Task<IList<String>> GetSavingSeasonErrors(Season season)
         {
             var errors = new List<String>();
+            // A season may start and end on the same day.
+            if (season.End < season.Start)
+            {
+                errors.Add("The season must end on or after the day it starts.");
+            }
             var existingSeasons = _dbContext.Seasons.Where(s =>
                 s.ClubId == season.ClubId);
             if (await existingSeasons.AnyAsync(s =>

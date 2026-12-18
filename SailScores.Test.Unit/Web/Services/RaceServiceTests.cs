@@ -639,29 +639,6 @@ public class RaceServiceTests
     }
 
     [Fact]
-    public async Task GetNextRaceWithOptions_ScoreCodes_ExcludesOnlyDnc()
-    {
-        var club = SetupClubForNextRace();
-        var finisher = Guid.NewGuid();
-        var didNotFinish = Guid.NewGuid();
-        var volunteer = Guid.NewGuid();
-        var didNotCome = Guid.NewGuid();
-        var previous = MakePreviousRace(club.Id);
-        previous.Scores = new List<Score>
-        {
-            new() { CompetitorId = finisher, Place = 1 },
-            new() { CompetitorId = didNotFinish, Code = "DNF" },
-            new() { CompetitorId = volunteer, Code = "RC" },
-            new() { CompetitorId = didNotCome, Code = "DNC" }
-        };
-        SetupPreviousRace(previous);
-
-        var result = await _service.GetNextRaceWithOptions("TEST", previous.Id);
-
-        Assert.Equal(new[] { finisher, didNotFinish, volunteer }, result.PreviousRaceCompetitorIds);
-    }
-
-    [Fact]
     public async Task GetNextRaceWithOptions_RegattaRace_CarriesRegattaAndFleet()
     {
         var club = SetupClubForNextRace();
@@ -825,14 +802,12 @@ public class RaceServiceTests
         var race = new RaceWithOptionsViewModel
         {
             PreviousRaceId = previous.Id,
-            PreviousRaceCompetitorIds = new List<Guid> { Guid.NewGuid() },
             PreviousRaceFleetId = Guid.NewGuid()
         };
 
         var result = await _service.FixupRaceWithOptions("TEST", race);
 
         Assert.Equal(previous.Id, result.PreviousRaceId);
-        Assert.Equal(new[] { competitorId }, result.PreviousRaceCompetitorIds);
         Assert.Equal(fleet.Id, result.PreviousRaceFleetId);
     }
 
@@ -848,7 +823,6 @@ public class RaceServiceTests
         var result = await _service.FixupRaceWithOptions("TEST", race);
 
         Assert.Null(result.PreviousRaceId);
-        Assert.Null(result.PreviousRaceCompetitorIds);
         Assert.Null(result.PreviousRaceFleetId);
     }
 
@@ -894,6 +868,73 @@ public class RaceServiceTests
         _coreSeasonServiceMock.Verify(s => s.SaveNew(It.IsAny<Season>()), Times.Never);
         _coreRaceServiceMock.Verify(
             s => s.SaveAsync(It.Is<SailScores.Api.Dtos.RaceDto>(dto => dto.Date == raceDate.Date)), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetSameDayRaceAsync_NewRace_PassesRegattaAndReturnsRace()
+    {
+        var clubId = SetupClubId();
+        var fleetId = Guid.NewGuid();
+        var regattaId = Guid.NewGuid();
+        var day = new DateTime(2026, 7, 4);
+        var boat = Guid.NewGuid();
+        _coreRaceServiceMock
+            .Setup(s => s.GetSameDayRaceAsync(clubId, fleetId, day, regattaId, null, null))
+            .ReturnsAsync(new SameDayRace { Id = Guid.NewGuid(), Order = 3, CompetitorIds = new List<Guid> { boat } });
+
+        var result = await _service.GetSameDayRaceAsync("TEST", fleetId, day, regattaId, null, null);
+
+        Assert.Equal(3, result.RaceNumber);
+        Assert.Equal(new[] { boat }, result.CompetitorIds);
+    }
+
+    [Fact]
+    public async Task GetSameDayRaceAsync_EditedRace_UsesRacesOwnRegatta()
+    {
+        var clubId = SetupClubId();
+        var race = MakePreviousRace(clubId);
+        var regatta = new Regatta { Id = Guid.NewGuid() };
+        _coreRaceServiceMock.Setup(s => s.GetRaceAsync(race.Id)).ReturnsAsync(race);
+        _coreRegattaServiceMock.Setup(s => s.GetRegattaForRace(race.Id)).ReturnsAsync(regatta);
+        var fleetId = Guid.NewGuid();
+
+        await _service.GetSameDayRaceAsync("TEST", fleetId, race.Date.Value, Guid.NewGuid(), race.Id, 2);
+
+        _coreRaceServiceMock.Verify(s => s.GetSameDayRaceAsync(
+            clubId, fleetId, race.Date.Value, regatta.Id, race.Id, 2));
+    }
+
+    [Fact]
+    public async Task GetSameDayRaceAsync_EditedRaceFromAnotherClub_ReturnsNull()
+    {
+        SetupClubId();
+        var otherClubRace = MakePreviousRace(Guid.NewGuid());
+        _coreRaceServiceMock.Setup(s => s.GetRaceAsync(otherClubRace.Id)).ReturnsAsync(otherClubRace);
+
+        var result = await _service.GetSameDayRaceAsync(
+            "TEST", Guid.NewGuid(), DateTime.Today, null, otherClubRace.Id, null);
+
+        Assert.Null(result);
+        _coreRaceServiceMock.Verify(s => s.GetSameDayRaceAsync(
+            It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<Guid?>(),
+            It.IsAny<Guid?>(), It.IsAny<int?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetSameDayRaceAsync_NoRace_ReturnsNull()
+    {
+        SetupClubId();
+
+        var result = await _service.GetSameDayRaceAsync("TEST", Guid.NewGuid(), DateTime.Today, null, null, null);
+
+        Assert.Null(result);
+    }
+
+    private Guid SetupClubId()
+    {
+        var clubId = Guid.NewGuid();
+        _clubServiceMock.Setup(s => s.GetClubId("TEST")).ReturnsAsync(clubId);
+        return clubId;
     }
 
     private Club SetupClubForNextRace()

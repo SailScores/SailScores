@@ -56,7 +56,7 @@ public class AnnouncementControllerTests
             userManagerMock.Object,
             new Mock<IHtmlSanitizer>().Object,
             new Mock<IMapper>().Object,
-            new RedirectHelper());
+            ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock
             .Setup(u => u.IsLocalUrl(It.IsAny<string>()))

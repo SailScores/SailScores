@@ -7,6 +7,7 @@ using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring.RaceSets;
 using SailScores.Core.Services;
+using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using Xunit;
 
@@ -764,10 +765,57 @@ public class RaceSetPageServiceTests
         _series.FleetId = fleet.Id;
         _clubService.Setup(c => c.GetAllFleets(_clubId)).ReturnsAsync(new List<Fleet> { fleet });
         _regattaService.Setup(r => r.GetRegattaForSeriesAsync(_series.Id))
-            .ReturnsAsync(new Regatta { UrlName = "nationals", Season = new Season { UrlName = "2026" } });
+            .ReturnsAsync(new Regatta { Name = "Nationals", UrlName = "nationals", Season = new Season { UrlName = "2026" } });
 
         var model = await _service.GetIndexAsync(ClubInitials, _series.Id);
 
         Assert.Equal("/LHYC/Regatta/2026/nationals#laser-radial", model.SeriesPath);
+        Assert.Equal("Nationals", model.RegattaName);
+    }
+
+    [Fact]
+    public async Task GetIndexAsync_ClubSeries_NoRegattaName()
+    {
+        var model = await _service.GetIndexAsync(ClubInitials, _series.Id);
+
+        Assert.Null(model.RegattaName);
+    }
+
+    // Older regatta series have no type, so an untyped series looks for its regatta.
+    [Theory]
+    [InlineData(SeriesType.Regatta)]
+    [InlineData(SeriesType.Unknown)]
+    public async Task GetRegattaLinkAsync_SeriesInARegatta_LinksToTheRegattaPage(SeriesType type)
+    {
+        _series.Type = type;
+        _regattaService.Setup(r => r.GetRegattaForSeriesAsync(_series.Id)).ReturnsAsync(new Regatta
+        {
+            ClubId = _clubId, Name = "Nationals", UrlName = "nationals", Season = new Season { UrlName = "2026" }
+        });
+
+        var link = await _service.GetRegattaLinkAsync(ClubInitials, _series);
+
+        Assert.Equal(new RegattaLinkViewModel("Nationals", "/LHYC/Regatta/2026/nationals"), link);
+    }
+
+    [Fact]
+    public async Task GetRegattaLinkAsync_ClubSeries_NoLinkWithoutLookingUp()
+    {
+        _series.Type = SeriesType.Standard;
+
+        var link = await _service.GetRegattaLinkAsync(ClubInitials, _series);
+
+        Assert.Null(link);
+        _regattaService.Verify(r => r.GetRegattaForSeriesAsync(It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetRegattaLinkAsync_AnotherClubsRegatta_NoLink()
+    {
+        _series.Type = SeriesType.Regatta;
+        _regattaService.Setup(r => r.GetRegattaForSeriesAsync(_series.Id))
+            .ReturnsAsync(new Regatta { ClubId = Guid.NewGuid(), Name = "Nationals" });
+
+        Assert.Null(await _service.GetRegattaLinkAsync(ClubInitials, _series));
     }
 }

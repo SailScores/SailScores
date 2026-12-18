@@ -17,6 +17,7 @@ feature on, and a provider is only registered (and its button only appears) when
    - [Microsoft Account](#microsoft-account)
    - [Apple (Sign in with Apple)](#apple-sign-in-with-apple)
    - [Facebook](#facebook)
+   - [Sign-in button logos](#sign-in-button-logos)
 3. [Redirect / callback URLs per environment](#redirect--callback-urls-per-environment)
 4. [How to switch between environments](#how-to-switch-between-environments)
 5. [Testing authentication](#testing-authentication)
@@ -266,19 +267,65 @@ password-reset emails to relay addresses are dropped.
 
 ### Facebook
 
-Not planned for SailScores: the code supports it, but leave `Authentication:Facebook:AppId`
-empty so the button doesn't appear. For reference:
+#### Register the application
 
 1. Go to [Facebook Developers → My Apps](https://developers.facebook.com/apps).
-2. Create an app (or use an existing one) of type **Consumer** or **None**.
+2. Create an app of type **Consumer**.
 3. Add the **Facebook Login** product.
 4. Under **Facebook Login → Settings**, add Valid OAuth Redirect URIs
    (see table below).
-5. Under **App Settings → Basic**, note the **App ID** and **App Secret**.
-6. Request the `email` and `public_profile` permissions.
-7. Set the app to **Live** mode so real users (not just test accounts) can log in.
+5. Under **App Settings → Basic**, copy the **App ID** and **App Secret**, and fill in what
+   Facebook needs before the app can go live:
+   - **Privacy Policy URL:** `https://www.sailscores.com/Home/Privacy`
+   - **User data deletion:** choose the instructions URL and give
+     `https://www.sailscores.com/Home/Privacy#deleting-your-data`. That section explains
+     removing the Facebook link (My Account > External logins) and asking for deletion by
+     email.
+   - App icon and category.
+6. Under **App Review → Permissions and Features**, check that `email` and `public_profile`
+   have standard access. They need no review.
+7. Switch the app from **Development** to **Live** mode. In Development mode only people
+   with a role on the app (admins, developers, testers) can sign in, which is useful for
+   trying it on stage first.
 
-Facebook sends no `email_verified` claim, so its email is never treated as verified.
+#### Settings
+
+| Setting | Value |
+|---|---|
+| `Authentication:Facebook:AppId` | App ID |
+| `Authentication:Facebook:AppSecret` | App Secret |
+
+#### Claim mapping
+
+The handler asks the Graph API for `first_name`, `last_name` and `email`
+(`Startup.ConfigureExternalAuthentication`).
+
+| Facebook field | ASP.NET Core ClaimType |
+|---|---|
+| `email` | `ClaimTypes.Email` |
+| `first_name` | `ClaimTypes.GivenName` |
+| `last_name` | `ClaimTypes.Surname` |
+
+Facebook sends no `email_verified` claim, so its email is never treated as verified: a new
+account's address is confirmed by email. An account made with a phone number may have no
+email at all; the user then types one on the new-account page.
+
+---
+
+### Sign-in button logos
+
+All four buttons are white with a gray outline, each with its provider's own logo file in
+`SailScores.Web/wwwroot/images/`. Providers check these at app review, so don't swap a logo
+for an icon font or recolor it.
+
+| Provider | File | Source |
+|---|---|---|
+| Google | `google-logo.png` | The "G" cut, at its own size, from the icon-only Light button (PNG @4x) in Google's [sign-in assets](https://developers.google.com/identity/branding-guidelines). The SVG there draws its colors with embedded HTML, which Safari may not show in an image. |
+| Microsoft | none | Drawn in CSS: the four colored squares. |
+| Apple | `sign-in-with-apple-logo.svg` | Unchanged from Apple Design Resources. |
+| Facebook | `facebook-logo.png` | The primary logo from Meta's [brand asset pack](https://www.meta.com/brand/resources/facebook/logo/), scaled to 96px. Meta allows only the whole circle, never the bare "f", at least 16px wide. |
+
+The Google and Apple files have white backgrounds, so those buttons stay white on hover.
 
 ---
 
@@ -302,6 +349,7 @@ Full example for production:
 https://www.sailscores.com/signin-google
 https://www.sailscores.com/signin-microsoft
 https://www.sailscores.com/signin-apple
+https://www.sailscores.com/signin-facebook
 ```
 
 ---
@@ -346,9 +394,10 @@ User Secrets with the staging provider credentials.
 
 ### Testing each provider locally
 
-#### Google & Microsoft (localhost)
+#### Google, Microsoft & Facebook (localhost)
 
-These providers allow `localhost` redirect URIs. Add
+These providers allow `localhost` redirect URIs. A Facebook app in Development mode signs in
+only people with a role on it. Add
 `https://localhost:5001/signin-<provider>` to the respective developer portal,
 set credentials in User Secrets, and run:
 

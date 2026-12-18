@@ -59,11 +59,11 @@ BEGIN
     VALUES (@SystemId, @AccessClubId);
 
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     SELECT NEWID(), sc.[Name], sc.[Description], sc.[PreserveResult], sc.[Discardable], sc.[Started],
-        sc.[FormulaValue], sc.[FormulaValue_Decimal], sc.[AdjustOtherScores], sc.[CameToStart],
+        sc.[FormulaValue_Decimal], sc.[AdjustOtherScores], sc.[CameToStart],
         sc.[Finished], sc.[Formula], sc.[ScoreLike], sc.[CountAsParticipation], sc.[IncludeInAverage], @SystemId
     FROM [ScoreCodes] sc
     WHERE sc.[ScoringSystemId] = @SourceSystemId
@@ -71,29 +71,29 @@ BEGIN
 
     -- The club's answer: DNF, RET and DSQ score the starters + 1.
     UPDATE [ScoreCodes]
-    SET [Formula] = 'STR+', [FormulaValue] = 1, [FormulaValue_Decimal] = 1
+    SET [Formula] = 'STR+', [FormulaValue_Decimal] = 1
     WHERE [ScoringSystemId] = @SystemId AND [Name] IN ('DNF', 'RET', 'DSQ');
 
     -- The club's answer: a DNS is a DNP.
     UPDATE [ScoreCodes]
     SET [Description] = 'Did not start: scored the average finish, like DNP',
-        [Formula] = 'AVE', [FormulaValue] = 1, [FormulaValue_Decimal] = 1,
+        [Formula] = 'AVE', [FormulaValue_Decimal] = 1,
         [Started] = 0, [CameToStart] = 0, [AdjustOtherScores] = 0, [CountAsParticipation] = 0
     WHERE [ScoringSystemId] = @SystemId AND [Name] = 'DNS';
 
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     VALUES
         (NEWID(), 'DNP', 'Did not participate: scored the average finish',
-         0, 1, 0, 1, 1, 0, 0, 0, 'AVE', NULL, 0, NULL, @SystemId),
+         0, 1, 0, 1, 0, 0, 0, 'AVE', NULL, 0, NULL, @SystemId),
         (NEWID(), 'EXC', 'Excused absence (committee boat duty or off-the-lake regatta): scored the average finish',
-         0, 1, 0, NULL, NULL, 0, 0, 0, 'AVE', NULL, 1, NULL, @SystemId),
+         0, 1, 0, NULL, 0, 0, 0, 'AVE', NULL, 1, NULL, @SystemId),
         (NEWID(), 'BKD', 'Breakdown throw-out: scored the average finish',
-         0, 1, 1, NULL, NULL, 0, 1, 0, 'AVE', NULL, 1, NULL, @SystemId),
+         0, 1, 1, NULL, 0, 1, 0, 'AVE', NULL, 1, NULL, @SystemId),
         (NEWID(), 'TLE', 'Did not finish within the time limit: boats that finished, plus two',
-         0, 1, 1, 2, 2, 1, 1, 0, 'FIN+', NULL, NULL, NULL, @SystemId);
+         0, 1, 1, 2, 1, 1, 0, 'FIN+', NULL, NULL, NULL, @SystemId);
 
     -- One breakdown throw-out per series: later ones score as RET.
     INSERT INTO [ScoreCodeGroups]

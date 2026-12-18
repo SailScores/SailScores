@@ -154,29 +154,49 @@ public static class HmsDivision
         {
             var xr = records?.GetValueOrDefault(x) ?? [];
             var yr = records?.GetValueOrDefault(y) ?? [];
-            var xPlaces = xr.Where(r => r.Place > 0).Select(r => r.Place.Value).Order().ToList();
-            var yPlaces = yr.Where(r => r.Place > 0).Select(r => r.Place.Value).Order().ToList();
-            for (int i = 0; i < Math.Max(xPlaces.Count, yPlaces.Count); i++)
-            {
-                int xp = i < xPlaces.Count ? xPlaces[i] : int.MaxValue;
-                int yp = i < yPlaces.Count ? yPlaces[i] : int.MaxValue;
-                if (xp != yp)
-                {
-                    return xp < yp ? -1 : 1;
-                }
-            }
-            for (int i = Math.Max(xr.Count, yr.Count) - 1; i >= 0; i--)
-            {
-                decimal xs = i < xr.Count ? xr[i].Points ?? decimal.MaxValue : decimal.MaxValue;
-                decimal ys = i < yr.Count ? yr[i].Points ?? decimal.MaxValue : decimal.MaxValue;
-                if (xs != ys)
-                {
-                    return xs < ys ? -1 : 1;
-                }
-            }
-            return 0;
+            int byPlaces = CompareByPlaces(xr, yr);
+            return byPlaces != 0 ? byPlaces : CompareByLastDifferentRace(xr, yr);
         };
     }
+
+    // The most first places, then second places and so on; a missing place loses.
+    private static int CompareByPlaces(
+        IReadOnlyList<(int? Place, decimal? Points)> xr,
+        IReadOnlyList<(int? Place, decimal? Points)> yr)
+    {
+        var xPlaces = xr.Where(r => r.Place > 0).Select(r => r.Place.Value).Order().ToList();
+        var yPlaces = yr.Where(r => r.Place > 0).Select(r => r.Place.Value).Order().ToList();
+        for (int i = 0; i < Math.Max(xPlaces.Count, yPlaces.Count); i++)
+        {
+            int xp = i < xPlaces.Count ? xPlaces[i] : int.MaxValue;
+            int yp = i < yPlaces.Count ? yPlaces[i] : int.MaxValue;
+            if (xp != yp)
+            {
+                return xp < yp ? -1 : 1;
+            }
+        }
+        return 0;
+    }
+
+    // The better score in the last race in which they differ; a missing score loses.
+    private static int CompareByLastDifferentRace(
+        IReadOnlyList<(int? Place, decimal? Points)> xr,
+        IReadOnlyList<(int? Place, decimal? Points)> yr)
+    {
+        for (int i = Math.Max(xr.Count, yr.Count) - 1; i >= 0; i--)
+        {
+            decimal xs = PointsAt(xr, i);
+            decimal ys = PointsAt(yr, i);
+            if (xs != ys)
+            {
+                return xs < ys ? -1 : 1;
+            }
+        }
+        return 0;
+    }
+
+    private static decimal PointsAt(IReadOnlyList<(int? Place, decimal? Points)> record, int i) =>
+        i < record.Count ? record[i].Points ?? decimal.MaxValue : decimal.MaxValue;
 
     // A heat's order of finishing places: places, then codes in HMS order, then other results
     // without a place.
@@ -371,15 +391,22 @@ public static class HmsDivision
             : options[0];
     }
 
-    private static DivisionProposal NoDivision(HmsSchedule? schedule, int boats) => new()
+    private static DivisionProposal NoDivision(HmsSchedule? schedule, int boats) =>
+        new() { Problem = NoDivisionProblem(schedule, boats) };
+
+    private static string NoDivisionProblem(HmsSchedule? schedule, int boats)
     {
-        Problem = boats == 0
-            ? "There are no boats to divide."
-            : schedule is HmsSchedule s
-                ? $"Schedule {s} doesn't list {boats} boats."
-                : $"{boats} boats is more than the rules allow ({HmsSchedules.MaxBoats}, "
-                    + $"{HmsSchedules.MaxHeats} heats of {HmsSchedules.MaxBoatsPerHeat})."
-    };
+        if (boats == 0)
+        {
+            return "There are no boats to divide.";
+        }
+        if (schedule is HmsSchedule s)
+        {
+            return $"Schedule {s} doesn't list {boats} boats.";
+        }
+        return $"{boats} boats is more than the rules allow ({HmsSchedules.MaxBoats}, "
+            + $"{HmsSchedules.MaxHeats} heats of {HmsSchedules.MaxBoatsPerHeat}).";
+    }
 
     private static int CodeRank(string code)
     {

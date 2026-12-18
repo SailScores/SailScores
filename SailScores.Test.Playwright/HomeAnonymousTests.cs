@@ -42,7 +42,8 @@ public class HomeAnonymousTests : PageTest
         await Expect(aboutHeading).ToBeVisibleAsync(); // auto-waits for visibility
 
         await Page.Locator("a:has-text('News')").ClickAsync();
-        var newsHeading = Page.Locator("//h5[contains(.,'Something feels different')]");
+        // Older posts are collapsed: their summary line shows, not the heading inside.
+        var newsHeading = Page.Locator("//summary[contains(.,'Something feels different')]");
         await Expect(newsHeading).ToBeVisibleAsync(); // auto-waits for visibility
     }
 

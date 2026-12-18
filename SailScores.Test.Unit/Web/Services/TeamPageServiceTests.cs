@@ -358,8 +358,7 @@ public class TeamPageServiceTests
 
         var links = await _service.GetStageLinksAsync(_clubId, ClubInitials, _series);
 
-        Assert.Equal("Team Regatta", links.RegattaName);
-        Assert.Equal($"/{ClubInitials}/Regatta/2026/team-regatta", links.RegattaPath);
+        Assert.Equal(_regatta.Id, links.RegattaId);
         Assert.Equal(next.RaceId, links.NextRace.RaceId);
     }
 

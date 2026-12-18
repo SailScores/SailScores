@@ -113,9 +113,7 @@ namespace SailScores.Core.Services
             var options = Enumerable.Range(1, Math.Min(RaceSetService.MaxStarts, Math.Max(Math.Max(needed + 1, existing), 2)))
                 .Where(n => n == 1 || n <= boats.Count)
                 .ToList();
-            int heats = choices.Heats is int asked && options.Contains(asked)
-                ? asked
-                : existing > 0 && options.Contains(existing) ? existing : needed;
+            int heats = FirstOffered(options, needed, choices.Heats, existing);
             var proposal = boats.Count == 0
                 ? new ShrsDivisionProposal { Problem = "The fleet has no active boats." }
                 : ShrsMovement.Seed(order, heats);
@@ -174,9 +172,7 @@ namespace SailScores.Core.Services
                 ? new List<ShrsMovementMethod> { ShrsMovementMethod.Table, ShrsMovementMethod.OddEven }
                 : new List<ShrsMovementMethod> { ShrsMovementMethod.Table };
             var stored = ShrsEvent.Movement(raceSets);
-            var method = choices.Method is ShrsMovementMethod asked && methods.Contains(asked)
-                ? asked
-                : methods.Contains(stored) ? stored : ShrsMovementMethod.Table;
+            var method = FirstOffered(methods, ShrsMovementMethod.Table, choices.Method, stored);
             var proposal = ShrsMovement.Propose(heatsBefore, method, newBoats);
 
             var before = new Dictionary<Guid, ShrsBefore>();
@@ -270,21 +266,7 @@ namespace SailScores.Core.Services
             var keep = new Dictionary<Guid, IReadOnlySet<int>>();
             foreach (var competitor in results?.CalculatedScores ?? [])
             {
-                var scores = new List<ShrsRaceScore>();
-                var kept = new HashSet<int>();
-                for (int i = 0; i < complete.Count; i++)
-                {
-                    var score = competitor.Scores?.FirstOrDefault(s => s.RaceId == complete[i].Id);
-                    if (score == null)
-                    {
-                        continue;
-                    }
-                    scores.Add(new ShrsRaceScore(i + 1, score.StartName, score.ScoreValue, false));
-                    if (!String.IsNullOrWhiteSpace(score.Code) && nonDiscardable.Contains(score.Code.Trim()))
-                    {
-                        kept.Add(i + 1);
-                    }
-                }
+                var (scores, kept) = QualifyingRecord(competitor, complete, nonDiscardable);
                 if (scores.Count > 0)
                 {
                     records[competitor.CompetitorId] = scores;
@@ -335,11 +317,62 @@ namespace SailScores.Core.Services
             };
         }
 
+        // One boat's scores in the completed qualifying races (numbered from 1), and the races
+        // whose score can't be discarded.
+        private static (List<ShrsRaceScore> Scores, HashSet<int> Kept) QualifyingRecord(
+            FlatModel.FlatSeriesScore competitor, IList<RaceSet> complete, HashSet<string> nonDiscardable)
+        {
+            var scores = new List<ShrsRaceScore>();
+            var kept = new HashSet<int>();
+            for (int i = 0; i < complete.Count; i++)
+            {
+                var score = competitor.Scores?.FirstOrDefault(s => s.RaceId == complete[i].Id);
+                if (score == null)
+                {
+                    continue;
+                }
+                scores.Add(new ShrsRaceScore(i + 1, score.StartName, score.ScoreValue, false));
+                if (!String.IsNullOrWhiteSpace(score.Code) && nonDiscardable.Contains(score.Code.Trim()))
+                {
+                    kept.Add(i + 1);
+                }
+            }
+            return (scores, kept);
+        }
+
+        private const string RacesChanged = "The races changed while you were dividing. Reload the page and try again.";
+
+        // What every confirm step needs: the series, the scorer's division, the race date and
+        // who made it.
+        private sealed record Confirming(Guid SeriesId, ShrsDivisionConfirmation Confirmation,
+            List<List<Guid>> Heats, DateTime Date, string UpdatedBy);
+
         public async Task<Guid> ConfirmAsync(Guid seriesId, ShrsDivisionConfirmation confirmation, string updatedBy)
         {
             ArgumentNullException.ThrowIfNull(confirmation);
             var heats = (confirmation.Heats ?? []).Select(h => (h ?? []).ToList()).ToList();
-            var word = confirmation.Kind == ShrsDivisionKind.Finals ? "fleet" : "heat";
+            CheckHeats(heats, confirmation.Kind == ShrsDivisionKind.Finals ? "fleet" : "heat");
+
+            var raceSets = (await _raceSetService.GetRaceSetsAsync(seriesId).ConfigureAwait(false) ?? [])
+                .OrderBy(rs => rs.Number).ToList();
+            if (raceSets.Any(ShrsEvent.IsFinal))
+            {
+                throw new RaceSetRuleException("The finals have started. Add each finals race on the races and heats page.");
+            }
+            var qualifying = raceSets.Where(rs => !ShrsEvent.IsFinal(rs)).ToList();
+            var date = confirmation.Date == default ? DateTime.Today : confirmation.Date;
+            var confirming = new Confirming(seriesId, confirmation, heats, date, updatedBy);
+
+            var (raceSetId, reason) = confirmation.Kind == ShrsDivisionKind.Finals
+                ? (await CreateFinalsAsync(confirming, qualifying).ConfigureAwait(false), RaceEntryReason.Divided)
+                : await ConfirmQualifyingAsync(confirming, qualifying).ConfigureAwait(false);
+
+            await SetDivisionEntriesAsync(raceSetId, heats, reason).ConfigureAwait(false);
+            return raceSetId;
+        }
+
+        private static void CheckHeats(List<List<Guid>> heats, string word)
+        {
             if (heats.Count < 1 || heats.Count > RaceSetService.MaxStarts)
             {
                 throw new RaceSetRuleException($"A race needs 1 to {RaceSetService.MaxStarts} {word}s.");
@@ -353,82 +386,92 @@ namespace SailScores.Core.Services
             {
                 throw new RaceSetRuleException($"A boat is in more than one {word}.");
             }
+        }
 
-            var raceSets = (await _raceSetService.GetRaceSetsAsync(seriesId).ConfigureAwait(false) ?? [])
-                .OrderBy(rs => rs.Number).ToList();
-            if (raceSets.Any(ShrsEvent.IsFinal))
-            {
-                throw new RaceSetRuleException("The finals have started. Add each finals race on the races and heats page.");
-            }
-            var qualifying = raceSets.Where(rs => !ShrsEvent.IsFinal(rs)).ToList();
+        // The finals RaceSet, one start per fleet, Gold first.
+        private async Task<Guid> CreateFinalsAsync(Confirming confirming, List<RaceSet> qualifying)
+        {
+            var confirmation = confirming.Confirmation;
+            var last = qualifying.LastOrDefault(IsComplete)
+                ?? throw new RaceSetRuleException("Complete a qualifying race before dividing into finals.");
+            var fleetId = Heats(last).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId
+                ?? throw new RaceSetRuleException("Choose the fleet for the finals.");
+            var starts = confirming.Heats.Select((_, i) => new RaceSetStart(ShrsFinals.FleetName(i + 1), i + 1)).ToList();
+            return await _raceSetService.CreateWithStartsAsync(confirming.SeriesId, starts, fleetId, confirming.Date,
+                new RaceSetSettings { HeatScoring = HeatScoring.Separately, Stage = RaceSetStage.Final },
+                confirmation.RaceSetLabel, confirmation.StartLabel, confirming.UpdatedBy).ConfigureAwait(false);
+        }
+
+        // A qualifying race: the next one resized to the division's heats, or a new one (Race 1,
+        // or a race planned after the last), saved with its movement method.
+        private async Task<(Guid RaceSetId, RaceEntryReason Reason)> ConfirmQualifyingAsync(
+            Confirming confirming, List<RaceSet> qualifying)
+        {
+            var confirmation = confirming.Confirmation;
             var (target, from) = TargetAndFrom(qualifying);
-            var date = confirmation.Date == default ? DateTime.Today : confirmation.Date;
+            bool seeding = confirmation.Kind == ShrsDivisionKind.Seeding;
+            bool planned = confirmation.Kind == ShrsDivisionKind.Planned;
+            if (planned)
+            {
+                // A new race after the last, with its fleet and heat names.
+                if (!CanPlanAhead(qualifying))
+                {
+                    throw new RaceSetRuleException(RacesChanged);
+                }
+                (target, from) = (null, qualifying[^1]);
+            }
+            else if (seeding != (from == null))
+            {
+                throw new RaceSetRuleException(RacesChanged);
+            }
 
             Guid raceSetId;
-            RaceEntryReason reason;
-            if (confirmation.Kind == ShrsDivisionKind.Finals)
+            if (target != null)
             {
-                var last = qualifying.LastOrDefault(IsComplete)
-                    ?? throw new RaceSetRuleException("Complete a qualifying race before dividing into finals.");
-                var fleetId = Heats(last).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId
-                    ?? throw new RaceSetRuleException("Choose the fleet for the finals.");
-                var starts = heats.Select((_, i) => new RaceSetStart(ShrsFinals.FleetName(i + 1), i + 1)).ToList();
-                raceSetId = await _raceSetService.CreateWithStartsAsync(seriesId, starts, fleetId, date,
-                    new RaceSetSettings { HeatScoring = HeatScoring.Separately, Stage = RaceSetStage.Final },
-                    confirmation.RaceSetLabel, confirmation.StartLabel, updatedBy).ConfigureAwait(false);
-                reason = RaceEntryReason.Divided;
+                raceSetId = target.Id;
+                await _raceSetService.ResizeStartsAsync(raceSetId, confirming.Heats.Count, confirmation.RaceSetLabel,
+                    confirmation.StartLabel, confirming.UpdatedBy).ConfigureAwait(false);
             }
             else
             {
-                bool seeding = confirmation.Kind == ShrsDivisionKind.Seeding;
-                bool planned = confirmation.Kind == ShrsDivisionKind.Planned;
-                if (planned)
-                {
-                    // A new race after the last, with its fleet and heat names.
-                    if (!CanPlanAhead(qualifying))
-                    {
-                        throw new RaceSetRuleException("The races changed while you were dividing. Reload the page and try again.");
-                    }
-                    (target, from) = (null, qualifying[^1]);
-                }
-                else if (seeding != (from == null))
-                {
-                    throw new RaceSetRuleException("The races changed while you were dividing. Reload the page and try again.");
-                }
-                if (target != null)
-                {
-                    raceSetId = target.Id;
-                    await _raceSetService.ResizeStartsAsync(raceSetId, heats.Count, confirmation.RaceSetLabel,
-                        confirmation.StartLabel, updatedBy).ConfigureAwait(false);
-                }
-                else
-                {
-                    var fleetId = seeding
-                        ? confirmation.FleetId
-                        : Heats(from).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId;
-                    if (fleetId == null)
-                    {
-                        throw new RaceSetRuleException("Choose the fleet for the heats.");
-                    }
-                    var series = await _seriesService.GetOneSeriesAsync(seriesId).ConfigureAwait(false);
-                    var system = series == null ? null
-                        : await _scoringService.GetScoringSystemFromCacheAsync(series).ConfigureAwait(false);
-                    var names = QualifyingHeatNames(null, system, heats.Count, from == null ? null : Heats(from));
-                    var starts = names.Select((name, i) => new RaceSetStart(name, i + 1)).ToList();
-                    raceSetId = await _raceSetService.CreateWithStartsAsync(seriesId, starts, fleetId.Value, date,
-                        new RaceSetSettings { HeatScoring = HeatScoring.Separately, Stage = RaceSetStage.Qualifying },
-                        confirmation.RaceSetLabel, confirmation.StartLabel, updatedBy).ConfigureAwait(false);
-                }
-                var raceSet = await _raceSetService.GetRaceSetAsync(raceSetId).ConfigureAwait(false);
-                raceSet.Settings ??= new RaceSetSettings();
-                raceSet.Settings.HeatScoring = HeatScoring.Separately;
-                raceSet.Settings.Stage = RaceSetStage.Qualifying;
-                raceSet.Settings.Movement = seeding || planned ? null : confirmation.Method ?? ShrsMovementMethod.Table;
-                raceSet.UpdatedBy = updatedBy;
-                await _raceSetService.SaveAsync(raceSet).ConfigureAwait(false);
-                reason = seeding ? RaceEntryReason.Seeded : RaceEntryReason.Divided;
+                raceSetId = await CreateQualifyingAsync(confirming, from, seeding).ConfigureAwait(false);
             }
 
+            var raceSet = await _raceSetService.GetRaceSetAsync(raceSetId).ConfigureAwait(false);
+            raceSet.Settings ??= new RaceSetSettings();
+            raceSet.Settings.HeatScoring = HeatScoring.Separately;
+            raceSet.Settings.Stage = RaceSetStage.Qualifying;
+            raceSet.Settings.Movement = seeding || planned ? null : confirmation.Method ?? ShrsMovementMethod.Table;
+            raceSet.UpdatedBy = confirming.UpdatedBy;
+            await _raceSetService.SaveAsync(raceSet).ConfigureAwait(false);
+            return (raceSetId, seeding ? RaceEntryReason.Seeded : RaceEntryReason.Divided);
+        }
+
+        // A new qualifying RaceSet, in the fleet of the race before (or the one chosen, for
+        // seeding), with the event's heat names.
+        private async Task<Guid> CreateQualifyingAsync(Confirming confirming, RaceSet from, bool seeding)
+        {
+            var confirmation = confirming.Confirmation;
+            var fleetId = seeding
+                ? confirmation.FleetId
+                : Heats(from).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId;
+            if (fleetId == null)
+            {
+                throw new RaceSetRuleException("Choose the fleet for the heats.");
+            }
+            var series = await _seriesService.GetOneSeriesAsync(confirming.SeriesId).ConfigureAwait(false);
+            var system = series == null ? null
+                : await _scoringService.GetScoringSystemFromCacheAsync(series).ConfigureAwait(false);
+            var names = QualifyingHeatNames(null, system, confirming.Heats.Count, from == null ? null : Heats(from));
+            var starts = names.Select((name, i) => new RaceSetStart(name, i + 1)).ToList();
+            return await _raceSetService.CreateWithStartsAsync(confirming.SeriesId, starts, fleetId.Value, confirming.Date,
+                new RaceSetSettings { HeatScoring = HeatScoring.Separately, Stage = RaceSetStage.Qualifying },
+                confirmation.RaceSetLabel, confirmation.StartLabel, confirming.UpdatedBy).ConfigureAwait(false);
+        }
+
+        // Each heat's boats, in order, as the RaceSet's entries.
+        private async Task SetDivisionEntriesAsync(Guid raceSetId, List<List<Guid>> heats, RaceEntryReason reason)
+        {
             var saved = await _raceSetService.GetRaceSetAsync(raceSetId).ConfigureAwait(false);
             var heatsByRank = saved.Races.OrderBy(r => r.StartRank).ToList();
             var entries = new List<RaceEntry>();
@@ -443,7 +486,19 @@ namespace SailScores.Core.Services
                 }));
             }
             await _raceSetService.SetEntriesAsync(raceSetId, entries).ConfigureAwait(false);
-            return raceSetId;
+        }
+
+        // The first of the choices that's offered, else the fallback.
+        private static T FirstOffered<T>(ICollection<T> offered, T fallback, params T?[] choices) where T : struct
+        {
+            foreach (var choice in choices)
+            {
+                if (choice is T c && offered.Contains(c))
+                {
+                    return c;
+                }
+            }
+            return fallback;
         }
 
         private static ShrsDivisionPlan Plan(Context context, ShrsDivisionKind kind) => new()

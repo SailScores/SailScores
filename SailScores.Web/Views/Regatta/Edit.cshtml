@@ -73,11 +73,13 @@
                     <div id="collapseAdvanced" class="collapse" role="tabpanel" aria-labelledby="advancedHeading" data-parent="#advancedFields">
                         <div class="card-body">
                             <div class="row">
+                            @if (Model.FleetOptions.Any())
+                            {
                             <div id="fleets" class="mb-3">
                                 <label asp-for="FleetIds" class="control-label">Fleets</label>
-                                <small>Each fleet will be scored separately.</small>
+                                <small>Deselect a fleet to take it out of this regatta.</small>
                                 <select multiple asp-for="FleetIds" class="form-select">
-                                    @foreach (var fleet in (Model.FleetOptions ?? System.Array.Empty<SailScores.Core.Model.Fleet>()).OrderBy(c => c.Name))
+                                    @foreach (var fleet in Model.FleetOptions.OrderBy(c => c.Name))
                                     {
                                         <option value="@fleet.Id">
                                             @fleet.Name
@@ -86,6 +88,7 @@
                                 </select>
                                 <span asp-validation-for="FleetIds" class="text-danger"></span>
                             </div>
+                            }
                             <div class="mb-3">
                                 <div class="checkbox">
                                     <label>

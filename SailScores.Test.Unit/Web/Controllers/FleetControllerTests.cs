@@ -49,7 +49,7 @@ public class FleetControllerTests
             _fleetServiceMock.Object,
             _authServiceMock.Object,
             _mapper,
-            new RedirectHelper());
+            ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock
             .Setup(u => u.IsLocalUrl(It.IsAny<string>()))
@@ -65,7 +65,6 @@ public class FleetControllerTests
     [InlineData("https://evil.example/")]
     [InlineData("//evil.example/")]
     [InlineData("javascript:alert(1)")]
-    [InlineData("http://www.sailscores.com/LHYC/Admin")]
     [InlineData("https://www.sailscores.com:8443/LHYC/Admin")]
     [InlineData("https://www.sailscores.com//evil.example/")]
     public async Task PostDelete_ReturnUrlOffSite_RedirectsToAdmin(string returnUrl)
@@ -80,6 +79,7 @@ public class FleetControllerTests
     [Theory]
     [InlineData("/LHYC/Admin", "/LHYC/Admin")]
     [InlineData("https://www.sailscores.com/LHYC/Admin?x=1#fleets", "/LHYC/Admin?x=1#fleets")]
+    [InlineData("http://www.sailscores.com/LHYC/Admin", "/LHYC/Admin")]
     public async Task PostDelete_ReturnUrlOnThisSite_RedirectsToLocalUrl(string returnUrl, string expected)
     {
         var result = await _controller.PostDelete(ClubInitials, _fleetId, returnUrl);

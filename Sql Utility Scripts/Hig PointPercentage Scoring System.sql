@@ -35,7 +35,7 @@ set @SystemId = (
       PreserveResult,
       Discardable,
       Started,
-      FormulaValue,
+      FormulaValue_Decimal,
       AdjustOtherScores,
       CameToStart,
       Finished,

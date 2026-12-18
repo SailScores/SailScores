@@ -64,10 +64,10 @@ BEGIN
         ('PEN', 'Protest committee penalty: place + 6', 1, 0, 1, 1, 1, 6);
 
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
-    SELECT NEWID(), c.[Name], c.[Description], c.[PreserveResult], 0, c.[Started], c.[FormulaValue],
+    SELECT NEWID(), c.[Name], c.[Description], c.[PreserveResult], 0, c.[Started],
         CAST(c.[FormulaValue] AS DECIMAL(18, 3)), c.[AdjustOtherScores], c.[CameToStart], c.[Finished],
         'TR+', NULL, NULL, NULL, @SystemId
     FROM @Codes c;

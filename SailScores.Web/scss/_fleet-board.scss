@@ -1,6 +1,6 @@
 // The fleet board (Views/RaceSet/Board). Display mode (Board?display=true) is for a shared screen
-// on shore: no site header or footer, and the heat sailing and the one after it side by side, in
-// type as large as fits the screen.
+// on shore: no site header or footer, and every heat, in type as large as fits the screen
+// (Scripts/fleetBoard.ts sets the columns and the size).
 
 body:has(.fleet-board-display) {
     > header,
@@ -20,7 +20,7 @@ body:has(.fleet-board-display) {
         font-size: clamp(1.25rem, 2.2vw, 2.25rem);
     }
 
-    #fleetBoardStatus {
+    .fleet-board-refresh {
         font-size: clamp(.875rem, 1.2vw, 1.25rem);
     }
 
@@ -42,13 +42,102 @@ body:has(.fleet-board-display) {
     }
 }
 
-.fleet-board-featured {
+// The race's heats, side by side as the width allows.
+.fleet-board-heats {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
     gap: .5rem;
-    // As large as the width allows, but small enough for the longer heat (--fleet-board-rows
-    // boats, set by the view) to fit the screen's height.
-    font-size: clamp(1rem, min(1.8vw, calc((100vh - 9rem) / ((var(--fleet-board-rows, 16) + 2.5) * 1.8))), 3rem);
+}
+
+// The Upcoming filter: finished and abandoned heats hidden.
+.fleet-board-upcoming :is(.fleet-board-heats, .fleet-board-screen) > div:has(> [data-heat="past"]) {
+    display: none;
+}
+
+// The time of the last refresh, and a ring that fills until the next one.
+.fleet-board-refresh {
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+    white-space: nowrap;
+
+    &.fleet-board-problem {
+        color: var(--bs-danger) !important;
+    }
+}
+
+.fleet-board-ring {
+    width: 1em;
+    height: 1em;
+    flex: none;
+    transform: rotate(-90deg);
+
+    circle {
+        fill: none;
+        stroke-width: 2.5;
+    }
+
+    .fleet-board-ring-track {
+        stroke: currentColor;
+        opacity: .2;
+    }
+
+    .fleet-board-ring-fill {
+        stroke: var(--bs-primary);
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+    }
+
+    .fleet-board-problem & .fleet-board-ring-fill {
+        stroke: var(--bs-danger);
+    }
+
+    // Restarted by the script at each refresh: full when the next one is due.
+    &.fleet-board-counting .fleet-board-ring-fill {
+        animation: fleet-board-countdown var(--fleet-board-seconds, 30s) linear forwards;
+    }
+}
+
+@keyframes fleet-board-countdown {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+// A heat whose boats or status changed at the last refresh.
+.fleet-board-changed {
+    animation: fleet-board-changed 4s ease-out;
+}
+
+@keyframes fleet-board-changed {
+    from {
+        box-shadow: 0 0 0 .3rem rgba(var(--bs-warning-rgb), .8);
+    }
+
+    to {
+        box-shadow: 0 0 0 .3rem rgba(var(--bs-warning-rgb), 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fleet-board-ring.fleet-board-counting .fleet-board-ring-fill {
+        animation: none;
+        stroke-dashoffset: 0;
+        opacity: .5;
+    }
+
+    .fleet-board-changed {
+        animation: none;
+        outline: .2rem solid rgba(var(--bs-warning-rgb), .8);
+    }
+}
+
+.fleet-board-screen {
+    display: grid;
+    // Until the script fits the heats to the screen.
+    grid-template-columns: repeat(var(--fleet-board-cols, 2), minmax(0, 1fr));
+    gap: .5rem;
+    font-size: clamp(1rem, calc(3.2vw / var(--fleet-board-cols, 2)), 3rem);
 
     .card-header .h5 {
         font-size: 1.3em;
@@ -64,8 +153,4 @@ body:has(.fleet-board-display) {
 .fleet-board-place {
     min-width: 1.6em;
     text-align: end;
-}
-
-.fleet-board-placeholder {
-    border-style: dashed;
 }

@@ -342,13 +342,9 @@ internal sealed class ShrsStages
     // A qualifying race had more than one heat, or there are finals fleets.
     public bool MultipleHeats { get; init; }
 
-    public static ShrsStages Split(Series series)
-    {
-        var races = (series.Races ?? []).Where(r => r != null).ToList();
-        var raceSets = (series.RaceSets ?? []).Where(rs => rs != null)
-            .GroupBy(rs => rs.Id)
-            .ToDictionary(g => g.Key, g => g.First());
-        var competitors = series.Competitors?.Count > 0
+    // The series' boats, or when it lists none the boats with a result.
+    private static List<Competitor> CompetitorsOf(Series series, List<Race> races) =>
+        series.Competitors?.Count > 0
             ? series.Competitors.ToList()
             : races.SelectMany(r => r.Scores ?? [])
                 .Where(s => s?.Competitor != null && s.Competitor.Id != Guid.Empty)
@@ -357,6 +353,68 @@ internal sealed class ShrsStages
                 .Select(g => g.First())
                 .ToList();
 
+    // Once finals have started, results are taken at the last qualifying race in which every
+    // heat was completed.
+    private static List<Race> CompletedQualifying(List<Race> qualifyingRaces)
+    {
+        var incomplete = qualifyingRaces
+            .Where(r => r.RaceSetId != null)
+            .GroupBy(r => r.RaceSetId.Value)
+            .Where(g => g.Any(h => !Counts(h) || (h.Scores?.Count ?? 0) == 0))
+            .Select(g => g.Key)
+            .ToHashSet();
+        return qualifyingRaces.Where(r => r.RaceSetId is not Guid id || !incomplete.Contains(id)).ToList();
+    }
+
+    // The finals fleets, Gold first, each with its boats and heats.
+    private static List<ShrsFleet> FinalsFleets(
+        Series series,
+        List<Race> finalHeats,
+        List<Competitor> competitors,
+        Dictionary<Guid, RaceSet> raceSets)
+    {
+        var fleetHeats = finalHeats
+            .GroupBy(h => (h.StartName ?? "").Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Min(h => h.StartRank ?? int.MaxValue))
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // A boat is in the fleet it has most finals results in, the better fleet of equals;
+        // a boat with none (withdrawn, say) is in the lowest fleet (4.2).
+        var fleetOf = competitors.ToDictionary(c => c.Id, c => FleetIndex(c.Id, fleetHeats));
+        var fleets = new List<ShrsFleet>();
+        for (int i = 0; i < fleetHeats.Count; i++)
+        {
+            var members = competitors.Where(c => fleetOf[c.Id] == i).ToList();
+            fleets.Add(new ShrsFleet
+            {
+                Rank = i + 1,
+                Name = fleetHeats[i].Key,
+                Series = Copy(series, fleetHeats[i].ToList(), members, raceSets)
+            });
+        }
+        return fleets;
+    }
+
+    private static int FleetIndex(Guid competitorId, List<IGrouping<string, Race>> fleetHeats)
+    {
+        var counts = fleetHeats
+            .Select((g, i) => (Index: i, Count: g.Count(h => h.Scores?.Any(s => s?.CompetitorId == competitorId) == true)))
+            .Where(x => x.Count > 0)
+            .OrderByDescending(x => x.Count)
+            .ThenBy(x => x.Index)
+            .ToList();
+        return counts.Count > 0 ? counts[0].Index : fleetHeats.Count - 1;
+    }
+
+    public static ShrsStages Split(Series series)
+    {
+        var races = (series.Races ?? []).Where(r => r != null).ToList();
+        var raceSets = (series.RaceSets ?? []).Where(rs => rs != null)
+            .GroupBy(rs => rs.Id)
+            .ToDictionary(g => g.Key, g => g.First());
+        var competitors = CompetitorsOf(series, races);
+
         bool IsFinal(Race r) => r.RaceSetId is Guid id && raceSets.GetValueOrDefault(id)?.Settings?.IsFinal == true;
         var finalHeats = races.Where(IsFinal).ToList();
         var qualifyingRaces = races.Where(r => !IsFinal(r)).ToList();
@@ -364,51 +422,14 @@ internal sealed class ShrsStages
 
         if (finalsStarted)
         {
-            // Results are taken at the last qualifying race in which every heat was completed.
-            var incomplete = qualifyingRaces
-                .Where(r => r.RaceSetId != null)
-                .GroupBy(r => r.RaceSetId.Value)
-                .Where(g => g.Any(h => !Counts(h) || (h.Scores?.Count ?? 0) == 0))
-                .Select(g => g.Key)
-                .ToHashSet();
-            qualifyingRaces = qualifyingRaces.Where(r => r.RaceSetId is not Guid id || !incomplete.Contains(id)).ToList();
+            qualifyingRaces = CompletedQualifying(qualifyingRaces);
         }
 
         var qualifying = Copy(series, qualifyingRaces, competitors, raceSets);
 
-        var fleets = new List<ShrsFleet>();
-        if (finalsStarted)
-        {
-            var fleetHeats = finalHeats
-                .GroupBy(h => (h.StartName ?? "").Trim(), StringComparer.OrdinalIgnoreCase)
-                .OrderBy(g => g.Min(h => h.StartRank ?? int.MaxValue))
-                .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            // A boat is in the fleet it has most finals results in, the better fleet of equals;
-            // a boat with none (withdrawn, say) is in the lowest fleet (4.2).
-            var fleetOf = new Dictionary<Guid, int>();
-            foreach (var competitor in competitors)
-            {
-                var counts = fleetHeats
-                    .Select((g, i) => (Index: i, Count: g.Count(h => h.Scores?.Any(s => s?.CompetitorId == competitor.Id) == true)))
-                    .Where(x => x.Count > 0)
-                    .OrderByDescending(x => x.Count)
-                    .ThenBy(x => x.Index)
-                    .ToList();
-                fleetOf[competitor.Id] = counts.Count > 0 ? counts[0].Index : fleetHeats.Count - 1;
-            }
-            for (int i = 0; i < fleetHeats.Count; i++)
-            {
-                var members = competitors.Where(c => fleetOf[c.Id] == i).ToList();
-                fleets.Add(new ShrsFleet
-                {
-                    Rank = i + 1,
-                    Name = fleetHeats[i].Key,
-                    Series = Copy(series, fleetHeats[i].ToList(), members, raceSets)
-                });
-            }
-        }
+        var fleets = finalsStarted
+            ? FinalsFleets(series, finalHeats, competitors, raceSets)
+            : new List<ShrsFleet>();
 
         bool multipleHeats = fleets.Count > 0 || qualifyingRaces
             .Where(r => r.RaceSetId != null)
