@@ -51,6 +51,9 @@ public interface IRaceSetPageService
     // The link to the series' fleet board; null when it isn't a heats series or has no races.
     Task<FleetBoardLinkViewModel> GetFleetBoardLinkAsync(string clubInitials, Series series);
 
+    // The link from a series to its regatta's page; null when the series isn't in a regatta.
+    Task<RegattaLinkViewModel> GetRegattaLinkAsync(string clubInitials, Series series);
+
     // The regatta's fleets whose races are heats, by fleet id. A fleet without a series yet
     // counts when the regatta's scoring system scores heats.
     Task<IDictionary<Guid, RegattaFleetHeatsViewModel>> GetRegattaFleetHeatsAsync(string clubInitials,

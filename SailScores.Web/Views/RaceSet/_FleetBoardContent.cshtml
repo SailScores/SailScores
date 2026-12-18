@@ -1,10 +1,10 @@
 @model FleetBoardViewModel
 @* The fleet board's contents; Board renders it and Scripts/fleetBoard.ts refetches it.
-   Heats are in sailing order. The heat sailing and the one after it are always on screen: first
-   on narrower screens, and in display mode (a shared screen) the only heats shown full size. *@
+   Heats are in sailing order. On narrower screens the heat sailing and the one after it come
+   first. In display mode (a shared screen) every heat is shown, as large as fits the screen:
+   Scripts/fleetBoard.ts picks the columns and the type size. *@
 @{
     var heatWord = Model.RaceLabel;
-    var columns = Math.Clamp(Model.Heats.Count, 1, 5);
 
     static string StatusText(FleetBoardHeatViewModel heat) => heat.Status switch
     {
@@ -25,10 +25,26 @@
     var title = Model.Title ?? $"{Model.RaceSetLabel} {Model.Number}";
     var nextTitle = Model.NextRaceTitle ?? $"{Model.RaceSetLabel} {Model.Number + 1}";
 
+    // SHRS, once this race is finished: what comes next.
+    string FinishedNote()
+    {
+        if (Model.NextRacePlanned)
+        {
+            return $"{nextTitle}'s {heatWord.ToLowerInvariant()}s below.";
+        }
+        if (Model.NextHeats.Count > 0)
+        {
+            return $"{nextTitle}'s {heatWord.ToLowerInvariant()}s below, by the movement table, until the scorer confirms them.";
+        }
+        return Model.IsFinal ? "" : "Next: the finals fleets, once the scorer divides the fleet.";
+    }
+
     void HeatCard(FleetBoardHeatViewModel heat)
     {
         var sailing = heat.Status == FleetBoardHeatStatus.Sailing;
-        <section class="card h-100 @(sailing ? "border-primary border-2" : "")" aria-label="@HeatTitle(heat)">
+        var past = heat.Status is FleetBoardHeatStatus.Finished or FleetBoardHeatStatus.Abandoned;
+        <section class="card h-100 @(sailing ? "border-primary border-2" : "")" aria-label="@HeatTitle(heat)"
+                 data-heat="@(past ? "past" : "upcoming")">
             <div class="card-header d-flex align-items-center gap-2 py-1">
                 <h3 class="h5 mb-0">@HeatTitle(heat)</h3>
                 <span class="badge @StatusBadge(heat)">@StatusText(heat)</span>
@@ -77,10 +93,11 @@
                         the race officer decides.
                     </li>
                 }
-                @if (heat.PendingFromBelow > 0)
+                @* A place for each boat still to come up from the heat below. *@
+                @for (var i = 0; i < heat.PendingFromBelow; i++)
                 {
                     <li class="list-group-item py-1 text-muted fst-italic">
-                        + @heat.PendingFromBelow from @heatWord @heat.BelowName
+                        Pending promotion from @heatWord @heat.BelowName
                     </li>
                 }
                 @if (heat.Status != FleetBoardHeatStatus.Finished && heat.NotListed && heat.Boats.Count == 0)
@@ -116,11 +133,7 @@ else
     {
         <p class="alert alert-info py-2 mb-2">
             @title is finished.
-            @(Model.NextRacePlanned
-                ? $"{nextTitle}'s {heatWord.ToLowerInvariant()}s below."
-                : Model.NextHeats.Count > 0
-                ? $"{nextTitle}'s {heatWord.ToLowerInvariant()}s below, by the movement table, until the scorer confirms them."
-                : Model.IsFinal ? "" : "Next: the finals fleets, once the scorer divides the fleet.")
+            @FinishedNote()
         </p>
     }
     else if (Model.Finished)
@@ -131,51 +144,36 @@ else
     }
     @if (Model.Display)
     {
-        // The heat sailing and the one after; once the race is finished, the last two sailed.
-        var featured = Model.Heats.Where(Featured).ToList();
-        if (featured.Count == 0)
-        {
-            featured = Model.Heats.Where(h => h.Status != FleetBoardHeatStatus.Abandoned).TakeLast(2).ToList();
-        }
-        var others = Model.Heats.Except(featured).ToList();
-        var rows = featured.Select(h => h.Boats.Count + (h.PendingFromBelow > 0 || h.NotListed ? 1 : 0))
+        // Every heat. The longest heat's lines (boats and notes) set how tall a card can be.
+        var rows = Model.Heats.Select(h => h.Boats.Count
+                + (h.TiedFromBelowPlaces > 0 ? 1 : 0)
+                + h.PendingFromBelow
+                + (h.NotListed && h.Boats.Count == 0 ? 1 : 0))
             .DefaultIfEmpty(1).Max();
-        <div class="fleet-board-featured" style="--fleet-board-rows: @Math.Max(rows, 1)">
-            @foreach (var heat in featured)
+        <div class="fleet-board-screen"
+             style="--fleet-board-rows: @Math.Max(rows, 1); --fleet-board-cols: @Math.Clamp(Model.Heats.Count, 1, 4)">
+            @foreach (var heat in Model.Heats)
             {
                 <div>@{ HeatCard(heat); }</div>
             }
-            @if (Model.NextRaceAfterSailing)
-            {
-                <div>
-                    <section class="card h-100 fleet-board-placeholder" aria-label="@nextTitle">
-                        <div class="card-header d-flex align-items-center gap-2 py-1">
-                            <h3 class="h5 mb-0">@nextTitle</h3>
-                            <span class="badge bg-body text-primary border border-primary">Next</span>
-                        </div>
-                        <div class="card-body py-2 text-muted">
-                            @(Model.IsShrs
-                                ? $"{heatWord}s by the movement table, filled in as {title}'s {heatWord.ToLowerInvariant()}s are scored."
-                                : $"{heatWord}s are set once {Model.RaceSetLabel.ToLowerInvariant()} {Model.Number}'s results are in.")
-                        </div>
-                    </section>
-                </div>
-            }
         </div>
-        @if (others.Count > 0)
+        @if (Model.NextRaceAfterSailing)
         {
             <p class="fleet-board-others text-muted mt-2 mb-0">
-                @String.Join(" · ", others.Select(h => $"{HeatTitle(h)}: {StatusText(h).ToLowerInvariant()}"))
+                @nextTitle next:
+                @(Model.IsShrs
+                    ? $"{heatWord.ToLowerInvariant()}s by the movement table, filled in as {title}'s {heatWord.ToLowerInvariant()}s are scored."
+                    : $"{heatWord.ToLowerInvariant()}s are set once {Model.RaceSetLabel.ToLowerInvariant()} {Model.Number}'s results are in.")
             </p>
         }
     }
     else
     {
-        <div class="row g-2 row-cols-1 row-cols-md-2 row-cols-xl-@columns">
+        <div class="fleet-board-heats">
             @foreach (var heat in Model.Heats)
             {
                 @* Below the widest layout, the heat sailing and the next come first. *@
-                <div class="col @(Featured(heat) ? "order-first order-xl-0" : "")">
+                <div class="@(Featured(heat) ? "order-first order-xl-0" : "")">
                     @{ HeatCard(heat); }
                 </div>
             }

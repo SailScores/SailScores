@@ -529,5 +529,94 @@ namespace SailScores.Core.Services
 
             return existingRaceCount + 1;
         }
+
+        public async Task<SameDayRace> GetSameDayRaceAsync(
+            Guid clubId,
+            Guid fleetId,
+            DateTime date,
+            Guid? regattaId,
+            Guid? raceId = null,
+            int? order = null)
+        {
+            var day = date.Date;
+            var regattaSeriesIds = _dbContext.Regattas
+                .Where(r => r.ClubId == clubId)
+                .SelectMany(r => r.RegattaSeries)
+                .Where(rs => regattaId == null || rs.RegattaId == regattaId)
+                .Select(rs => rs.SeriesId);
+
+            var races = _dbContext.Races
+                .Where(r => r.ClubId == clubId
+                    && r.Fleet.Id == fleetId
+                    && r.Date == day
+                    && r.Id != raceId
+                    && (r.State == null || r.State == RaceState.Raced || r.State == RaceState.Preliminary)
+                    && r.Scores.Any(s => s.Code == null || s.Code.ToUpper() != DidNotComeCode));
+            // A regatta race uses its regatta's races; a club race, races in no regatta.
+            races = regattaId.HasValue
+                ? races.Where(r => r.SeriesRaces.Any(sr => regattaSeriesIds.Contains(sr.SeriesId)))
+                : races.Where(r => !r.SeriesRaces.Any(sr => regattaSeriesIds.Contains(sr.SeriesId)));
+
+            var candidates = await races
+                .Select(r => new { r.Id, r.Order, r.StartTime, r.UpdatedDate })
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            // An edited race goes by the number on its form, else its saved one.
+            int? editedOrder = null;
+            if (raceId.HasValue)
+            {
+                editedOrder = order ?? await _dbContext.Races
+                    .Where(r => r.Id == raceId && r.ClubId == clubId)
+                    .Select(r => (int?)r.Order)
+                    .FirstOrDefaultAsync()
+                    .ConfigureAwait(false);
+            }
+            var chosen = PickSameDayRace(candidates, c => c.Order, c => c.StartTime, c => c.UpdatedDate,
+                editedOrder);
+            if (chosen == null)
+            {
+                return null;
+            }
+
+            var competitorIds = await _dbContext.Scores
+                .Where(s => s.RaceId == chosen.Id
+                    && (s.Code == null || s.Code.ToUpper() != DidNotComeCode))
+                .Select(s => s.CompetitorId)
+                .Distinct()
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            return new SameDayRace
+            {
+                Id = chosen.Id,
+                Order = chosen.Order,
+                CompetitorIds = competitorIds
+            };
+        }
+
+        private const string DidNotComeCode = "DNC";
+
+        // With no order (a new race), the day's last race; otherwise the last before that order,
+        // else the first at or after it. Races sharing a number go by start time, then last saved.
+        private static T PickSameDayRace<T>(
+            IList<T> races,
+            Func<T, int> order,
+            Func<T, DateTime?> startTime,
+            Func<T, DateTime?> updated,
+            int? editedOrder) where T : class
+        {
+            var sailingOrder = races
+                .OrderBy(order)
+                .ThenBy(r => startTime(r) ?? DateTime.MinValue)
+                .ThenBy(r => updated(r) ?? DateTime.MinValue)
+                .ToList();
+            if (!editedOrder.HasValue)
+            {
+                return sailingOrder.LastOrDefault();
+            }
+            return sailingOrder.LastOrDefault(r => order(r) < editedOrder.Value)
+                ?? sailingOrder.FirstOrDefault();
+        }
     }
 }

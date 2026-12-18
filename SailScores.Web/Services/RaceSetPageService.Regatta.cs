@@ -185,16 +185,36 @@ public partial class RaceSetPageService
             : ((raceSets.LastOrDefault()?.Number ?? 0) + 1, false);
     }
 
+    public async Task<RegattaLinkViewModel> GetRegattaLinkAsync(string clubInitials, Series series)
+    {
+        // Skips the lookup for club series. Older regatta series have no type, so they look.
+        if (series == null || series.Type is SeriesType.Standard or SeriesType.Summary)
+        {
+            return null;
+        }
+        var regatta = await _regattaService.GetRegattaForSeriesAsync(series.Id);
+        return regatta == null || regatta.ClubId != series.ClubId
+            ? null
+            : new RegattaLinkViewModel(regatta.Name, RegattaPath(clubInitials, regatta));
+    }
+
+    private static string RegattaPath(string clubInitials, Regatta regatta) =>
+        $"/{clubInitials}/Regatta/{regatta.Season?.UrlName}/{regatta.UrlName}";
+
     // The series' results page. A regatta's series show on the regatta page, in the fleet's
     // section.
-    private async Task<string> ResultsPathAsync(string clubInitials, Series series)
+    private async Task<string> ResultsPathAsync(string clubInitials, Series series) =>
+        (await ResultsLinkAsync(clubInitials, series)).Path;
+
+    // The results page, and the regatta's name when that's the regatta page.
+    private async Task<(string Path, string RegattaName)> ResultsLinkAsync(string clubInitials, Series series)
     {
         var regatta = await _regattaService.GetRegattaForSeriesAsync(series.Id);
         if (regatta == null)
         {
-            return $"/{clubInitials}/{series.Season?.UrlName}/{series.UrlName}";
+            return ($"/{clubInitials}/{series.Season?.UrlName}/{series.UrlName}", null);
         }
-        var path = $"/{clubInitials}/Regatta/{regatta.Season?.UrlName}/{regatta.UrlName}";
+        var path = RegattaPath(clubInitials, regatta);
         if (series.FleetId.HasValue)
         {
             var fleets = await _clubService.GetAllFleets(series.ClubId);
@@ -204,6 +224,6 @@ public partial class RaceSetPageService
                 path += $"#{UrlUtility.GetUrlName(fleet.ShortName)}";
             }
         }
-        return path;
+        return (path, regatta.Name);
     }
 }

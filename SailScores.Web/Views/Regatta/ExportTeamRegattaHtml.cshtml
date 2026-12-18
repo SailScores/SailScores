@@ -1,0 +1,93 @@
+@using SailScores.Core.Model
+@using SailScores.Core.Scoring
+@using SailScores.Web.Extensions
+@using SailScores.Web.Services
+
+@model Regatta
+
+@* A team racing regatta's HTML export: each stage's results as the regatta page shows them.
+   Styles are inline, with no stylesheet, so the body can be pasted into another site. *@
+@{
+    Layout = null;
+    // The stages with races, in the regatta page's order.
+    var stages = TeamResultsViewModel.OrderStages(
+        (Model.Series ?? []).Where(s => s.FlatResults?.Teams != null && s.FlatResults.Races.Any()),
+        s => s.FlatResults.Teams,
+        s => s.Name);
+    var scoreCodes = new SortedDictionary<string, ScoreCodeSummary>();
+    foreach (var code in stages.SelectMany(s => s.FlatResults.ScoreCodesUsed ?? []))
+    {
+        scoreCodes.TryAdd(code.Key, code.Value);
+    }
+    const string Cell = "padding:4px 8px;border-bottom:1px solid #dee2e6;text-align:left;";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@Model.Name</title>
+    <meta name="robots" content="noindex">
+</head>
+<body>
+@* The site's text settings, on the one element a host page pastes in. *@
+<div style="font-family:'Open Sans','Segoe UI',Roboto,'Helvetica Neue','Noto Sans','Liberation Sans',Arial,sans-serif;font-size:1rem;line-height:1.5;color:#212529;">
+    <h2 style="margin:0 0 4px 0;">@Model.Name</h2>
+    @if (Model.StartDate.HasValue)
+    {
+        var dates = Model.EndDate.HasValue && Model.StartDate != Model.EndDate
+            ? $"{Model.StartDate.Value:D} – {Model.EndDate.Value:D}"
+            : Model.StartDate.Value.ToString("D");
+        <p style="margin:0 0 8px 0;">@dates</p>
+    }
+    @if (stages.Count == 0)
+    {
+        <p>No results posted.</p>
+    }
+    @foreach (var stage in stages)
+    {
+        <div style="margin:16px 0 24px 0;">
+            @if (stages.Count > 1)
+            {
+                <h3 style="font-size:1.25em;margin:0 0 8px 0;">@TeamResultsViewModel.StageLabel(stage.Name, Model.Name, Model.Season?.Name)</h3>
+            }
+            @await Html.PartialAsync("_TeamResultsExport", new TeamResultsViewModel
+            {
+                Results = stage.FlatResults,
+                PreferAlternativeSailNumbers = stage.PreferAlternativeSailNumbers ?? false,
+                ShowStandingsHeading = stages.Count == 1
+            })
+        </div>
+    }
+    @if (scoreCodes.Count > 0)
+    {
+        <table style="border-collapse:collapse;margin:0 0 8px 0;font-size:0.875em;">
+            <thead>
+                <tr>
+                    <th scope="col" style="@Cell">Code</th>
+                    <th scope="col" style="@Cell">Description</th>
+                    <th scope="col" style="@Cell">Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var code in scoreCodes)
+                {
+                    <tr>
+                        <th scope="row" style="@Cell">@code.Key</th>
+                        <td style="@Cell">@code.Value.DisplayDescription()</td>
+                        <td style="@Cell">@code.Value.Formula</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    <p style="font-size:0.875em;color:#6c757d;margin:8px 0 0 0;">
+        @if (Model.UpdatedDate.HasValue)
+        {
+            @:Updated @Model.UpdatedDate.Value.ToString("f") UTC.
+        }
+        Exported from <a href="https://sailscores.com">SailScores.com</a>
+    </p>
+</div>
+</body>
+</html>

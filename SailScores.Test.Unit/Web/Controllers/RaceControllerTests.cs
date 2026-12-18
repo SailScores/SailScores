@@ -57,7 +57,7 @@ public class RaceControllerTests
             _userManagerMock.Object,
             Mock.Of<ISpeechService>(),
             Mock.Of<IMapper>(),
-            new AppSettingsService(configuration),
+            new RedirectHelper(new AppSettingsService(configuration)),
             Mock.Of<ILogger<RaceController>>(),
             _raceSetPageServiceMock.Object,
             _teamPageServiceMock.Object);
@@ -153,7 +153,7 @@ public class RaceControllerTests
             new RaceWithOptionsViewModel(),
             returnUrl: "/TEST/Series");
 
-        var redirect = Assert.IsType<RedirectResult>(result);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal("/TEST/Series", redirect.Url);
     }
 
@@ -176,14 +176,14 @@ public class RaceControllerTests
     [Theory]
     [InlineData("https://" + SiteHost + "/TEST/Race/2026")]
     [InlineData("https://" + PreferredHost + "/TEST/Race/2026")]
-    public async Task Create_Post_AbsoluteUrlOnThisSite_RedirectsToReturnUrl(string returnUrl)
+    public async Task Create_Post_AbsoluteUrlOnThisSite_RedirectsToItsLocalPart(string returnUrl)
     {
         SetupSaveAssignsId();
 
         var result = await _controller.Create("TEST", new RaceWithOptionsViewModel(), returnUrl: returnUrl);
 
-        var redirect = Assert.IsType<RedirectResult>(result);
-        Assert.Equal(returnUrl, redirect.Url);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
+        Assert.Equal("/TEST/Race/2026", redirect.Url);
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public class RaceControllerTests
         var result = await _controller.Edit("TEST", id,
             new RaceWithOptionsViewModel { PortTeamId = red, StarboardTeamId = blue });
 
-        var redirect = Assert.IsType<RedirectResult>(result);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal("/TEST/Regatta/2026/team-cup", redirect.Url);
     }
 
@@ -341,7 +341,7 @@ public class RaceControllerTests
             new RaceWithOptionsViewModel { PortTeamId = red, StarboardTeamId = blue },
             returnUrl: "/TEST/2026/round-robin-1");
 
-        var redirect = Assert.IsType<RedirectResult>(result);
+        var redirect = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal("/TEST/2026/round-robin-1", redirect.Url);
     }
 
@@ -544,13 +544,21 @@ public class RaceControllerTests
     }
 
     [Theory]
-    [InlineData(nameof(RaceWithOptionsViewModel.PreviousRaceCompetitorIds))]
     [InlineData(nameof(RaceWithOptionsViewModel.PreviousRaceFleetId))]
     public void PreviousRaceDetails_FromClient_AreNotBound(string propertyName)
     {
         var property = typeof(RaceWithOptionsViewModel).GetProperty(propertyName);
 
         Assert.NotNull(property.GetCustomAttribute<BindNeverAttribute>());
+    }
+
+    [Fact]
+    public async Task SameDayRace_NoRace_ReturnsNoBoats()
+    {
+        var result = await _controller.SameDayRace("TEST", Guid.NewGuid(), DateTime.Today);
+
+        Assert.Empty(result.CompetitorIds);
+        Assert.Equal(0, result.RaceNumber);
     }
 
     private Guid SetupExistingRace(Guid clubId, Guid? regattaId = null)

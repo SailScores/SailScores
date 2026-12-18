@@ -317,49 +317,9 @@ namespace SailScores.Core.Services
                 return result;
             }
 
-            var seriesIds = misses.Select(s => s.Id).ToList();
-            var regattaRows = await _dbContext.Regattas
-                .SelectMany(r => r.RegattaSeries
-                    .Where(rs => seriesIds.Contains(rs.SeriesId))
-                    .Select(rs => new { rs.SeriesId, r.ScoringSystemId }))
-                .ToListAsync()
-                .ConfigureAwait(false);
-            var systemIds = new Dictionary<Guid, Guid?>();
-            foreach (var series in misses)
-            {
-                var regattaRow = regattaRows.FirstOrDefault(r => r.SeriesId == series.Id);
-                var ownSystemId = series.ScoringSystemId == Guid.Empty ? null : series.ScoringSystemId;
-                systemIds[series.Id] = ownSystemId ?? regattaRow?.ScoringSystemId;
-            }
-
-            var needSeasonDefault = misses.Where(s => systemIds[s.Id] == null)
-                .Select(s => s.Id).ToList();
-            if (needSeasonDefault.Count > 0)
-            {
-                var seasonDefaults = await _dbContext.Series
-                    .Where(s => needSeasonDefault.Contains(s.Id))
-                    .Select(s => new { s.Id, s.Season.DefaultScoringSystemId })
-                    .ToListAsync()
-                    .ConfigureAwait(false);
-                foreach (var row in seasonDefaults)
-                {
-                    systemIds[row.Id] = row.DefaultScoringSystemId;
-                }
-            }
-
-            var needClubDefault = misses.Where(s => systemIds[s.Id] == null).ToList();
-            if (needClubDefault.Count > 0)
-            {
-                var clubIds = needClubDefault.Select(s => s.ClubId).Distinct().ToList();
-                var clubDefaults = await _dbContext.Clubs
-                    .Where(c => clubIds.Contains(c.Id))
-                    .ToDictionaryAsync(c => c.Id, c => c.DefaultScoringSystemId)
-                    .ConfigureAwait(false);
-                foreach (var series in needClubDefault)
-                {
-                    systemIds[series.Id] = clubDefaults.GetValueOrDefault(series.ClubId);
-                }
-            }
+            var systemIds = await OwnOrRegattaSystemIdsAsync(misses).ConfigureAwait(false);
+            await AddSeasonDefaultsAsync(misses, systemIds).ConfigureAwait(false);
+            await AddClubDefaultsAsync(misses, systemIds).ConfigureAwait(false);
 
             foreach (var series in misses)
             {
@@ -375,6 +335,65 @@ namespace SailScores.Core.Services
                 result[series.Id] = system;
             }
             return result;
+        }
+
+        // Series id => the series' own system, else its regatta's; null when neither has one.
+        private async Task<Dictionary<Guid, Guid?>> OwnOrRegattaSystemIdsAsync(List<Series> seriesList)
+        {
+            var seriesIds = seriesList.Select(s => s.Id).ToList();
+            var regattaRows = await _dbContext.Regattas
+                .SelectMany(r => r.RegattaSeries
+                    .Where(rs => seriesIds.Contains(rs.SeriesId))
+                    .Select(rs => new { rs.SeriesId, r.ScoringSystemId }))
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var systemIds = new Dictionary<Guid, Guid?>();
+            foreach (var series in seriesList)
+            {
+                var regattaRow = regattaRows.FirstOrDefault(r => r.SeriesId == series.Id);
+                var ownSystemId = series.ScoringSystemId == Guid.Empty ? null : series.ScoringSystemId;
+                systemIds[series.Id] = ownSystemId ?? regattaRow?.ScoringSystemId;
+            }
+            return systemIds;
+        }
+
+        // The season default for each series still without a system.
+        private async Task AddSeasonDefaultsAsync(List<Series> seriesList, Dictionary<Guid, Guid?> systemIds)
+        {
+            var needSeasonDefault = seriesList.Where(s => systemIds[s.Id] == null)
+                .Select(s => s.Id).ToList();
+            if (needSeasonDefault.Count == 0)
+            {
+                return;
+            }
+            var seasonDefaults = await _dbContext.Series
+                .Where(s => needSeasonDefault.Contains(s.Id))
+                .Select(s => new { s.Id, s.Season.DefaultScoringSystemId })
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var row in seasonDefaults)
+            {
+                systemIds[row.Id] = row.DefaultScoringSystemId;
+            }
+        }
+
+        // The club default for each series still without a system.
+        private async Task AddClubDefaultsAsync(List<Series> seriesList, Dictionary<Guid, Guid?> systemIds)
+        {
+            var needClubDefault = seriesList.Where(s => systemIds[s.Id] == null).ToList();
+            if (needClubDefault.Count == 0)
+            {
+                return;
+            }
+            var clubIds = needClubDefault.Select(s => s.ClubId).Distinct().ToList();
+            var clubDefaults = await _dbContext.Clubs
+                .Where(c => clubIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.DefaultScoringSystemId)
+                .ConfigureAwait(false);
+            foreach (var series in needClubDefault)
+            {
+                systemIds[series.Id] = clubDefaults.GetValueOrDefault(series.ClubId);
+            }
         }
 
         public async Task SaveScoringSystemAsync(ScoringSystem scoringSystem)

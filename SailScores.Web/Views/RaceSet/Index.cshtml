@@ -7,6 +7,34 @@
     Layout = "~/Views/Shared/_ClubLayout.cshtml";
     var thisPage = Url.Action("Index", new { clubInitials = Model.ClubInitials, seriesId = Model.SeriesId });
     var heatWord = Model.RaceLabel.ToLowerInvariant();
+
+    // What dividing the fleet for the next race works from.
+    string DivideHint()
+    {
+        if (Model.DivideNumber == 1)
+        {
+            return "Seed the heats for the first race.";
+        }
+        if (Model.DivideReplaces)
+        {
+            return $"Replaces {Model.RaceSetLabel} {Model.DivideNumber}'s {heatWord}s, which have no results yet.";
+        }
+        return Model.IsShrs
+            ? $"From {Model.RaceSetLabel} {Model.DivideNumber - 1}'s results by the movement table, or into finals fleets."
+            : $"From {Model.RaceSetLabel} {Model.DivideNumber - 1}'s results, by the HMS schedules.";
+    }
+
+    // A race whose results pass its checks.
+    string CompleteNote(bool isFinal, bool seeded)
+    {
+        if (isFinal)
+        {
+            return "Results look complete: each boat has one result, in its own fleet.";
+        }
+        return seeded
+            ? "Results look complete: every boat in the event has one result."
+            : $"Results look complete: every boat has one result, in a {heatWord} it could sail, and the boats that moved up are the first finishers below.";
+    }
     var error = TempData[SailScores.Web.Controllers.RaceSetController.ErrorKey] as string;
     var message = TempData[SailScores.Web.Controllers.RaceSetController.MessageKey] as string;
 
@@ -38,7 +66,14 @@
 <div class="race-sets">
     <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
         <h1 class="h3 mb-0">@Model.SeriesName</h1>
-        <a href="@Model.SeriesPath" class="small">Results</a>
+        @if (Model.RegattaName != null)
+        {
+            <a href="@Model.SeriesPath" class="small"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@Model.RegattaName</a>
+        }
+        else
+        {
+            <a href="@Model.SeriesPath" class="small">Results</a>
+        }
         <partial name="_HelpLink" model='Model.IsShrs ? ("/Help/HeatRacingShrs", "Scoring an SHRS event") : ("/Help/HeatRacingHms", "Scoring an HMS event")' />
     </div>
     <p class="text-muted small mb-3">
@@ -95,13 +130,7 @@
                 </a>
             }
             <span class="small text-muted">
-                @(Model.DivideNumber == 1
-                    ? "Seed the heats for the first race."
-                    : Model.DivideReplaces
-                        ? $"Replaces {Model.RaceSetLabel} {Model.DivideNumber}'s {heatWord}s, which have no results yet."
-                        : Model.IsShrs
-                        ? $"From {Model.RaceSetLabel} {Model.DivideNumber - 1}'s results by the movement table, or into finals fleets."
-                        : $"From {Model.RaceSetLabel} {Model.DivideNumber - 1}'s results, by the HMS schedules.")
+                @DivideHint()
                 @if (Model.AheadNumber != null)
                 {
                     @($"{Model.RaceSetLabel} {Model.AheadNumber} can be planned now, mixing the boats (SHRS 3.2).")
@@ -209,11 +238,7 @@
             {
                 <div class="card-body py-2 border-top small text-success">
                     <span class="fas fa-check-circle" aria-hidden="true"></span>
-                    @(raceSet.IsFinal
-                        ? "Results look complete: each boat has one result, in its own fleet."
-                        : seeded
-                        ? "Results look complete: every boat in the event has one result."
-                        : $"Results look complete: every boat has one result, in a {heatWord} it could sail, and the boats that moved up are the first finishers below.")
+                    @CompleteNote(raceSet.IsFinal, seeded)
                 </div>
             }
             <div class="card-footer py-2">

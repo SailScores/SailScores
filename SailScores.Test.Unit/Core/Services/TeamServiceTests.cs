@@ -233,6 +233,7 @@ public class TeamServiceTests
         Assert.Equal(first.FleetId, stage.FleetId);
         Assert.Equal(first.ScoringSystemId, stage.ScoringSystemId);
         Assert.Equal(Db.SeriesType.Regatta, stage.Type);
+        Assert.True(stage.ExcludeFromCompetitorStats);
         Assert.Contains(_context.RegattaSeries, rs => rs.RegattaId == _regatta.Id && rs.SeriesId == id);
         var second = _context.Series.Single(s => s.Id == again);
         Assert.NotEqual(stage.UrlName, second.UrlName);
@@ -262,6 +263,7 @@ public class TeamServiceTests
         Assert.Equal(_fleet.Id, stage.FleetId);
         Assert.Equal(system.Id, stage.ScoringSystemId);
         Assert.Equal(Db.SeriesType.Regatta, stage.Type);
+        Assert.True(stage.ExcludeFromCompetitorStats);
         Assert.Contains(_context.RegattaSeries, rs => rs.RegattaId == _regatta.Id && rs.SeriesId == id);
     }
 

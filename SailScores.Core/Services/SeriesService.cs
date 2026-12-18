@@ -527,17 +527,27 @@ namespace SailScores.Core.Services
                 {
                     continue;
                 }
+                bool hasColumn = columns.ContainsKey(raceSetId);
                 foreach (var score in race.Scores ?? [])
                 {
-                    var place = columns.ContainsKey(raceSetId)
-                        ? placesByScoreId.GetValueOrDefault(score.Id)
-                        : String.IsNullOrWhiteSpace(score.Code) && score.Place > 0 ? score.Place : null;
+                    var place = RaceSetPlace(score, hasColumn, placesByScoreId);
                     if (score.RaceSetPlace != place)
                     {
                         score.RaceSetPlace = place;
                     }
                 }
             }
+        }
+
+        // The place from the RaceSet's column when it has one; otherwise (heats scored as races)
+        // the heat place of a result without a code.
+        private static int? RaceSetPlace(dbObj.Score score, bool hasColumn, Dictionary<Guid, int?> placesByScoreId)
+        {
+            if (hasColumn)
+            {
+                return placesByScoreId.GetValueOrDefault(score.Id);
+            }
+            return String.IsNullOrWhiteSpace(score.Code) && score.Place > 0 ? score.Place : null;
         }
 
         // The RaceSets of the series' races (a summary's come from its child series), so

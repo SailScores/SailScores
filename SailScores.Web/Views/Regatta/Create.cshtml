@@ -91,33 +91,6 @@
                     <div id="collapseAdvanced" class="collapse" role="tabpanel" aria-labelledby="advancedHeading" data-parent="#advancedFields">
                         <div class="card-body">
                             <div class="row">
-                            <div id="fleets" class="mb-3">
-                                <label asp-for="FleetIds" class="control-label">Fleets</label>
-                                <a class="text-primary"
-                                   data-bs-container="body"
-                                   data-bs-toggle="popover"
-                                   data-bs-placement="top"
-                                   data-bs-trigger="focus hover"
-                                   data-bs-content="Not required. May be created later.">
-                                    <span class="far fa-question-circle"></span>
-                                </a>
-                                <p><small>If regatta fleets have not been created, <strong>do not</strong> select
-                                    fleets here. Create fleets after creating the regatta. (Each
-                                    fleet will be scored separately.)
-                                    </small>
-                                </p>
-                                <select multiple asp-for="FleetIds" class="form-select form-select">
-                                    @foreach (var fleet in Model.FleetOptions.OrderBy(c => c.Name))
-                                    {
-                                        <option value="@fleet.Id">
-                                            @fleet.Name
-                                        </option>
-                                    }
-                                </select>
-                                <span asp-validation-for="FleetIds" class="text-danger"></span>
-                            </div>
-                            </div>
-                            <div class="row">
                                 <div class="col-12">
                                     <div class="form-check">
                                         <input asp-for="HideFromFrontPage" class="form-check-input" type="checkbox" />

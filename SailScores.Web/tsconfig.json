@@ -41,6 +41,7 @@
     "./Scripts/fleetBoard.ts",
     "./Scripts/heatDivision.ts",
     "./Scripts/raceSetAdd.ts",
+    "./Scripts/copyButton.ts",
     "./Scripts/seriesShare.ts",
     "./Scripts/teamRaceFilterPage.ts",
     "./Scripts/styleGuide.ts"

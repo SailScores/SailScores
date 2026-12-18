@@ -624,14 +624,24 @@
     var anyFleetHasResults = Model.Item.Fleets.Any(f => 
         Model.Item.Series.Any(s => s.FleetId == f.Id && 
                               s.FlatResults?.NumberOfSailedRaces > 0));
+
+    var share = new SeriesShareViewModel
+    {
+        PageUrl = settingsService.GetPreferredBaseUri(Context.Request) + Context.Request.Path.ToUriComponent(),
+        Title = Model.Item.Name,
+        QrDialogTarget = Model.CanEdit ? "#regatta-qr" : null
+    };
 }
 
-@if (anyFleetHasResults)
-{
-            <div class="row mt-4">
-        <div class="col-12">
-            <hr />
-            <div class="d-flex justify-content-end">
+@* Share, for everyone; the QR code, for scorekeepers to print before racing starts; and,
+   once there are results, Export All. *@
+<div class="row mt-4">
+    <div class="col-12">
+        <hr />
+        <div class="d-flex justify-content-end align-items-stretch gap-2">
+            <partial name="_SeriesShareButton" model="share" />
+            @if (anyFleetHasResults)
+            {
                 <a class="btn btn-outline-secondary d-flex flex-column align-items-center"
                    style="width:130px;"
                    asp-action="ExportAllSeriesHtml"
@@ -643,6 +653,36 @@
                     <span class="fas fa-2x fa-file-code mb-1"></span>
                     <span>Export All to HTML</span>
                 </a>
+            }
+        </div>
+    </div>
+</div>
+@if (Model.CanEdit)
+{
+    <div class="modal fade" id="regatta-qr" tabindex="-1" aria-labelledby="regatta-qr-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="regatta-qr-title">Share at the event</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    @* Lazy, so the code only loads when the dialog opens. *@
+                    <img class="regatta-qr-code mb-2" loading="lazy"
+                         src="@Url.Action("QrCode", "Regatta", new { id = Model.Item.Id })"
+                         alt="QR code for this page" />
+                    <p class="small text-muted">Competitors scan it for results.</p>
+                    <div class="input-group input-group-sm">
+                        <input type="text" class="form-control" id="regatta-qr-url" readonly
+                               value="@ViewData["PublicUrl"]" aria-label="This page's address" />
+                        <button type="button" class="btn btn-outline-secondary"
+                                data-copy-target="#regatta-qr-url">Copy link</button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-primary" asp-controller="Regatta" asp-action="QrCard"
+                       asp-route-id="@Model.Item.Id" target="_blank" rel="noopener">Print</a>
+                </div>
             </div>
         </div>
     </div>
@@ -652,6 +692,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/5.12.0/d3.min.js" integrity="sha256-+9Mf3cAVmxxudDsr1XwXUeRZFtvdWVYdq5/vcgiYyNU=" crossorigin="anonymous"></script>
 <script src="~/js/seriesChart.min.js" asp-append-version="true"></script>
 <script src="~/js/teamRaceFilterPage.min.js" asp-append-version="true"></script>
+<script src="~/js/seriesShare.js" asp-append-version="true"></script>
+@if (Model.CanEdit)
+{
+    <script src="~/js/copyButton.min.js" asp-append-version="true"></script>
+}
     <script>
         $(document).ready(function() {
             $('a[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {

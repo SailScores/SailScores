@@ -82,8 +82,13 @@ public static class ShrsTies
     // useDiscarded); then A8.2: the last race, then the one before, discards included.
     private static int Compare(IReadOnlyList<ShrsRaceScore> x, IReadOnlyList<ShrsRaceScore> y, bool useDiscarded)
     {
-        var xBest = BestFirst(x, useDiscarded);
-        var yBest = BestFirst(y, useDiscarded);
+        int bestFirst = CompareBestFirst(BestFirst(x, useDiscarded), BestFirst(y, useDiscarded));
+        return bestFirst != 0 ? bestFirst : CompareLastRaceFirst(x, y);
+    }
+
+    // A8.1: the first difference, a missing score losing.
+    private static int CompareBestFirst(List<decimal> xBest, List<decimal> yBest)
+    {
         for (int i = 0; i < Math.Max(xBest.Count, yBest.Count); i++)
         {
             decimal xs = i < xBest.Count ? xBest[i] : decimal.MaxValue;
@@ -93,7 +98,12 @@ public static class ShrsTies
                 return xs < ys ? -1 : 1;
             }
         }
+        return 0;
+    }
 
+    // A8.2: the last race, then the one before, a missing score losing.
+    private static int CompareLastRaceFirst(IReadOnlyList<ShrsRaceScore> x, IReadOnlyList<ShrsRaceScore> y)
+    {
         var races = x.Select(r => r.Race).Union(y.Select(r => r.Race)).OrderByDescending(r => r);
         foreach (var race in races)
         {

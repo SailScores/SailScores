@@ -460,7 +460,7 @@ namespace SailScores.Core.Services
                     " A club with those initials already exists.");
             }
             club.Id = Guid.NewGuid();
-
+            SetDefaultWeatherSettings(club);
 
             var defaultSystem = club.DefaultScoringSystem;
 
@@ -517,6 +517,19 @@ namespace SailScores.Core.Services
                 .ConfigureAwait(false);
 
             return club.Id;
+        }
+
+        private static void SetDefaultWeatherSettings(Club club)
+        {
+            club.WeatherSettings ??= new WeatherSettings();
+            if (String.IsNullOrWhiteSpace(club.WeatherSettings.TemperatureUnits))
+            {
+                club.WeatherSettings.TemperatureUnits = "Fahrenheit";
+            }
+            if (String.IsNullOrWhiteSpace(club.WeatherSettings.WindSpeedUnits))
+            {
+                club.WeatherSettings.WindSpeedUnits = "knots";
+            }
         }
 
         public async Task SaveNewFleet(Fleet fleet)
@@ -668,6 +681,14 @@ namespace SailScores.Core.Services
             dbClub.Name = targetClub.Name;
             dbClub.Url = targetClub.Url;
             dbClub.IsHidden = targetClub.IsHidden;
+            SetDefaultWeatherSettings(targetClub);
+            dbClub.WeatherSettings = new Db.WeatherSettings
+            {
+                Latitude = targetClub.WeatherSettings.Latitude,
+                Longitude = targetClub.WeatherSettings.Longitude,
+                TemperatureUnits = targetClub.WeatherSettings.TemperatureUnits,
+                WindSpeedUnits = targetClub.WeatherSettings.WindSpeedUnits
+            };
 
             Guid? oldDefaultScoringSystemId = dbClub.DefaultScoringSystemId;
             dbClub.DefaultScoringSystemId = null;

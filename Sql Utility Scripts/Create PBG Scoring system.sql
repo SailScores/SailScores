@@ -58,11 +58,11 @@ INSERT INTO [ScoringSystemClubAccess] ([ScoringSystemId], [ClubId])
 SELECT [Id], @AccessClubId FROM @Systems;
 
 INSERT INTO [ScoreCodes]
-    ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+    ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
      [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
      [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
 SELECT NEWID(), sc.[Name], sc.[Description], sc.[PreserveResult], sc.[Discardable], sc.[Started],
-    sc.[FormulaValue], sc.[FormulaValue_Decimal], sc.[AdjustOtherScores], sc.[CameToStart],
+    sc.[FormulaValue_Decimal], sc.[AdjustOtherScores], sc.[CameToStart],
     sc.[Finished], sc.[Formula], sc.[ScoreLike], sc.[CountAsParticipation], sc.[IncludeInAverage], s.[Id]
 FROM [ScoreCodes] sc
 CROSS JOIN @Systems s

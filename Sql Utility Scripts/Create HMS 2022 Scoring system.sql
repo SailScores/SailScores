@@ -71,11 +71,10 @@ BEGIN
         ('RDG', NULL, NULL), ('RDGAve', NULL, NULL), ('TIE', NULL, NULL);
 
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     SELECT NEWID(), sc.[Name], sc.[Description], sc.[PreserveResult], sc.[Discardable], sc.[Started],
-        COALESCE(f.[FormulaValue], sc.[FormulaValue]),
         COALESCE(CAST(f.[FormulaValue] AS DECIMAL(18, 3)), sc.[FormulaValue_Decimal]),
         sc.[AdjustOtherScores], sc.[CameToStart], sc.[Finished],
         COALESCE(f.[Formula], sc.[Formula]), sc.[ScoreLike], sc.[CountAsParticipation],
@@ -87,20 +86,20 @@ BEGIN
     -- WDN: scored like DSQ, but the boat isn't scheduled to sail, came to no start and is
     -- recorded in the lowest heat (HMS 1.3).
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     VALUES
-        (NEWID(), 'WDN', 'Withdrawn from those scheduled to sail', 0, 1, 0, 1, 1.000, 1, 0, 0,
+        (NEWID(), 'WDN', 'Withdrawn from those scheduled to sail', 0, 1, 0, 1.000, 1, 0, 0,
          'EVT+', NULL, NULL, NULL, @SystemId);
 
     -- RDGAveP: redress, the average of the races before this one (the workbook's RDGave).
     INSERT INTO [ScoreCodes]
-        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+        ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
          [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
          [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
     SELECT NEWID(), 'RDGAveP', 'Redress: average of previous races', sc.[PreserveResult],
-        sc.[Discardable], sc.[Started], sc.[FormulaValue], sc.[FormulaValue_Decimal],
+        sc.[Discardable], sc.[Started], sc.[FormulaValue_Decimal],
         sc.[AdjustOtherScores], sc.[CameToStart], sc.[Finished], 'AVE P', NULL,
         sc.[CountAsParticipation], sc.[IncludeInAverage], @SystemId
     FROM [ScoreCodes] sc

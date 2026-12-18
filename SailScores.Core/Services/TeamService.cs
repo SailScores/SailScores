@@ -12,6 +12,7 @@ namespace SailScores.Core.Services
 {
     public class TeamService : ITeamService
     {
+        private const string NotAStage = "A stage is a series of a regatta.";
         public const int MaxNameLength = 100;
         public const int MaxShortNameLength = 20;
 
@@ -52,6 +53,41 @@ namespace SailScores.Core.Services
         public async Task<Guid> SaveTeamAsync(Team team)
         {
             ArgumentNullException.ThrowIfNull(team);
+            var (name, shortName) = CheckNames(team);
+
+            var regatta = await _dbContext.Regattas
+                .Where(r => r.Id == team.RegattaId)
+                .Select(r => new { r.Id, r.ClubId })
+                .SingleOrDefaultAsync()
+                .ConfigureAwait(false);
+            if (regatta == null || regatta.ClubId != team.ClubId)
+            {
+                throw new InvalidOperationException("The team's regatta isn't the club's.");
+            }
+
+            var memberIds = (team.MemberIds ?? []).Distinct().ToList();
+            await CheckBoatsAsync(team, memberIds).ConfigureAwait(false);
+
+            var dbTeam = team.Id == Guid.Empty
+                ? await NewTeamAsync(team).ConfigureAwait(false)
+                : await ExistingTeamAsync(team, memberIds).ConfigureAwait(false);
+            dbTeam.Name = name;
+            dbTeam.ShortName = shortName;
+            var existing = dbTeam.Members.Select(m => m.CompetitorId).ToHashSet();
+            foreach (var competitorId in memberIds.Where(id => !existing.Contains(id)))
+            {
+                var member = new Db.TeamMember { Id = Guid.NewGuid(), TeamId = dbTeam.Id, CompetitorId = competitorId };
+                dbTeam.Members.Add(member);
+                _dbContext.TeamMembers.Add(member);
+            }
+            await _dbContext.SaveChangesAsync().ConfigureAwait(false);
+            return dbTeam.Id;
+        }
+
+        // The team's name and short name, trimmed; throws TeamRuleException when one is missing
+        // or too long.
+        private static (string Name, string ShortName) CheckNames(Team team)
+        {
             var name = team.Name?.Trim();
             if (String.IsNullOrEmpty(name))
             {
@@ -66,18 +102,12 @@ namespace SailScores.Core.Services
             {
                 throw new TeamRuleException($"A team's short name can be up to {MaxShortNameLength} characters.");
             }
+            return (name, shortName);
+        }
 
-            var regatta = await _dbContext.Regattas
-                .Where(r => r.Id == team.RegattaId)
-                .Select(r => new { r.Id, r.ClubId })
-                .SingleOrDefaultAsync()
-                .ConfigureAwait(false);
-            if (regatta == null || regatta.ClubId != team.ClubId)
-            {
-                throw new InvalidOperationException("The team's regatta isn't the club's.");
-            }
-
-            var memberIds = (team.MemberIds ?? []).Distinct().ToList();
+        // The boats must be the club's competitors, and none on another team in the regatta.
+        private async Task CheckBoatsAsync(Team team, List<Guid> memberIds)
+        {
             var boats = await _dbContext.Competitors
                 .Where(c => memberIds.Contains(c.Id))
                 .Select(c => new { c.Id, c.ClubId, c.SailNumber, c.Name })
@@ -106,58 +136,51 @@ namespace SailScores.Core.Services
                 throw new TeamRuleException(
                     $"A boat can be on one team in a regatta. Already on another team: {list}.");
             }
+        }
 
-            Db.Team dbTeam;
-            if (team.Id == Guid.Empty)
+        // A new team, last in the regatta unless an order is given.
+        private async Task<Db.Team> NewTeamAsync(Team team)
+        {
+            var order = team.Order > 0
+                ? team.Order
+                : (await _dbContext.Teams
+                    .Where(t => t.RegattaId == team.RegattaId)
+                    .MaxAsync(t => (int?)t.Order)
+                    .ConfigureAwait(false) ?? 0) + 1;
+            var dbTeam = new Db.Team
             {
-                var order = team.Order > 0
-                    ? team.Order
-                    : (await _dbContext.Teams
-                        .Where(t => t.RegattaId == team.RegattaId)
-                        .MaxAsync(t => (int?)t.Order)
-                        .ConfigureAwait(false) ?? 0) + 1;
-                dbTeam = new Db.Team
-                {
-                    Id = Guid.NewGuid(),
-                    ClubId = team.ClubId,
-                    RegattaId = team.RegattaId,
-                    Order = order,
-                    Members = new List<Db.TeamMember>()
-                };
-                _dbContext.Teams.Add(dbTeam);
-            }
-            else
+                Id = Guid.NewGuid(),
+                ClubId = team.ClubId,
+                RegattaId = team.RegattaId,
+                Order = order,
+                Members = new List<Db.TeamMember>()
+            };
+            _dbContext.Teams.Add(dbTeam);
+            return dbTeam;
+        }
+
+        // The saved team, with its order updated and the boats no longer on it removed.
+        private async Task<Db.Team> ExistingTeamAsync(Team team, List<Guid> memberIds)
+        {
+            var dbTeam = await _dbContext.Teams
+                .Include(t => t.Members)
+                .SingleOrDefaultAsync(t => t.Id == team.Id)
+                .ConfigureAwait(false);
+            if (dbTeam == null || dbTeam.RegattaId != team.RegattaId || dbTeam.ClubId != team.ClubId)
             {
-                dbTeam = await _dbContext.Teams
-                    .Include(t => t.Members)
-                    .SingleOrDefaultAsync(t => t.Id == team.Id)
-                    .ConfigureAwait(false);
-                if (dbTeam == null || dbTeam.RegattaId != team.RegattaId || dbTeam.ClubId != team.ClubId)
-                {
-                    throw new InvalidOperationException("There's no such team in the regatta.");
-                }
-                if (team.Order > 0)
-                {
-                    dbTeam.Order = team.Order;
-                }
-                var removed = dbTeam.Members.Where(m => !memberIds.Contains(m.CompetitorId)).ToList();
-                _dbContext.TeamMembers.RemoveRange(removed);
-                foreach (var member in removed)
-                {
-                    dbTeam.Members.Remove(member);
-                }
+                throw new InvalidOperationException("There's no such team in the regatta.");
             }
-            dbTeam.Name = name;
-            dbTeam.ShortName = shortName;
-            var existing = dbTeam.Members.Select(m => m.CompetitorId).ToHashSet();
-            foreach (var competitorId in memberIds.Where(id => !existing.Contains(id)))
+            if (team.Order > 0)
             {
-                var member = new Db.TeamMember { Id = Guid.NewGuid(), TeamId = dbTeam.Id, CompetitorId = competitorId };
-                dbTeam.Members.Add(member);
-                _dbContext.TeamMembers.Add(member);
+                dbTeam.Order = team.Order;
             }
-            await _dbContext.SaveChangesAsync().ConfigureAwait(false);
-            return dbTeam.Id;
+            var removed = dbTeam.Members.Where(m => !memberIds.Contains(m.CompetitorId)).ToList();
+            _dbContext.TeamMembers.RemoveRange(removed);
+            foreach (var member in removed)
+            {
+                dbTeam.Members.Remove(member);
+            }
+            return dbTeam;
         }
 
         public async Task DeleteTeamAsync(Guid teamId)
@@ -216,44 +239,17 @@ namespace SailScores.Core.Services
                 .SingleOrDefaultAsync(r => r.Id == raceId)
                 .ConfigureAwait(false)
                 ?? throw new InvalidOperationException("There's no such race.");
-            if (portTeamId.HasValue != starboardTeamId.HasValue)
-            {
-                throw new TeamRuleException("Choose a team for each side, or neither.");
-            }
-            if (portTeamId.HasValue && portTeamId == starboardTeamId)
-            {
-                throw new TeamRuleException("The port and starboard teams must be different.");
-            }
-            if (flight is < 1)
-            {
-                throw new TeamRuleException("A flight is numbered from 1.");
-            }
+            CheckSides(portTeamId, starboardTeamId, flight);
             if (portTeamId.HasValue)
             {
-                var ids = new[] { portTeamId.Value, starboardTeamId.Value };
-                var teams = await _dbContext.Teams
-                    .Where(t => ids.Contains(t.Id))
-                    .Select(t => new { t.Id, t.ClubId, t.RegattaId })
-                    .ToListAsync()
-                    .ConfigureAwait(false);
-                if (teams.Count != 2 || teams.Any(t => t.ClubId != race.ClubId)
-                    || teams[0].RegattaId != teams[1].RegattaId)
-                {
-                    throw new TeamRuleException("Both teams must be teams of the race's regatta.");
-                }
+                await CheckSideTeamsAsync(race.ClubId, portTeamId.Value, starboardTeamId.Value).ConfigureAwait(false);
             }
 
             var old = await _dbContext.RaceTeams
                 .Where(rt => rt.RaceId == raceId)
                 .ToListAsync()
                 .ConfigureAwait(false);
-            var unchanged = race.Flight == flight
-                && old.Count == (portTeamId.HasValue ? 2 : 0)
-                && old.Any(rt => rt.Side == TeamSide.Port && rt.TeamId == portTeamId)
-                    == portTeamId.HasValue
-                && old.Any(rt => rt.Side == TeamSide.Starboard && rt.TeamId == starboardTeamId)
-                    == starboardTeamId.HasValue;
-            if (unchanged)
+            if (race.Flight == flight && SameSides(old, portTeamId, starboardTeamId))
             {
                 return;
             }
@@ -276,15 +272,57 @@ namespace SailScores.Core.Services
             // so the team step reads these sides.
             if (_seriesService != null)
             {
-                var seriesIds = await _dbContext.SeriesRaces
-                    .Where(sr => sr.RaceId == raceId)
-                    .Select(sr => sr.SeriesId)
-                    .ToListAsync()
-                    .ConfigureAwait(false);
-                foreach (var seriesId in seriesIds)
-                {
-                    await _seriesService.UpdateSeriesResults(seriesId, updatedBy).ConfigureAwait(false);
-                }
+                await RescoreRaceSeriesAsync(raceId, updatedBy).ConfigureAwait(false);
+            }
+        }
+
+        private static void CheckSides(Guid? portTeamId, Guid? starboardTeamId, int? flight)
+        {
+            if (portTeamId.HasValue != starboardTeamId.HasValue)
+            {
+                throw new TeamRuleException("Choose a team for each side, or neither.");
+            }
+            if (portTeamId.HasValue && portTeamId == starboardTeamId)
+            {
+                throw new TeamRuleException("The port and starboard teams must be different.");
+            }
+            if (flight is < 1)
+            {
+                throw new TeamRuleException("A flight is numbered from 1.");
+            }
+        }
+
+        private async Task CheckSideTeamsAsync(Guid clubId, Guid portTeamId, Guid starboardTeamId)
+        {
+            var ids = new[] { portTeamId, starboardTeamId };
+            var teams = await _dbContext.Teams
+                .Where(t => ids.Contains(t.Id))
+                .Select(t => new { t.Id, t.ClubId, t.RegattaId })
+                .ToListAsync()
+                .ConfigureAwait(false);
+            if (teams.Count != 2 || teams.Any(t => t.ClubId != clubId)
+                || teams[0].RegattaId != teams[1].RegattaId)
+            {
+                throw new TeamRuleException("Both teams must be teams of the race's regatta.");
+            }
+        }
+
+        // The race's saved sides are already these.
+        private static bool SameSides(List<Db.RaceTeam> old, Guid? portTeamId, Guid? starboardTeamId) =>
+            old.Count == (portTeamId.HasValue ? 2 : 0)
+            && old.Any(rt => rt.Side == TeamSide.Port && rt.TeamId == portTeamId) == portTeamId.HasValue
+            && old.Any(rt => rt.Side == TeamSide.Starboard && rt.TeamId == starboardTeamId) == starboardTeamId.HasValue;
+
+        private async Task RescoreRaceSeriesAsync(Guid raceId, string updatedBy)
+        {
+            var seriesIds = await _dbContext.SeriesRaces
+                .Where(sr => sr.RaceId == raceId)
+                .Select(sr => sr.SeriesId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var seriesId in seriesIds)
+            {
+                await _seriesService.UpdateSeriesResults(seriesId, updatedBy).ConfigureAwait(false);
             }
         }
 
@@ -331,7 +369,7 @@ namespace SailScores.Core.Services
                 .Include(r => r.RegattaSeries)
                 .FirstOrDefaultAsync(r => r.RegattaSeries.Any(rs => rs.SeriesId == firstStageId))
                 .ConfigureAwait(false)
-                ?? throw new TeamRuleException("A stage is a series of a regatta.");
+                ?? throw new TeamRuleException(NotAStage);
 
             var series = new Db.Series
             {
@@ -383,6 +421,7 @@ namespace SailScores.Core.Services
             series.Name = StageSeriesName(regatta, name);
             series.Season = regatta.Season;
             series.Type = Db.SeriesType.Regatta;
+            series.ExcludeFromCompetitorStats = true;
             series.RaceSeries = [];
             series.UpdatedDate = DateTime.UtcNow;
             series.UpdatedBy = updatedBy;
@@ -420,7 +459,7 @@ namespace SailScores.Core.Services
                 .Include(r => r.Season)
                 .FirstOrDefaultAsync(r => r.RegattaSeries.Any(rs => rs.SeriesId == seriesId))
                 .ConfigureAwait(false)
-                ?? throw new TeamRuleException("A stage is a series of a regatta.");
+                ?? throw new TeamRuleException(NotAStage);
             var seriesName = StageSeriesName(regatta, name);
             if (seriesName == series.Name)
             {
@@ -500,7 +539,7 @@ namespace SailScores.Core.Services
         {
             CheckDisplayOrder(displayOrder);
             var regattaId = await RegattaOfSeriesAsync(seriesId).ConfigureAwait(false)
-                ?? throw new TeamRuleException("A stage is a series of a regatta.");
+                ?? throw new TeamRuleException(NotAStage);
             if (carryForwardFromSeriesId is not Guid sourceId)
             {
                 return;
@@ -569,7 +608,7 @@ namespace SailScores.Core.Services
                 throw new TeamRuleException($"A penalty's reason can be up to {MaxPenaltyReasonLength} characters.");
             }
             var regattaId = await RegattaOfSeriesAsync(seriesId).ConfigureAwait(false)
-                ?? throw new TeamRuleException("A stage is a series of a regatta.");
+                ?? throw new TeamRuleException(NotAStage);
             if (!await _dbContext.Teams.AnyAsync(t => t.Id == teamId && t.RegattaId == regattaId).ConfigureAwait(false))
             {
                 throw new TeamRuleException("Choose one of the regatta's teams.");

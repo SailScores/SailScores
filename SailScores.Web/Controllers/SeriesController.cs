@@ -160,7 +160,9 @@ public class SeriesController : Controller
             ViewData["UsesHeats"] = await _raceSetPageService.UsesHeatsAsync(series);
         }
         ViewData["FleetBoard"] = await _raceSetPageService.GetFleetBoardLinkAsync(clubInitials, series);
-        // A team racing stage links back to its regatta; scorekeepers get its next race.
+        // A regatta's series links back to the regatta page.
+        ViewData["Regatta"] = await _raceSetPageService.GetRegattaLinkAsync(clubInitials, series);
+        // A team racing stage: scorekeepers get its next race.
         ViewData["TeamStage"] = await _teamPageService.GetStageLinksAsync(club.Id, clubInitials, series);
 
         return View(new ClubItemViewModel<Core.Model.Series>
@@ -435,49 +437,10 @@ public class SeriesController : Controller
                 }
             }
 
-            // A scoring system without heats scores each heat as its own race: ask first.
-            string heatsWarning = null;
-            if (!model.ConfirmHeatsAsRaces && model.Type != Core.Model.SeriesType.Summary)
-            {
-                var existing = await _seriesService.GetSeriesAsync(model.Id);
-                var newSystemId = model.ScoringSystemId == Guid.Empty ? null : model.ScoringSystemId;
-                if (existing != null && existing.ScoringSystemId != newSystemId)
-                {
-                    heatsWarning = await _raceSetPageService.GetSeriesHeatsAsRacesWarningAsync(
-                        existing, newSystemId);
-                    ViewData["HeatsAsRacesWarning"] = heatsWarning;
-                }
-            }
-
+            var heatsWarning = await HeatsAsRacesWarningAsync(model);
             if (!ModelState.IsValid || heatsWarning != null)
             {
-                var blankVm = await _seriesService.GetBlankVmForCreate(clubInitials);
-                model.SeasonOptions = blankVm.SeasonOptions;
-                model.ScoringSystemOptions = blankVm.ScoringSystemOptions;
-                model.SummarySeriesOptions = blankVm.SummarySeriesOptions;
-                model.FleetOptions = blankVm.FleetOptions;
-                model.HandicapSystemOptions = blankVm.HandicapSystemOptions;
-                model.TemplateOptions = (await _templateService.GetTemplatesForClubAsync(clubId)).ToList();
-                ViewData["CantTryScoring"] = !await _whatIfService.CanTryAsync(
-                    await _seriesService.GetSeriesAsync(model.Id));
-
-                // Log model state errors for debugging (visible in browser dev tools if using this pattern)
-                var errors = ModelState.Values.SelectMany(v => v.Errors);
-                foreach (var error in errors)
-                {
-                    System.Diagnostics.Debug.WriteLine($"ModelState Error: {error.ErrorMessage}");
-                }
-
-                if (model.Type == Core.Model.SeriesType.Summary)
-                {
-                    model.SeriesOptions =
-                        (await _seriesService.GetChildSeriesSummariesAsync(
-                            clubId,
-                            model.SeasonId)).ToList();
-                    return View("EditSummarySeries", model);
-                }
-
-                return View(model);
+                return await RedisplayEditAsync(clubInitials, clubId, model);
             }
 
             model.UpdatedBy = await GetUserStringAsync();
@@ -496,6 +459,58 @@ public class SeriesController : Controller
         {
             return View(model);
         }
+    }
+
+    // A scoring system without heats scores each heat as its own race: ask first. The warning
+    // when the change needs confirming, else null.
+    private async Task<string> HeatsAsRacesWarningAsync(SeriesWithOptionsViewModel model)
+    {
+        if (model.ConfirmHeatsAsRaces || model.Type == Core.Model.SeriesType.Summary)
+        {
+            return null;
+        }
+        var existing = await _seriesService.GetSeriesAsync(model.Id);
+        var newSystemId = model.ScoringSystemId == Guid.Empty ? null : model.ScoringSystemId;
+        if (existing == null || existing.ScoringSystemId == newSystemId)
+        {
+            return null;
+        }
+        var heatsWarning = await _raceSetPageService.GetSeriesHeatsAsRacesWarningAsync(existing, newSystemId);
+        ViewData["HeatsAsRacesWarning"] = heatsWarning;
+        return heatsWarning;
+    }
+
+    // The edit page again, with its options, for the scorekeeper to correct or confirm.
+    private async Task<ActionResult> RedisplayEditAsync(string clubInitials, Guid clubId,
+        SeriesWithOptionsViewModel model)
+    {
+        var blankVm = await _seriesService.GetBlankVmForCreate(clubInitials);
+        model.SeasonOptions = blankVm.SeasonOptions;
+        model.ScoringSystemOptions = blankVm.ScoringSystemOptions;
+        model.SummarySeriesOptions = blankVm.SummarySeriesOptions;
+        model.FleetOptions = blankVm.FleetOptions;
+        model.HandicapSystemOptions = blankVm.HandicapSystemOptions;
+        model.TemplateOptions = (await _templateService.GetTemplatesForClubAsync(clubId)).ToList();
+        ViewData["CantTryScoring"] = !await _whatIfService.CanTryAsync(
+            await _seriesService.GetSeriesAsync(model.Id));
+
+        // Log model state errors for debugging (visible in browser dev tools if using this pattern)
+        var errors = ModelState.Values.SelectMany(v => v.Errors);
+        foreach (var error in errors)
+        {
+            System.Diagnostics.Debug.WriteLine($"ModelState Error: {error.ErrorMessage}");
+        }
+
+        if (model.Type == Core.Model.SeriesType.Summary)
+        {
+            model.SeriesOptions =
+                (await _seriesService.GetChildSeriesSummariesAsync(
+                    clubId,
+                    model.SeasonId)).ToList();
+            return View("EditSummarySeries", model);
+        }
+
+        return View(model);
     }
 
     [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]

@@ -106,12 +106,18 @@ public class WeatherService : IWeatherService
 
     private WeatherViewModel GetLocalizedWeather(Weather weather, WeatherSettings settings)
     {
+        var temperatureUnits = String.IsNullOrWhiteSpace(settings?.TemperatureUnits)
+            ? _converter.Fahrenheit
+            : settings.TemperatureUnits;
+        var windSpeedUnits = String.IsNullOrWhiteSpace(settings?.WindSpeedUnits)
+            ? "knots"
+            : settings.WindSpeedUnits;
         var weatherVm = new WeatherViewModel
         {
             Description = weather?.Description,
             Icon = weather?.Icon,
-            TemperatureUnits = settings?.TemperatureUnits,
-            WindSpeedUnits = settings?.WindSpeedUnits,
+            TemperatureUnits = temperatureUnits,
+            WindSpeedUnits = windSpeedUnits,
             Humidity = weather?.Humidity,
             CloudCoverPercent = weather?.CloudCoverPercent
         };
@@ -119,14 +125,14 @@ public class WeatherService : IWeatherService
         weatherVm.Temperature = _converter.Convert(
                                     weather?.TemperatureDegreesKelvin,
                                     _converter.Kelvin,
-                                    settings?.TemperatureUnits
+                                    temperatureUnits
                                 )?.ToString("N0")
                                 ?? weather?.TemperatureString;
         weatherVm.WindSpeed =
             _converter.Convert(
                 weather?.WindSpeedMeterPerSecond,
                 _converter.MeterPerSecond,
-                settings?.WindSpeedUnits)?.ToString("N0")
+                windSpeedUnits)?.ToString("N0")
             ?? weather?.WindSpeedString;
         weatherVm.WindDirection =
             weather?.WindDirectionDegrees?.ToString()
@@ -135,7 +141,7 @@ public class WeatherService : IWeatherService
             _converter.Convert(
                 weather?.WindGustMeterPerSecond,
                 _converter.MeterPerSecond,
-                settings?.WindSpeedUnits)?.ToString("N0")
+                windSpeedUnits)?.ToString("N0")
             ?? weather?.WindGustString;
         return weatherVm;
     }

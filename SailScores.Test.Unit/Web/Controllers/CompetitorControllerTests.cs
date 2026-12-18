@@ -63,7 +63,7 @@ namespace SailScores.Test.Unit.Web.Controllers
                 _authServiceMock.Object,
                 _csvServiceMock.Object,
                 _adminTipServiceMock.Object,
-                new SailScores.Web.Services.RedirectHelper(),
+                ControllerTestUtilities.MakeRedirectHelper(),
                 _userManagerMock.Object,
                 _mapper,
                 new Mock<SailScores.Web.Services.Interfaces.IRegattaService>().Object,

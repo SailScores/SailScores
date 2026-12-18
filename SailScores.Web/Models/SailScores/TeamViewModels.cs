@@ -47,9 +47,17 @@ public class TeamBoatViewModel
     public string OtherTeamName { get; set; }
     public bool Selected { get; set; }
 
-    public string Label => String.IsNullOrWhiteSpace(SailNumber)
-        ? Name
-        : String.IsNullOrWhiteSpace(Name) ? SailNumber : $"{SailNumber} - {Name}";
+    public string Label
+    {
+        get
+        {
+            if (String.IsNullOrWhiteSpace(SailNumber))
+            {
+                return Name;
+            }
+            return String.IsNullOrWhiteSpace(Name) ? SailNumber : $"{SailNumber} - {Name}";
+        }
+    }
 }
 
 // Adding or editing one team.
@@ -58,6 +66,7 @@ public class TeamEditViewModel
     // Empty for a new team.
     public Guid Id { get; set; }
 
+    [BindRequired]
     public Guid RegattaId { get; set; }
 
     [Required]
@@ -89,7 +98,9 @@ public class TeamEditViewModel
 }
 
 // The race form's team section, for a race in a team racing regatta: the regatta's teams, the
-// race's two teams and its flight.
+// race's two teams and its flight. Built on the server; the form posts the sides as the race's
+// own PortTeamId, StarboardTeamId and Flight.
+[BindNever]
 public class TeamRaceEntryViewModel
 {
     public Guid RegattaId { get; set; }
@@ -123,8 +134,6 @@ public class TeamNextRaceViewModel
 public class TeamStageLinksViewModel
 {
     public Guid RegattaId { get; set; }
-    public string RegattaName { get; set; }
-    public string RegattaPath { get; set; }
     // A stage with races can't be deleted.
     public int RaceCount { get; set; }
     public TeamRaceToSail NextRace { get; set; }
@@ -340,6 +349,7 @@ public class TeamResultsViewModel
 public class TeamScheduleViewModel
 {
     public string ClubInitials { get; set; }
+    [BindRequired]
     public Guid RegattaId { get; set; }
     public string RegattaName { get; set; }
     public string RegattaPath { get; set; }
@@ -381,10 +391,12 @@ public class TeamScheduleViewModel
     public DateTime? Date { get; set; }
 
     // Races of the chosen stage that already have teams.
+    [BindNever]
     public int ExistingRaceCount { get; set; }
 
     // The round robins among the chosen teams that the stage's races already complete (its own
     // and those carried forward): the suggestion carries on after them, with the sides flipped.
+    [BindNever]
     public int EarlierRoundRobins { get; set; }
 
     public IList<TeamScheduleFlight> Flights { get; set; } = [];
@@ -450,6 +462,7 @@ public class TeamStageViewModel
 public class TeamStageSettingsViewModel
 {
     public string ClubInitials { get; set; }
+    [BindRequired]
     public Guid RegattaId { get; set; }
     public string RegattaName { get; set; }
     public string RegattaPath { get; set; }

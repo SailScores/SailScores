@@ -115,8 +115,8 @@ namespace SailScores.Test.Unit.Core.Services
         public async Task GetScoreCodesAsync_ClubOverridesParentCode_ReturnsClubVersion()
         {
             var (root, child) = await AddRootAndChildSystemsAsync();
-            root.ScoreCodes.Add(new Database.Entities.ScoreCode { Name = "ZFP", FormulaValue = 20 });
-            child.ScoreCodes.Add(new Database.Entities.ScoreCode { Name = "ZFP", FormulaValue = 10 });
+            root.ScoreCodes.Add(new Database.Entities.ScoreCode { Name = "ZFP", FormulaValueDecimal = 20m });
+            child.ScoreCodes.Add(new Database.Entities.ScoreCode { Name = "ZFP", FormulaValueDecimal = 10m });
             await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             var results = await _service.GetScoreCodesAsync(child.ClubId.Value);

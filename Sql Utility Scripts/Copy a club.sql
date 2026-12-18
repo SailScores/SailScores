@@ -263,11 +263,11 @@ INSERT INTO ScoreCodes
     Id,
     Name, [Description],
     PreserveResult, Discardable,
-    [Started], FormulaValue,
+    [Started], FormulaValue_Decimal,
     AdjustOtherScores, CameToStart,
     Finished, Formula,
     ScoreLike, ScoringSystemId )
-SELECT NEWID(), ScoreCodes.Name, [Description], PreserveResult, Discardable, [Started], FormulaValue,
+SELECT NEWID(), ScoreCodes.Name, [Description], PreserveResult, Discardable, [Started], FormulaValue_Decimal,
     AdjustOtherScores, CameToStart, Finished, Formula, ScoreLike,
     (SELECT Id
     FROM ScoringSystems

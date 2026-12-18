@@ -5,6 +5,8 @@ namespace SailScores.Web.Services;
 
 public class AppSettingsService
 {
+    private const string PreferredHostKey = "PreferredHost";
+
     public const string ExternalIdentityProvidersEnabledKey =
         "Features:ExternalIdentityProviders";
 
@@ -74,7 +76,7 @@ public class AppSettingsService
     /// </summary>
     public string GetPreferredBaseUri(HttpRequest request)
     {
-        var preferredhost = _config["PreferredHost"];
+        var preferredhost = _config[PreferredHostKey];
         if (!String.IsNullOrWhiteSpace(preferredhost))
         {
             request.Host = new HostString(preferredhost);
@@ -108,7 +110,7 @@ public class AppSettingsService
             return ReturnUrlNormalizer.Normalize(request.Query["returnUrl"].ToString());
         }
 
-        var preferredHost = _config["PreferredHost"];
+        var preferredHost = _config[PreferredHostKey];
         var currentHost = request.Host.ToUriComponent();
 
         var pathAndQuery = string.Concat(
@@ -138,12 +140,12 @@ public class AppSettingsService
         }
 
         return string.Equals(uri.Authority, request.Host.ToUriComponent(), StringComparison.OrdinalIgnoreCase)
-            || string.Equals(uri.Authority, _config["PreferredHost"], StringComparison.OrdinalIgnoreCase);
+            || string.Equals(uri.Authority, _config[PreferredHostKey], StringComparison.OrdinalIgnoreCase);
     }
 
     public string GetPreferredBase(HttpRequest request)
     {
-        var preferredhost = _config["PreferredHost"];
+        var preferredhost = _config[PreferredHostKey];
         if (!String.IsNullOrWhiteSpace(preferredhost))
         {
             request.Host = new HostString(preferredhost);

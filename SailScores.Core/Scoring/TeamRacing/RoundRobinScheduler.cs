@@ -160,37 +160,45 @@ public static class RoundRobinScheduler
         var flight = firstFlight;
         while (queue.Count > 0)
         {
-            // Only the current round robin's races, so a round robin is finished before the next.
-            var roundRobin = queue[0].RoundRobin;
-            var inFlight = new List<(Guid Port, Guid Starboard, int RoundRobin)>();
-            var sailing = new HashSet<Guid>();
-
-            bool Fits(Guid port, Guid starboard, bool rested) =>
-                !sailing.Contains(port) && !sailing.Contains(starboard)
-                && (!rested || (!previous.Contains(port) && !previous.Contains(starboard)));
-
-            foreach (var rested in new[] { true, false })
-            {
-                foreach (var pairing in queue.Where(p => p.RoundRobin == roundRobin).ToList())
-                {
-                    if (inFlight.Count >= racesPerFlight)
-                    {
-                        break;
-                    }
-                    if (Fits(pairing.Port, pairing.Starboard, rested))
-                    {
-                        inFlight.Add(pairing);
-                        sailing.Add(pairing.Port);
-                        sailing.Add(pairing.Starboard);
-                        queue.Remove(pairing);
-                    }
-                }
-            }
-
+            var (inFlight, sailing) = NextFlight(queue, racesPerFlight, previous);
             result.AddRange(inFlight.Select(p => new ScheduledPairing(p.Port, p.Starboard, p.RoundRobin, flight)));
             previous = sailing;
             flight++;
         }
         return result;
+    }
+
+    // Takes the next flight's races off the queue: up to racesPerFlight, no team twice, from the
+    // current round robin only (so a round robin is finished before the next). Teams that sat out
+    // the previous flight go first. Returns the races and the teams sailing them.
+    private static (List<(Guid Port, Guid Starboard, int RoundRobin)> InFlight, HashSet<Guid> Sailing) NextFlight(
+        List<(Guid Port, Guid Starboard, int RoundRobin)> queue, int racesPerFlight, HashSet<Guid> previous)
+    {
+        var roundRobin = queue[0].RoundRobin;
+        var inFlight = new List<(Guid Port, Guid Starboard, int RoundRobin)>();
+        var sailing = new HashSet<Guid>();
+
+        bool Fits(Guid port, Guid starboard, bool rested) =>
+            !sailing.Contains(port) && !sailing.Contains(starboard)
+            && (!rested || (!previous.Contains(port) && !previous.Contains(starboard)));
+
+        foreach (var rested in new[] { true, false })
+        {
+            foreach (var pairing in queue.Where(p => p.RoundRobin == roundRobin).ToList())
+            {
+                if (inFlight.Count >= racesPerFlight)
+                {
+                    break;
+                }
+                if (Fits(pairing.Port, pairing.Starboard, rested))
+                {
+                    inFlight.Add(pairing);
+                    sailing.Add(pairing.Port);
+                    sailing.Add(pairing.Starboard);
+                    queue.Remove(pairing);
+                }
+            }
+        }
+        return (inFlight, sailing);
     }
 }

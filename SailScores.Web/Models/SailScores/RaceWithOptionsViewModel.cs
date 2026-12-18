@@ -43,10 +43,7 @@ public class RaceWithOptionsViewModel : RaceViewModel
     // Set when this form was opened by "Create & Add Another".
     public Guid? PreviousRaceId { get; set; }
 
-    // These two are always loaded on the server from PreviousRaceId, never accepted from the client.
-    [BindNever]
-    public IList<Guid> PreviousRaceCompetitorIds { get; set; }
-
+    // Loaded on the server from PreviousRaceId, never accepted from the client.
     [BindNever]
     public Guid? PreviousRaceFleetId { get; set; }
 

@@ -601,6 +601,8 @@ namespace SailScores.Core.Services
                 RaceSeries = new List<Database.Entities.SeriesRace>(),
                 UrlName = UrlUtility.GetUrlName(seriesName),
                 Type = Database.Entities.SeriesType.Regatta,
+                // Visitors and one-off formats would skew the club's competitor statistics.
+                ExcludeFromCompetitorStats = true,
                 DateRestricted = enforceDates,
                 EnforcedStartDate = startDate,
                 EnforcedEndDate = endDate

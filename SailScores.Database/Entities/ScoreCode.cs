@@ -14,7 +14,6 @@ public class ScoreCode
     public string Formula { get; set; }
     [Column("FormulaValue_Decimal", TypeName = "decimal(6,3)")]
     public decimal? FormulaValueDecimal { get; set; }
-    public int? FormulaValue { get; set; }
     public string ScoreLike { get; set; }
     public bool? Discardable { get; set; }
     public bool? CameToStart { get; set; }

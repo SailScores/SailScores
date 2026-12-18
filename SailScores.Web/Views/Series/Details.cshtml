@@ -18,6 +18,7 @@
     var results = Model.Item.FlatResults;
     var fleetBoardLink = ViewData["FleetBoard"] as FleetBoardLinkViewModel;
     var teamStage = ViewData["TeamStage"] as TeamStageLinksViewModel;
+    var regattaLink = ViewData["Regatta"] as RegattaLinkViewModel;
 
     ViewBag.Title = $"{Model.Item.Season.PrefixName(Model.Item.Name)} Scores - {Model.ClubInitials}";
     Layout = "_ClubLayout";
@@ -30,10 +31,10 @@
 <div class="d-flex justify-content-between align-items-start">
 <div class="row flex-grow-1">
     <div class="@(Model.CanEdit ? "col-md-8" : "col-12")">
-        @if (teamStage != null)
+        @if (regattaLink != null)
         {
             <div class="small">
-                <a href="@teamStage.RegattaPath"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@teamStage.RegattaName</a>
+                <a href="@regattaLink.Path"><span class="fas fa-level-down-alt fa-rotate-90 fa-fw me-1" aria-hidden="true"></span>@regattaLink.Name</a>
             </div>
         }
         @Model.Item.Season.Name

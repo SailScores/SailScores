@@ -33,6 +33,15 @@
                 </a>
             </li>
         }
+        @if (!String.IsNullOrEmpty(Model.QrDialogTarget))
+        {
+            <li>
+                <button type="button" class="dropdown-item"
+                        data-bs-toggle="modal" data-bs-target="@Model.QrDialogTarget">
+                    <span class="fas fa-qrcode fa-fw me-2" aria-hidden="true"></span>@localizer["QR code…"]
+                </button>
+            </li>
+        }
         <li>
             <button type="button" class="dropdown-item" data-share-action="link"
                     data-share-done="@localizer["Link copied"]">

@@ -43,7 +43,7 @@ public class ScoreCodeControllerTests
             scoringServiceMock.Object,
             new Mock<IAuthorizationService>().Object,
             new Mock<IMapper>().Object,
-            new RedirectHelper());
+            ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock
             .Setup(u => u.IsLocalUrl(It.IsAny<string>()))

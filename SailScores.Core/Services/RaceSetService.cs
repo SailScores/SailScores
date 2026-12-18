@@ -12,6 +12,7 @@ namespace SailScores.Core.Services
 {
     public class RaceSetService : IRaceSetService
     {
+        private const string RaceSetNotFound = "The RaceSet wasn't found.";
         public const int MaxStartNameLength = 20;
 
         private readonly ISailScoresContext _dbContext;
@@ -88,7 +89,7 @@ namespace SailScores.Core.Services
                 dbRaceSet = await _dbContext.RaceSets
                     .SingleOrDefaultAsync(rs => rs.Id == raceSet.Id)
                     .ConfigureAwait(false)
-                    ?? throw new InvalidOperationException("The RaceSet wasn't found.");
+                    ?? throw new InvalidOperationException(RaceSetNotFound);
                 // Heat scoring and stage are only changed by setting them.
                 var stored = RaceSetSettings.FromJson(dbRaceSet.Settings);
                 settings.HeatScoring ??= stored.HeatScoring;
@@ -153,7 +154,7 @@ namespace SailScores.Core.Services
                 .Include(rs => rs.Races)
                 .SingleOrDefaultAsync(rs => rs.Id == raceSetId.Value)
                 .ConfigureAwait(false)
-                ?? throw new InvalidOperationException("The RaceSet wasn't found.");
+                ?? throw new InvalidOperationException(RaceSetNotFound);
 
             if (raceSet.ClubId != race.ClubId
                 || !(race.SeriesRaces ?? new List<Db.SeriesRace>()).Any(sr => sr.SeriesId == raceSet.SeriesId))
@@ -232,10 +233,11 @@ namespace SailScores.Core.Services
             var namePrefix = await NamePrefixAsync(raceSet, settings, raceSetLabel, startLabel).ConfigureAwait(false);
 
             var order = await NextOrderAsync(series.ClubId, fleet.Id, date).ConfigureAwait(false);
+            var placing = new StartPlacing(fleet, date, namePrefix, updatedBy);
             // The lowest start first: it sails first when heats run on.
             foreach (var start in starts.OrderByDescending(s => s.Rank))
             {
-                AddStart(raceSet, start.Rank, start.Name.Trim(), fleet, date, order++, namePrefix, updatedBy);
+                AddStart(raceSet, start.Rank, start.Name.Trim(), order++, placing);
             }
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
             return raceSetId;
@@ -249,7 +251,7 @@ namespace SailScores.Core.Services
                     .ThenInclude(r => r.Fleet)
                 .SingleOrDefaultAsync(rs => rs.Id == raceSetId)
                 .ConfigureAwait(false)
-                ?? throw new InvalidOperationException("The RaceSet wasn't found.");
+                ?? throw new InvalidOperationException(RaceSetNotFound);
             var starts = raceSet.Races ?? new List<Db.Race>();
             var last = starts.OrderByDescending(r => r.StartRank).FirstOrDefault()
                 ?? throw new RaceSetRuleException("Add a RaceSet with its starts first.");
@@ -266,8 +268,8 @@ namespace SailScores.Core.Services
             var date = last.Date ?? DateTime.Today;
             var order = await NextOrderAsync(raceSet.ClubId, last.Fleet.Id, date).ConfigureAwait(false);
             var namePrefix = await NamePrefixAsync(raceSet, settings, raceSetLabel, startLabel).ConfigureAwait(false);
-            var race = AddStart(raceSet, rank, StartNameFor(rank, IsNumbered(starts)), last.Fleet, date, order,
-                namePrefix, updatedBy);
+            var race = AddStart(raceSet, rank, StartNameFor(rank, IsNumbered(starts)), order,
+                new StartPlacing(last.Fleet, date, namePrefix, updatedBy));
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
             return race.Id;
         }
@@ -318,7 +320,7 @@ namespace SailScores.Core.Services
                 .AsSplitQuery()
                 .SingleOrDefaultAsync(rs => rs.Id == raceSetId)
                 .ConfigureAwait(false)
-                ?? throw new InvalidOperationException("The RaceSet wasn't found.");
+                ?? throw new InvalidOperationException(RaceSetNotFound);
             var starts = (raceSet.Races ?? new List<Db.Race>()).OrderBy(r => r.StartRank).ToList();
             if (starts.Any(r => r.Scores?.Count > 0))
             {
@@ -353,10 +355,11 @@ namespace SailScores.Core.Services
             var numbered = IsNumbered(starts);
             var namePrefix = await NamePrefixAsync(raceSet, RaceSetSettings.FromJson(raceSet.Settings),
                 raceSetLabel, startLabel).ConfigureAwait(false);
+            var placing = new StartPlacing(last.Fleet, date, namePrefix, updatedBy);
             // The lowest start first, as in CreateWithStartsAsync.
             for (int rank = startCount; rank > starts.Count; rank--)
             {
-                AddStart(raceSet, rank, StartNameFor(rank, numbered), last.Fleet, date, order++, namePrefix, updatedBy);
+                AddStart(raceSet, rank, StartNameFor(rank, numbered), order++, placing);
             }
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
         }
@@ -449,23 +452,26 @@ namespace SailScores.Core.Services
             return $"{raceSetLabel} {raceSet.Number} {startLabel}".Trim();
         }
 
-        private Db.Race AddStart(Db.RaceSet raceSet, int rank, string startName, Db.Fleet fleet, DateTime date,
-            int order, string namePrefix, string updatedBy)
+        // What a RaceSet's new starts share: the fleet, the date, the name before the start's own
+        // ("Race 3 Heat") and who added them.
+        private sealed record StartPlacing(Db.Fleet Fleet, DateTime Date, string NamePrefix, string UpdatedBy);
+
+        private Db.Race AddStart(Db.RaceSet raceSet, int rank, string startName, int order, StartPlacing placing)
         {
             var race = new Db.Race
             {
                 Id = Guid.NewGuid(),
                 ClubId = raceSet.ClubId,
-                Name = $"{namePrefix} {startName}".Trim(),
-                Date = date,
+                Name = $"{placing.NamePrefix} {startName}".Trim(),
+                Date = placing.Date,
                 State = Api.Enumerations.RaceState.Scheduled,
                 Order = order,
-                Fleet = fleet,
+                Fleet = placing.Fleet,
                 RaceSetId = raceSet.Id,
                 StartName = startName,
                 StartRank = rank,
                 UpdatedDate = DateTime.UtcNow,
-                UpdatedBy = updatedBy,
+                UpdatedBy = placing.UpdatedBy,
                 SeriesRaces = new List<Db.SeriesRace> { new() { SeriesId = raceSet.SeriesId } }
             };
             _dbContext.Races.Add(race);

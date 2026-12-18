@@ -52,10 +52,17 @@ public sealed record TeamRaceResult
 
     public Guid? WinnerTeamId => Winner is TeamSide side ? Race.TeamOn(side) : null;
 
-    public Guid? LoserTeamId => Winner is TeamSide side
-        ? Race.TeamOn(side == TeamSide.Port ? TeamSide.Starboard : TeamSide.Port)
-        : null;
+    public Guid? LoserTeamId => Winner is TeamSide side ? Race.TeamOn(Opposite(side)) : null;
 
-    public decimal PointsFor(Guid teamId) =>
-        Race.PortTeamId == teamId ? PortPoints : Race.StarboardTeamId == teamId ? StarboardPoints : 0m;
+    public decimal PointsFor(Guid teamId)
+    {
+        if (Race.PortTeamId == teamId)
+        {
+            return PortPoints;
+        }
+        return Race.StarboardTeamId == teamId ? StarboardPoints : 0m;
+    }
+
+    private static TeamSide Opposite(TeamSide side) =>
+        side == TeamSide.Port ? TeamSide.Starboard : TeamSide.Port;
 }

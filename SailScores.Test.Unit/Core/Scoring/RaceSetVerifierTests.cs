@@ -176,7 +176,7 @@ public class RaceSetVerifierTests
             tieBreak: (p, q) => (p == Boat("z") ? 0 : 1).CompareTo(q == Boat("z") ? 0 : 1));
 
         var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "c", "x", "y", "z" }.Select(Boat), 2, "Heat",
-            Name, promotion: heat => heat == raceSet.Races[1] ? zFirst : PromotionResult.None);
+            Name, new RaceSetVerifyOptions(Promotion: heat => heat == raceSet.Races[1] ? zFirst : PromotionResult.None));
 
         Assert.Equal(
         [
@@ -210,7 +210,7 @@ public class RaceSetVerifierTests
         var raceSet = RaceSet(HeatScoring.Separately, "a:1 b:2 c:3", "d:1", "e:1");
         var limits = new RaceSetLimits(MaxHeats: 2, MaxBoatsPerHeat: 2, MaxBoats: 4);
 
-        var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d", "e" }.Select(Boat), 2, "Heat", Name, limits);
+        var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d", "e" }.Select(Boat), 2, "Heat", Name, new RaceSetVerifyOptions(limits));
 
         Assert.All(checks, c => Assert.False(c.IsProblem));
         Assert.Equal(new[]
@@ -241,7 +241,7 @@ public class RaceSetVerifierTests
         var divided = SailScores.Api.Enumerations.RaceEntryReason.Divided;
         var entries = Entries(raceSet, (0, Boat("a"), divided), (0, Boat("b"), divided), (1, Boat("c"), divided), (1, Boat("d"), divided));
 
-        var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d", "x" }.Select(Boat), 1, "Heat", Name, entries: entries);
+        var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d", "x" }.Select(Boat), 1, "Heat", Name, new RaceSetVerifyOptions(Entries: entries));
 
         Assert.Contains(checks, c => c.IsProblem && c.Message == "b is scheduled in Heat A but has no result in it.");
         Assert.Contains(checks, c => !c.IsProblem && c.Message == "x isn't scheduled in Heat A and didn't move up from the heat below.");
@@ -258,7 +258,7 @@ public class RaceSetVerifierTests
             (1, Boat("c"), SailScores.Api.Enumerations.RaceEntryReason.Divided),
             (1, Boat("w"), SailScores.Api.Enumerations.RaceEntryReason.Withdrawn));
 
-        var check = Assert.Single(RaceSetVerifier.Verify(raceSet, new[] { "a", "c", "w" }.Select(Boat), 0, "Heat", Name, entries: entries));
+        var check = Assert.Single(RaceSetVerifier.Verify(raceSet, new[] { "a", "c", "w" }.Select(Boat), 0, "Heat", Name, new RaceSetVerifyOptions(Entries: entries)));
 
         Assert.True(check.IsProblem);
         Assert.Equal("w is withdrawn: enter it as WDN in Heat B.", check.Message);

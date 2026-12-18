@@ -11,7 +11,6 @@ public class RegattaService : IRegattaService
     private readonly Core.Services.IRegattaService _coreRegattaService;
     private readonly Core.Services.IScoringService _coreScoringService;
     private readonly Core.Services.ISeasonService _coreSeasonService;
-    private readonly Core.Services.IFleetService _coreFleetService;
     private readonly ITeamPageService _teamPageService;
     private readonly IMemoryCache _cache;
     private readonly IMapper _mapper;
@@ -21,7 +20,6 @@ public class RegattaService : IRegattaService
         Core.Services.IRegattaService coreRegattaService,
         Core.Services.IScoringService coreScoringService,
         Core.Services.ISeasonService coreSeasonService,
-        Core.Services.IFleetService coreFleetService,
         ITeamPageService teamPageService,
         IMemoryCache cache,
         IMapper mapper)
@@ -30,7 +28,6 @@ public class RegattaService : IRegattaService
         _coreRegattaService = coreRegattaService;
         _coreScoringService = coreScoringService;
         _coreSeasonService = coreSeasonService;
-        _coreFleetService = coreFleetService;
         _teamPageService = teamPageService;
         _cache = cache;
         _mapper = mapper;
@@ -98,6 +95,8 @@ public class RegattaService : IRegattaService
     public async Task<Guid> SaveNewAsync(RegattaWithOptionsViewModel model)
     {
         await PrepRegattaVmAsync(model);
+        // A regatta's fleets are its own, made from its page: a club fleet never joins one.
+        model.Fleets = new List<Fleet>();
         var regattaId = await _coreRegattaService.SaveNewRegattaAsync(model);
         await _teamPageService.EnsureTeamFleetAsync(regattaId);
         return regattaId;
@@ -116,21 +115,18 @@ public class RegattaService : IRegattaService
         {
             model.ScoringSystemId = null;
         }
-        model.Fleets = new List<Fleet>();
-        var fleets = await _coreFleetService.GetAllFleetsForClub(model.ClubId);
-        if (model.FleetIds != null)
-        {
-            foreach (var fleetId in model.FleetIds)
-            {
-                model.Fleets.Add(fleets
-                    .Single(f => f.Id == fleetId));
-            }
-        }
     }
 
     public async Task<Guid> UpdateAsync(RegattaWithOptionsViewModel model)
     {
         await PrepRegattaVmAsync(model);
+        // Editing can take a fleet out of the regatta, never add one: fleets are added from
+        // the regatta's page, each made for it.
+        var current = await _coreRegattaService.GetRegattaAsync(model.Id);
+        var keepIds = model.FleetIds?.ToHashSet() ?? [];
+        model.Fleets = (current?.Fleets ?? [])
+            .Where(f => keepIds.Contains(f.Id))
+            .ToList();
         var regattaId = await _coreRegattaService.UpdateAsync(model);
         // Changed to team racing: its fleet comes with it.
         await _teamPageService.EnsureTeamFleetAsync(regattaId);
@@ -151,8 +147,7 @@ public class RegattaService : IRegattaService
     {
         var vm = new RegattaWithOptionsViewModel
         {
-            SeasonOptions = await _coreSeasonService.GetSeasons(clubId),
-            FleetOptions = await _coreFleetService.GetAllFleetsForClub(clubId)
+            SeasonOptions = await _coreSeasonService.GetSeasons(clubId)
         };
         var scoringSystemOptions = await _coreScoringService.GetScoringSystemsAsync(clubId, false);
         scoringSystemOptions.Add(new ScoringSystem

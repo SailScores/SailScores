@@ -61,11 +61,11 @@ INSERT INTO [ScoringSystemClubAccess] ([ScoringSystemId], [ClubId])
 SELECT [Id], @AccessClubId FROM @Systems;
 
 INSERT INTO [ScoreCodes]
-    ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started], [FormulaValue],
+    ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
      [FormulaValue_Decimal], [AdjustOtherScores], [CameToStart], [Finished], [Formula], [ScoreLike],
      [CountAsParticipation], [IncludeInAverage], [ScoringSystemId])
 SELECT NEWID(), sc.[Name], sc.[Description], sc.[PreserveResult], sc.[Discardable], sc.[Started],
-    sc.[FormulaValue], sc.[FormulaValue_Decimal], sc.[AdjustOtherScores], sc.[CameToStart],
+    sc.[FormulaValue_Decimal], sc.[AdjustOtherScores], sc.[CameToStart],
     sc.[Finished], sc.[Formula], sc.[ScoreLike], sc.[CountAsParticipation], sc.[IncludeInAverage], s.[Id]
 FROM [ScoreCodes] sc
 CROSS JOIN @Systems s
@@ -85,7 +85,7 @@ WHERE [ScoringSystemId] IN (SELECT [Id] FROM @VarcSystemIds) AND [Name] IN ('BFD
 -- Penalties score as DNC: 0, and the boat isn't racing or scored.
 UPDATE [ScoreCodes]
 SET [Description] = [Description] + ': scored as DNC',
-    [Formula] = 'FIX', [FormulaValue] = 0, [FormulaValue_Decimal] = 0,
+    [Formula] = 'FIX', [FormulaValue_Decimal] = 0,
     [PreserveResult] = 0, [AdjustOtherScores] = 1,
     [Started] = 0, [CameToStart] = 0, [Finished] = 0
 WHERE [ScoringSystemId] IN (SELECT [Id] FROM @VarcSystemIds) AND [Name] IN ('SCP', 'DPI', 'ZFP')

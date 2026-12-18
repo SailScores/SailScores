@@ -353,7 +353,7 @@ public class BackupRestoreSafetyTests : IClassFixture<BackupRestoreSafetyTests.D
             context.AddRange(boatClass, season, system, fleet);
             context.ScoreCodes.Add(new Db.ScoreCode
             {
-                Id = Guid.NewGuid(), ScoringSystemId = system.Id, Name = "DNF", Formula = "FIN+", FormulaValue = 1
+                Id = Guid.NewGuid(), ScoringSystemId = system.Id, Name = "DNF", Formula = "FIN+", FormulaValueDecimal = 1m
             });
             context.FleetBoatClasses.Add(new Db.FleetBoatClass { FleetId = fleet.Id, BoatClassId = boatClass.Id });
 

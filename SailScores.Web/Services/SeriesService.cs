@@ -207,8 +207,8 @@ public class SeriesService : ISeriesService
             }
         }
 
-        // Group rows by their per-row summary series assignment
-        var rowsWithPerRowSummary = rows.Where(r => r.SummarySeriesId.HasValue && r.SummarySeriesId != Guid.Empty)
+        // The series for each row's own summary series, by summary
+        var rowsWithPerRowSummary = rows.Where(r => PerRowSummaryId(r) != null)
             .GroupBy(r => r.SummarySeriesId.Value)
             .ToDictionary(g => g.Key, g => new List<Guid>());
 
@@ -217,28 +217,30 @@ public class SeriesService : ISeriesService
             var vm = CreateVmFromRow(row, model, clubId, updatedBy);
             var id = await SaveNew(vm);
             createdIds.Add(id);
-
-            // Track series for per-row summary series assignment
-            if (row.SummarySeriesId.HasValue && row.SummarySeriesId != Guid.Empty)
+            if (PerRowSummaryId(row) is Guid summaryId)
             {
-                if (!rowsWithPerRowSummary.ContainsKey(row.SummarySeriesId.Value))
-                {
-                    rowsWithPerRowSummary[row.SummarySeriesId.Value] = new List<Guid>();
-                }
-                rowsWithPerRowSummary[row.SummarySeriesId.Value].Add(id);
+                rowsWithPerRowSummary[summaryId].Add(id);
             }
         }
 
         // Add series to their per-row assigned summary series
-        foreach (var kvp in rowsWithPerRowSummary)
+        foreach (var kvp in rowsWithPerRowSummary.Where(kvp => kvp.Value.Count > 0))
         {
-            if (kvp.Value.Any())
-            {
-                await AddSeriesToExistingSummaryAsync(kvp.Key, kvp.Value, updatedBy);
-            }
+            await AddSeriesToExistingSummaryAsync(kvp.Key, kvp.Value, updatedBy);
         }
 
-        // Handle bulk summary series options (create new or add all to existing)
+        await AddToBulkSummaryAsync(model, clubId, season, createdIds, updatedBy);
+        return createdIds;
+    }
+
+    private static Guid? PerRowSummaryId(MultipleSeriesRowViewModel row) =>
+        row.SummarySeriesId.HasValue && row.SummarySeriesId != Guid.Empty ? row.SummarySeriesId : null;
+
+    // The bulk summary series option: a new summary of all the created series (added to
+    // createdIds), or all of them added to an existing one.
+    private async Task AddToBulkSummaryAsync(MultipleSeriesWithOptionsViewModel model, Guid clubId,
+        Season season, List<Guid> createdIds, string updatedBy)
+    {
         if (model.SummarySummaryOption == "create")
         {
             var summaryId = await CreateSummarySeriesAsync(model, clubId, season, createdIds, updatedBy);
@@ -248,8 +250,6 @@ public class SeriesService : ISeriesService
         {
             await AddSeriesToExistingSummaryAsync(model.ExistingSummarySeriesId.Value, createdIds, updatedBy);
         }
-
-        return createdIds;
     }
 
     public async Task<FlatChartData> GetChartData(Guid seriesId)

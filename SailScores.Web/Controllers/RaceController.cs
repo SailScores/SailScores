@@ -25,7 +25,7 @@ public class RaceController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ISpeechService _speechService;
     private readonly IMapper _mapper;
-    private readonly AppSettingsService _appSettingsService;
+    private readonly IRedirectHelper _redirectHelper;
     private readonly ILogger<RaceController> _logger;
     private readonly IRaceSetPageService _raceSetPageService;
     private readonly ITeamPageService _teamPageService;
@@ -38,7 +38,7 @@ public class RaceController : Controller
         UserManager<ApplicationUser> userManager,
         ISpeechService speechService,
         IMapper mapper,
-        AppSettingsService appSettingsService,
+        IRedirectHelper redirectHelper,
         ILogger<RaceController> logger,
         IRaceSetPageService raceSetPageService,
         ITeamPageService teamPageService)
@@ -50,7 +50,7 @@ public class RaceController : Controller
         _userManager = userManager;
         _speechService = speechService;
         _mapper = mapper;
-        _appSettingsService = appSettingsService;
+        _redirectHelper = redirectHelper;
         _logger = logger;
         _raceSetPageService = raceSetPageService;
         _teamPageService = teamPageService;
@@ -232,7 +232,7 @@ public class RaceController : Controller
         }
         if (!string.IsNullOrWhiteSpace(returnUrl))
         {
-            return Redirect(returnUrl);
+            return LocalRedirect(returnUrl);
         }
         return RedirectToAction("Index", "Admin");
 
@@ -276,14 +276,11 @@ public class RaceController : Controller
         }
     }
 
-    // Returns null for anything that doesn't lead back to this site, such as another host or a
-    // javascript: URL. Views put this value in links, so it needs checking as well as redirects.
-    private string GetSafeReturnUrl(string returnUrl)
-    {
-        return Url.IsLocalUrl(returnUrl) || _appSettingsService.IsSameHostUrl(Request, returnUrl)
-            ? returnUrl
-            : null;
-    }
+    // Null for anything that doesn't lead back to this site, such as another host or a
+    // javascript: URL; otherwise a local URL. Views put this value in links, so it needs checking
+    // as well as redirects.
+    private string GetSafeReturnUrl(string returnUrl) =>
+        _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
 
     private async Task<string> GetUserStringAsync()
     {
@@ -404,11 +401,12 @@ public class RaceController : Controller
 
         // A team race edited without a page to return to goes back to its regatta, not the
         // scorekeeping page.
-        if (!Url.IsLocalUrl(returnUrl) && race.TeamRace != null)
+        returnUrl = GetSafeReturnUrl(returnUrl);
+        if (returnUrl == null && race.TeamRace != null)
         {
             returnUrl = await _teamPageService.GetRegattaPathAsync(clubInitials, race.TeamRace.RegattaId);
         }
-        return RedirectToLocal(returnUrl);
+        return _redirectHelper.SafeRedirect(Url, Request, returnUrl, nameof(AdminController.Index), "Admin");
     }
 
     [HttpGet]
@@ -457,13 +455,11 @@ public class RaceController : Controller
             // which no longer exists once it's deleted. Prefer successUrl (the page the
             // race's page was itself reached from), and skip any candidate that would
             // send the browser back to the now-deleted race.
-            foreach (var candidate in new[] { successUrl, returnUrl })
+            foreach (var candidate in new[] { successUrl, returnUrl }.Select(GetSafeReturnUrl))
             {
-                if (!string.IsNullOrWhiteSpace(candidate)
-                    && Url.IsLocalUrl(candidate)
-                    && !PointsAtRace(candidate, id))
+                if (candidate != null && !PointsAtRace(candidate, id))
                 {
-                    return Redirect(candidate);
+                    return LocalRedirect(candidate);
                 }
             }
 
@@ -495,6 +491,21 @@ public class RaceController : Controller
             Region = _speechService.GetRegion(),
             UserLanguage = user.SpeechRecognitionLanguage ?? "en-US"
         };
+    }
+
+    // The race form's quick-add buttons mark this race's boats (#517). No race gives no boats.
+    [HttpGet]
+    [Authorize(Policy = AuthorizationPolicies.RaceScorekeeper)]
+    public async Task<SameDayRaceViewModel> SameDayRace(
+        string clubInitials,
+        Guid fleetId,
+        DateTime date,
+        Guid? regattaId = null,
+        Guid? raceId = null,
+        int? order = null)
+    {
+        return await _raceService.GetSameDayRaceAsync(clubInitials, fleetId, date, regattaId, raceId, order)
+            ?? new SameDayRaceViewModel();
     }
 
     // A race in a team racing regatta: the regatta's teams, the race's sides and its flight.
@@ -556,18 +567,6 @@ public class RaceController : Controller
         if (race.RaceSetId.HasValue)
         {
             race.Heat = await _raceSetPageService.GetHeatEntryAsync(clubInitials, race.RaceSetId.Value, race.Id);
-        }
-    }
-
-    private IActionResult RedirectToLocal(string returnUrl)
-    {
-        if (Url.IsLocalUrl(returnUrl))
-        {
-            return Redirect(returnUrl);
-        }
-        else
-        {
-            return RedirectToAction(nameof(AdminController.Index), "Admin");
         }
     }
 

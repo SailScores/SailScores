@@ -242,6 +242,70 @@ namespace SailScores.Test.Unit.Core.Services
         }
 
         [Fact]
+        public async Task SaveNewClub_MissingWeatherSettings_PersistsDefaultsAfterUpdate()
+        {
+            var club = new Club { Name = "Weather Club", Initials = "WTH" };
+
+            var clubId = await _service.SaveNewClub(club);
+            await _service.UpdateClub(club);
+            var savedClub = await _service.GetMinimalClub(clubId);
+
+            Assert.Equal("Fahrenheit", savedClub.WeatherSettings.TemperatureUnits);
+            Assert.Equal("knots", savedClub.WeatherSettings.WindSpeedUnits);
+        }
+
+        [Theory]
+        [InlineData("Celsius", null, "Celsius", "knots")]
+        [InlineData(" ", "MPH", "Fahrenheit", "MPH")]
+        public async Task SaveNewClub_PartialWeatherSettings_PreservesSpecifiedValues(
+            string temperature, string wind, string expectedTemperature, string expectedWind)
+        {
+            var club = new Club
+            {
+                Name = "Weather Club",
+                Initials = "WTH",
+                WeatherSettings = new WeatherSettings
+                {
+                    TemperatureUnits = temperature,
+                    WindSpeedUnits = wind,
+                    Latitude = 42m
+                }
+            };
+
+            var clubId = await _service.SaveNewClub(club);
+            var savedClub = await _service.GetMinimalClub(clubId);
+
+            Assert.Equal(expectedTemperature, savedClub.WeatherSettings.TemperatureUnits);
+            Assert.Equal(expectedWind, savedClub.WeatherSettings.WindSpeedUnits);
+            Assert.Equal(42m, savedClub.WeatherSettings.Latitude);
+        }
+
+        [Fact]
+        public async Task CopyClubAsync_SourceHasWeatherSettings_CreatesIndependentDefaults()
+        {
+            var source = _context.Clubs.Single(c => c.Id == _clubId);
+            source.WeatherSettings = new SailScores.Database.Entities.WeatherSettings
+            {
+                TemperatureUnits = "Celsius",
+                WindSpeedUnits = "MPH",
+                Latitude = 42m
+            };
+            await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            var clubId = await _service.CopyClubAsync(_clubId, new Club { Name = "Copy", Initials = "COPY" });
+            var copied = await _service.GetMinimalClub(clubId);
+            var original = await _service.GetMinimalClub(_clubId);
+
+            Assert.Equal("Fahrenheit", copied.WeatherSettings.TemperatureUnits);
+            Assert.Equal("knots", copied.WeatherSettings.WindSpeedUnits);
+            Assert.Null(copied.WeatherSettings.Latitude);
+            Assert.Equal("Celsius", original.WeatherSettings.TemperatureUnits);
+            Assert.Equal("MPH", original.WeatherSettings.WindSpeedUnits);
+            Assert.Equal(42m, original.WeatherSettings.Latitude);
+            Assert.NotEqual(source.WeatherSettings.Id, _context.Clubs.Single(c => c.Id == clubId).WeatherSettings.Id);
+        }
+
+        [Fact]
         public async Task SaveNewClub_WithDefaultScoringSystem_CreatesClubWithScoringSystem()
         {
             // Arrange

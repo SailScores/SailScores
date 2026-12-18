@@ -105,9 +105,17 @@ public class HeatDivisionViewModel
     public int RankingDiscards { get; set; }
     public bool TemporaryDiscard { get; set; }
 
-    public string Title => !IsShrs
-        ? $"{Divide} the fleet for {RaceSetLabel} {TargetNumber}"
-        : ShrsKind == ShrsDivisionKind.Finals ? "Divide into finals fleets" : $"{Divide} the fleet for {TargetTitle}";
+    public string Title
+    {
+        get
+        {
+            if (!IsShrs)
+            {
+                return $"{Divide} the fleet for {RaceSetLabel} {TargetNumber}";
+            }
+            return ShrsKind == ShrsDivisionKind.Finals ? "Divide into finals fleets" : $"{Divide} the fleet for {TargetTitle}";
+        }
+    }
 
     // The hyphen marks that the heats are made again.
     private string Divide => ReplacesExisting ? "Re-divide" : "Divide";
