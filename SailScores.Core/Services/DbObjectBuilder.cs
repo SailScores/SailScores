@@ -1,5 +1,5 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using SailScores.Core.Mapping;
 using SailScores.Core.Model;
 using SailScores.Database;
 using System;
@@ -14,19 +14,16 @@ namespace SailScores.Core.Services
     {
 
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
         public DbObjectBuilder(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<dbObj.Regatta> BuildDbRegattaAsync(Model.Regatta regatta)
         {
-            var retObj = _mapper.Map<dbObj.Regatta>(regatta);
+            var retObj = regatta.ToDb();
             if (retObj.RegattaSeries == null)
             {
                 retObj.RegattaSeries = new List<dbObj.RegattaSeries>();
@@ -73,7 +70,7 @@ namespace SailScores.Core.Services
 
         public async Task<dbObj.Series> BuildDbSeriesAsync(Model.Series series)
         {
-            var retObj = _mapper.Map<dbObj.Series>(series);
+            var retObj = series.ToDb();
             if (retObj.RaceSeries == null)
             {
                 retObj.RaceSeries = new List<dbObj.SeriesRace>();
@@ -116,13 +113,19 @@ namespace SailScores.Core.Services
 
         public async Task<dbObj.Race> BuildDbRaceObj(Guid clubId, Race race)
         {
-            var dbRace = _mapper.Map<dbObj.Race>(race);
+            var dbRace = race.ToDb();
             dbRace.ClubId = clubId;
+            // The fleet id is a shadow property: link the tracked fleet, never a copy.
+            if (race.Fleet != null)
+            {
+                dbRace.Fleet = await _dbContext.Fleets.FindAsync(race.Fleet.Id)
+                    .ConfigureAwait(false);
+            }
             dbRace.Scores = new List<dbObj.Score>();
             // add scores
             foreach (var score in race.Scores)
             {
-                var dbScore = _mapper.Map<dbObj.Score>(score);
+                var dbScore = score.ToDb();
                 if (!String.IsNullOrWhiteSpace(dbScore.Code))
                 {
                     dbScore.Place = null;
@@ -174,7 +177,7 @@ namespace SailScores.Core.Services
                 }
             }
 
-            var dbComp = _mapper.Map<dbObj.Competitor>(competitor);
+            var dbComp = competitor.ToDb();
             dbComp.ClubId = clubId;
             _dbContext.Competitors.Add(dbComp);
             return dbComp;

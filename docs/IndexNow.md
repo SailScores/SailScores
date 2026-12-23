@@ -52,6 +52,11 @@ Example: If your API key is `abc123def456`, create `wwwroot/abc123def456.txt` co
 abc123def456
 ```
 
+Check it is served at `https://{PreferredHost}/{your-api-key}.txt`. The key is public by
+design: it only proves you own the domain. Only URLs are sent to IndexNow, never user data.
+
+To turn IndexNow off, remove `IndexNow:ApiKey` from configuration.
+
 ## How It Works
 
 1. When a race is added or updated, `RaceService.SaveAsync` triggers `SeriesService.UpdateSeriesResults`
@@ -75,6 +80,22 @@ Clubs marked as `IsHidden = true` will NOT trigger IndexNow notifications. This 
 - Missing API key configuration logs a warning and skips notification
 - HTTP errors are logged with status code details
 - All exceptions are caught and logged
+
+## Troubleshooting
+
+The service logs:
+
+```
+IndexNow notification sent for series: {url}
+IndexNow notification failed with status {code} for {url}
+IndexNow API key not configured. Skipping notification.
+PreferredHost not configured. Skipping IndexNow notification.
+Skipping IndexNow notification for hidden club {initials}   (debug level)
+```
+
+If notifications aren't sent, check that the key file is served at the site root, that
+`PreferredHost` matches the domain, and that the club isn't hidden. To try it locally, set a
+breakpoint in `IndexNowService.NotifySeriesUpdate()` and update a race.
 
 ## Testing
 

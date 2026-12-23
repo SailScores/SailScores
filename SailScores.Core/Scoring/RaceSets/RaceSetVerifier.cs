@@ -82,6 +82,8 @@ public static class RaceSetVerifier
         private readonly Dictionary<Guid, List<int>> _heatsByBoat;
         private readonly List<RaceSetCheck> _problems = [];
         private readonly List<RaceSetCheck> _notes = [];
+        // Scheduled boats already reported with no result, so the event-wide check skips them.
+        private readonly HashSet<Guid> _reportedMissing = [];
 
         public Checks(List<Race> heats, int promoteCount, string heatLabel, Func<Guid, string> boatName)
         {
@@ -205,7 +207,9 @@ public static class RaceSetVerifier
 
         // Against the division: scheduled boats need a result in their heat, withdrawn boats a
         // WDN, and a boat in a heat should be scheduled in it or have moved up from the one below.
-        // Returns the withdrawn boats.
+        // A boat that sailed another heat instead of its own is one finding: a note when heats are
+        // scored separately (Race 1, where it changes little), otherwise a problem. Returns the
+        // withdrawn boats.
         public HashSet<Guid> AgainstDivision(IDictionary<Guid, IList<RaceEntry>> entries, HeatScoring heatScoring)
         {
             var withdrawn = new HashSet<Guid>();
@@ -213,38 +217,79 @@ public static class RaceSetVerifier
             {
                 return withdrawn;
             }
-            for (int i = 0; i < _heats.Count; i++)
+            var scheduled = _heats.Select(h => (entries.TryGetValue(h.Id, out var list) ? list : [])
+                    .Where(e => e.Reason != Api.Enumerations.RaceEntryReason.Withdrawn)
+                    .Select(e => e.CompetitorId)
+                    .ToHashSet())
+                .ToList();
+            foreach (var heatEntries in _heats.Select(h => entries.TryGetValue(h.Id, out var list) ? list : []))
             {
-                var heatEntries = entries.TryGetValue(_heats[i].Id, out var list) ? list : [];
                 withdrawn.UnionWith(heatEntries
                     .Where(e => e.Reason == Api.Enumerations.RaceEntryReason.Withdrawn)
                     .Select(e => e.CompetitorId));
+            }
+            var otherHeat = OtherHeat(scheduled);
+            for (int i = 0; i < _heats.Count; i++)
+            {
                 if (_boatsIn[i].Count > 0)
                 {
-                    AgainstHeatEntries(i, heatEntries, heatScoring, withdrawn);
+                    AgainstHeatEntries(i, scheduled[i], heatScoring, withdrawn, otherHeat);
                 }
             }
             return withdrawn;
         }
 
-        private void AgainstHeatEntries(int i, IList<RaceEntry> heatEntries, HeatScoring heatScoring,
-            HashSet<Guid> withdrawn)
+        // Boats scheduled in a heat that has results, with no result in it but results in other
+        // heats, and the heat they were scheduled in.
+        private Dictionary<Guid, int> OtherHeat(List<HashSet<Guid>> scheduled)
         {
-            var scheduled = heatEntries
-                .Where(e => e.Reason != Api.Enumerations.RaceEntryReason.Withdrawn)
-                .Select(e => e.CompetitorId)
-                .ToHashSet();
-            var absent = scheduled.Where(b => !_boatsIn[i].Contains(b)).ToList();
+            var otherHeat = new Dictionary<Guid, int>();
+            for (int i = 0; i < _heats.Count; i++)
+            {
+                if (_boatsIn[i].Count == 0)
+                {
+                    continue;
+                }
+                foreach (var boat in scheduled[i].Where(b => !_boatsIn[i].Contains(b) && _heatsByBoat.ContainsKey(b)))
+                {
+                    otherHeat.TryAdd(boat, i);
+                }
+            }
+            return otherHeat;
+        }
+
+        private void AgainstHeatEntries(int i, HashSet<Guid> scheduled, HeatScoring heatScoring,
+            HashSet<Guid> withdrawn, Dictionary<Guid, int> otherHeat)
+        {
+            foreach (var boat in otherHeat.Where(kv => kv.Value == i).Select(kv => kv.Key)
+                .OrderBy(_boatName, StringComparer.CurrentCulture))
+            {
+                var message = $"{_boatName(boat)} sailed in {List(_heatsByBoat[boat].Select(Heat))} "
+                    + $"instead of {Heat(i)} as scheduled.";
+                if (heatScoring == HeatScoring.Separately)
+                {
+                    Note(message);
+                }
+                else
+                {
+                    Problem(message);
+                }
+            }
+            var absent = scheduled.Where(b => !_boatsIn[i].Contains(b) && !otherHeat.ContainsKey(b)).ToList();
             if (absent.Count > 0)
             {
+                // A scheduled boat with a result in another heat is reported above, so these
+                // have none in this race.
                 Problem($"{Names(absent)} {Is(absent.Count)} scheduled in {Heat(i)} "
-                    + $"but {Has(absent.Count)} no result in it.");
+                    + $"but {Has(absent.Count)} no result in this race.");
+                _reportedMissing.UnionWith(absent);
             }
             var movedUpFromBelow = heatScoring == HeatScoring.RunOn && i + 1 < _heats.Count
                 ? _boatsIn[i + 1]
                 : [];
             var unexpected = _boatsIn[i]
-                .Where(b => !scheduled.Contains(b) && !movedUpFromBelow.Contains(b) && !withdrawn.Contains(b))
+                .Where(b => !scheduled.Contains(b) && !movedUpFromBelow.Contains(b) && !withdrawn.Contains(b)
+                    && !otherHeat.ContainsKey(b))
                 .ToList();
             if (unexpected.Count > 0)
             {
@@ -273,7 +318,7 @@ public static class RaceSetVerifier
                     + $"enter {(withdrawnMissing.Count == 1 ? "it" : "them")} as WDN in {Heat(_heats.Count - 1)}.");
             }
             var missing = (eventBoatIds ?? []).Distinct()
-                .Where(b => !_heatsByBoat.ContainsKey(b) && !withdrawn.Contains(b))
+                .Where(b => !_heatsByBoat.ContainsKey(b) && !withdrawn.Contains(b) && !_reportedMissing.Contains(b))
                 .ToList();
             if (missing.Count > 0)
             {
@@ -281,17 +326,17 @@ public static class RaceSetVerifier
                 Problem($"{Names(missing)} {Has(missing.Count)} no result in this race.");
             }
         }
+
+        private static string Has(int count) => count == 1 ? "has" : "have";
+
+        private static string Is(int count) => count == 1 ? "is" : "are";
+
+        // "A and B are tied for the last place moving up from Heat B to Heat A, and the tie-break
+        // doesn't separate them."
+        private static string TiedText(PromotionResult promoted, string names, string from, string to) =>
+            $"{names} are tied for the last {(promoted.TiedPlaces == 1 ? "place" : $"{promoted.TiedPlaces} places")} "
+            + $"moving up from {from} to {to}, and the tie-break doesn't separate them.";
     }
-
-    private static string Has(int count) => count == 1 ? "has" : "have";
-
-    private static string Is(int count) => count == 1 ? "is" : "are";
-
-    // "A and B are tied for the last place moving up from Heat B to Heat A, and the tie-break
-    // doesn't separate them."
-    private static string TiedText(PromotionResult promoted, string names, string from, string to) =>
-        $"{names} are tied for the last {(promoted.TiedPlaces == 1 ? "place" : $"{promoted.TiedPlaces} places")} "
-        + $"moving up from {from} to {to}, and the tie-break doesn't separate them.";
 
     // "a, b and c", or "a, b, c, d, e and 3 more". Shared with ShrsVerifier.
     internal static string List(IEnumerable<string> names)

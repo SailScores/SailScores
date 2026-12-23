@@ -10,7 +10,9 @@ club's document, and a page per system showing where each rule is implemented an
 |--------|------|------|--------|-------|
 | Wawasee 2026 | Wawasee | [Wawasee2026.md](Wawasee2026.md) | `Scoring/Systems/Wawasee2026.cs` | `Wawasee2026CalculatorTests` |
 | VARC 2026, VARC 2026 Shorthanded | VARC | [Varc2026.md](Varc2026.md) | `Scoring/Systems/TopX.cs` (`Varc2026`) | `Varc2026CalculatorTests` |
+| VARC Linear High Point | VARC | [LinearHighPoint.md](LinearHighPoint.md) | `Scoring/Systems/LinearHighPoint.cs` (`Varc`) | `LinearBoatOfYearTests` |
 | PBG | PBGMYS | [Pbg.md](Pbg.md) | `Scoring/Systems/LowPointAverages.cs` (`Pbg`) | `PbgCalculatorTests` |
+| Linear High Point | Shared | [Rules](LinearHighPoint.md) | `LinearHighPoint` | `LinearHighPointCalculatorTests` |
 | HMS 2022 | MYA (UK); shared base system | [Hms2022.md](Hms2022.md) | `Scoring/Systems/Hms2022.cs` | `Hms2022CalculatorTests` |
 | SHRS 2026 | Anzam (Australia); shared base system | [Shrs2026.md](Shrs2026.md) | `Scoring/Systems/ShrsCalculator.cs` | `ShrsCalculatorTests` |
 | Appendix B Windsurfing | All clubs (shared base system, RRS 2025-2028) | [AppendixB-Windsurfing.md](AppendixB-Windsurfing.md) | `Scoring/Systems/AppendixB.cs` (`Windsurfing`) | `AppendixBWindsurfingCalculatorTests` |

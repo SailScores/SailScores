@@ -88,7 +88,7 @@ public class FormulaScenarioTests
     }
 
     // Quirk: AVE ND averages the best (races − averages − expected discards) scores, not the
-    // races left after the discards actually chosen. Here BFD can't be discarded, so the 2nd is
+    // races left after the discards actually chosen. Here DNE can't be discarded, so the 2nd is
     // discarded, but the average is of the 1st and the 2nd.
     [Fact]
     public void AverageNonDiscarded_AveragesBestScoresNotUndiscardedOnes()
@@ -97,12 +97,12 @@ public class FormulaScenarioTests
             .Discards("0,0,0,1")
             .Code(Code("AND", "AVE ND"))
             .Race("A:1 B:2 C:3 D:4")
-            .Race("A:BFD B:1 C:2 D:3")
+            .Race("A:DNE B:1 C:2 D:3")
             .Race("A:2 B:1 C:3 D:4")
             .Race("A:AND B:1 C:2 D:3")
             .Score();
 
-        ScenarioAssert.Scores(results, "A", "1 BFD 5 (2) AND 1.5");
+        ScenarioAssert.Scores(results, "A", "1 DNE 5 (2) AND 1.5");
     }
 
     [Fact]
@@ -290,6 +290,63 @@ public class FormulaScenarioTests
             .Score();
 
         ScenarioAssert.Scores(results, "A", "ZFP 4");
+    }
+
+    // BFD can be excluded (rule 30.4); a boat that sails the restart after one is DNE, which can't.
+    [Fact]
+    public void Bfd_WorstScore_IsDiscarded()
+    {
+        var results = Scenario.With("Appendix A For Series - Rule 5.3").Discards("0,1")
+            .Race("A:1 B:2 C:3 D:4")
+            .Race("A:BFD B:1 C:2 D:3")
+            .Score();
+
+        ScenarioAssert.Scores(results, "A", "1 (BFD 5)");
+    }
+
+    [Fact]
+    public void Dne_WorstScore_IsKept()
+    {
+        var results = Scenario.With("Appendix A For Series - Rule 5.3").Discards("0,1")
+            .Race("A:1 B:2 C:3 D:4")
+            .Race("A:DNE B:1 C:2 D:3")
+            .Score();
+
+        ScenarioAssert.Scores(results, "A", "(1) DNE 5");
+    }
+
+    // DPI: the protest committee decides the penalty; the scorer enters it as points added to
+    // the place.
+    [Fact]
+    public void PlacePlusEntered_PointsEntered_AddedToPlace()
+    {
+        var results = Scenario.With("Appendix A For Series - Rule 5.3").Discards("0")
+            .Race("A:DPI@2=1.5 B:1 C:3 D:4")
+            .Score();
+
+        ScenarioAssert.Scores(results, "A", "DPI 3.5");
+        ScenarioAssert.Scores(results, "C", "3");
+    }
+
+    [Fact]
+    public void PlacePlusEntered_NoPointsEntered_ScoresThePlace()
+    {
+        var results = Scenario.With("Appendix A For Series - Rule 5.3").Discards("0")
+            .Race("A:DPI@2 B:1 C:3 D:4")
+            .Score();
+
+        ScenarioAssert.Scores(results, "A", "DPI 2");
+    }
+
+    // No worse than DNF (here the boats at the start + 1).
+    [Fact]
+    public void PlacePlusEntered_MorePointsThanDnf_ScoresDnf()
+    {
+        var results = Scenario.With("Appendix A For Series - Rule 5.3").Discards("0")
+            .Race("A:DPI@2=10 B:1 C:3 D:4")
+            .Score();
+
+        ScenarioAssert.Scores(results, "A", "DPI 5");
     }
 
     [Theory]

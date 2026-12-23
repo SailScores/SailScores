@@ -28,10 +28,12 @@ namespace SailScores.Core.FlatModel
         public bool? IsPreliminary { get; set; }
         public bool IsPercentSystem { get; set; }
         public bool? LowerScoreWins { get; set; }
+        public bool DncCountsWhenNotDiscarded { get; set; }
         public decimal? PercentRequired { get; set; }
         // Null for results saved before this was recorded.
         public int? RacesRequired { get; set; }
         public string ScoringSystemName { get; set; }
+        public ScoringCalculatorType? CalculatorType { get; set; }
 
         // Team racing (a system scoring matches): the teams' results; null otherwise.
         public FlatTeamResults Teams { get; set; }

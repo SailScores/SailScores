@@ -30,6 +30,8 @@ namespace SailScores.Core.Scoring
         // each race. A child series score used as a race score doesn't fit that, so these
         // systems can't score a summary series with SummaryRollupMode.ChildScoreAsRace.
         public bool TotalIsPercentOfPossible { get; init; }
+        // DNC counts in the total when it is not discarded.
+        public bool DncCountsWhenNotDiscarded { get; init; }
         // How the series' races are run: one start each, or RaceSets of heats (HMS), each
         // RaceSet one results column. See docs/Features-EventFormats.md.
         public RaceStructure RaceStructure { get; init; } = RaceStructure.SingleStart;
@@ -71,6 +73,43 @@ namespace SailScores.Core.Scoring
             ScoringFieldType.Integer,
             required: true);
 
+        private static readonly ScoringFieldDescriptor[] LinearHighPointFields =
+        [
+            new ScoringFieldDescriptor(
+                nameof(ScoringSystemSettings.ScoresToCount),
+                "Scores to count",
+                "Each boat's best this many eligible event scores make up its total.",
+                ScoringFieldType.Integer,
+                required: true,
+                minimumValue: 1m),
+            new ScoringFieldDescriptor(
+                nameof(ScoringSystemSettings.LinearPointStep),
+                "Points per place",
+                "Points lost for each place after first. Leave blank for 1 point per place.",
+                ScoringFieldType.Integer,
+                required: false,
+                minimumValue: 1m),
+            new ScoringFieldDescriptor(
+                nameof(ScoringSystemSettings.ReduceForSmallFleets),
+                "Reduce small-fleet scores",
+                "Subtract one point for each starter below five.",
+                ScoringFieldType.Boolean,
+                required: false),
+            new ScoringFieldDescriptor(
+                nameof(ScoringSystemSettings.MinimumStarters),
+                "Minimum starters",
+                "A race counts only when at least this many boats started; otherwise it is excluded.",
+                ScoringFieldType.Integer,
+                required: false,
+                minimumValue: 1m),
+            new ScoringFieldDescriptor(
+                nameof(ScoringSystemSettings.MinimumScore),
+                "Minimum score",
+                "Floor for all results other than DNC and DNS, including fixed scores.",
+                ScoringFieldType.Integer,
+                required: false)
+        ];
+
         private static readonly IReadOnlyDictionary<ScoringCalculatorType, ScoringCalculatorRegistration> _registrations =
             new[]
             {
@@ -87,7 +126,7 @@ namespace SailScores.Core.Scoring
                     Create = Pipeline(HighPointPercentages.Create),
                     TotalIsPercentOfPossible = true
                 },
-                // Cox-Sprague chooses discards across the whole series, and Top X doesn't discard.
+                // Cox-Sprague chooses discards across the whole series.
                 new ScoringCalculatorRegistration
                 {
                     CalculatorType = ScoringCalculatorType.CoxSprague,
@@ -95,8 +134,37 @@ namespace SailScores.Core.Scoring
                     AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern },
                     TotalIsPercentOfPossible = true
                 },
-                Simple(ScoringCalculatorType.TopXHighPoint, Pipeline(TopX.Create),
-                    DiscardMethod.RaceCountPattern),
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.TopXHighPoint,
+                    Create = Pipeline(TopX.Create),
+                    Fields = new[] { ScoresToCountField },
+                    // Only the best scores count, so the discard pattern isn't used.
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern }
+                },
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.LinearHighPoint,
+                    Create = Pipeline(LinearHighPoint.Create),
+                    DncCountsWhenNotDiscarded = true,
+                    Fields = LinearHighPointFields,
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern }
+                },
+                // Linear High Point, plus Boat of the Year from division championships.
+                new ScoringCalculatorRegistration
+                {
+                    CalculatorType = ScoringCalculatorType.VarcLinearHighPoint,
+                    Create = Pipeline(LinearHighPoint.Varc),
+                    DncCountsWhenNotDiscarded = true,
+                    Fields = LinearHighPointFields.Append(
+                        new ScoringFieldDescriptor(
+                            nameof(ScoringSystemSettings.NormalizeDivisionChampionships),
+                            "Normalize division championships for BOTY",
+                            "Compare division championship totals as percentages of their available points.",
+                            ScoringFieldType.Boolean,
+                            required: false)).ToArray(),
+                    AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern }
+                },
                 Simple(ScoringCalculatorType.PwaStandard, Pipeline(PwaStandard.Create)),
                 Simple(ScoringCalculatorType.AppendixBWindsurfing, Pipeline(AppendixB.Windsurfing)),
                 // Keeps child series discards in a summary series; uses the discard pattern
@@ -411,6 +479,11 @@ namespace SailScores.Core.Scoring
                 if (field.FieldType == ScoringFieldType.Percent && (number < 0m || number > 100m))
                 {
                     yield return (field.PropertyName, $"{field.Label} must be between 0 and 100.");
+                }
+                else if (field.MinimumValue.HasValue && number < field.MinimumValue.Value)
+                {
+                    yield return (field.PropertyName,
+                        $"{field.Label} must be at least {field.MinimumValue.Value}.");
                 }
                 else if (field.FieldType == ScoringFieldType.Integer && number < 0m)
                 {

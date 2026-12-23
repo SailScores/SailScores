@@ -1,4 +1,4 @@
-using AutoMapper;
+using SailScores.Core.Mapping;
 using SailScores.Core.Services;
 using SailScores.Database;
 using SailScores.Test.Unit.Utilities;
@@ -20,7 +20,6 @@ namespace SailScores.Test.Unit.Core.Services
 
         private readonly ISailScoresContext _context;
         private readonly Mock<IMemoryCache> _cache;
-        private readonly IMapper _mapper;
 
         public ScoringServiceTests()
         {
@@ -30,11 +29,9 @@ namespace SailScores.Test.Unit.Core.Services
 
             _cache.Setup(x => x.CreateEntry(It.IsAny<object>())).Returns(cacheEntry);
 
-            _mapper = MapperBuilder.GetSailScoresMapper();
             _service = new ScoringService(
                 _context,
-                _cache.Object,
-                _mapper);
+                _cache.Object);
         }
 
         [Fact]
@@ -275,7 +272,7 @@ namespace SailScores.Test.Unit.Core.Services
             var existingCode = await _context.ScoreCodes.FirstAsync(TestContext.Current.CancellationToken);
             existingCode.Name = "HMM";
 
-            var code = _mapper.Map<ScoreCode>(existingCode);
+            var code = existingCode.ToModel();
             
             // Act
             await _service.SaveScoreCodeAsync(code);

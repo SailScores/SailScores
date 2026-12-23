@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SailScores.Core.Model.Summary;
-using SailScores.Test.Unit.Utilities;
 using SailScores.Web.Areas.Api.Controllers;
 using SailScores.Web.Services.Interfaces;
 using System;
@@ -24,8 +23,7 @@ public class ClubsControllerTests
     {
         _controller = new ClubsController(
             _clubServiceMock.Object,
-            _authServiceMock.Object,
-            MapperBuilder.GetSailScoresMapper())
+            _authServiceMock.Object)
         {
             ControllerContext = new ControllerContext
             {

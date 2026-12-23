@@ -132,7 +132,7 @@ namespace SailScores.Core.Services
         private async Task<ShrsDivisionPlan> ProposeMovementAsync(Series series, ScoringSystem system,
             IList<RaceSet> raceSets, RaceSet from, string fromTitle, ShrsDivisionChoices choices, Context context)
         {
-            var heats = Heats(from);
+            var heats = HeatsOf(from);
             var plan = Plan(context, ShrsDivisionKind.Movement) with
             {
                 FromRaceSetId = from.Id,
@@ -209,7 +209,7 @@ namespace SailScores.Core.Services
             IList<RaceSet> raceSets, IList<RaceSet> qualifying, Func<RaceSet, string> title, Context context)
         {
             var last = qualifying[^1];
-            var lastHeats = Heats(last);
+            var lastHeats = HeatsOf(last);
             var plan = Plan(context, ShrsDivisionKind.Planned) with
             {
                 FromRaceSetId = qualifying[0].Id,
@@ -234,8 +234,8 @@ namespace SailScores.Core.Services
                 };
             }
 
-            var firstRace = Heats(qualifying[0]).Select(h => (IReadOnlyList<Guid>)BoatsIn(h)).ToList();
-            var past = qualifying.SelectMany(Heats).Select(h => (IReadOnlyList<Guid>)BoatsIn(h)).ToList();
+            var firstRace = HeatsOf(qualifying[0]).Select(h => (IReadOnlyList<Guid>)BoatsIn(h)).ToList();
+            var past = qualifying.SelectMany(HeatsOf).Select(h => (IReadOnlyList<Guid>)BoatsIn(h)).ToList();
             var eventBoatIds = past.SelectMany(h => h).ToHashSet();
             var boats = await BoatsAsync(series.ClubId, eventBoatIds).ConfigureAwait(false);
             var inFirst = firstRace.SelectMany(h => h).ToHashSet();
@@ -276,11 +276,11 @@ namespace SailScores.Core.Services
 
             int seriesDiscards = SeriesDiscards(system?.EffectiveDiscardPattern, complete.Count);
             int discards = ShrsFinals.DivisionDiscards(complete.Count, seriesDiscards);
-            bool multipleHeats = complete.Any(rs => Heats(rs).Count > 1);
+            bool multipleHeats = complete.Any(rs => HeatsOf(rs).Count > 1);
             var ranking = ShrsFinals.Rank(records, discards, multipleHeats, keep);
 
             var last = complete[^1];
-            var candidates = Heats(last).SelectMany(h => h.Scores ?? [])
+            var candidates = HeatsOf(last).SelectMany(h => h.Scores ?? [])
                 .Where(s => String.Equals(s.Code?.Trim(), DncCode, StringComparison.OrdinalIgnoreCase))
                 .Select(s => s.CompetitorId)
                 .Distinct()
@@ -289,7 +289,7 @@ namespace SailScores.Core.Services
 
             // As many fleets as the last qualifying race had heats (4.1), unless the scorer
             // chooses fewer, or more, up to the five fleet names, when the event says so.
-            int heatFleets = Math.Max(1, Heats(last).Count);
+            int heatFleets = Math.Max(1, HeatsOf(last).Count);
             var options = Enumerable.Range(1, Math.Max(heatFleets, ShrsFinals.FleetNames.Count))
                 .Where(n => n == 1 || n <= records.Count)
                 .ToList();
@@ -301,7 +301,7 @@ namespace SailScores.Core.Services
             {
                 TargetRaceSetId = null,
                 TargetTitle = "Final 1",
-                FleetId = Heats(last).FirstOrDefault()?.Fleet?.Id,
+                FleetId = HeatsOf(last).FirstOrDefault()?.Fleet?.Id,
                 Boats = boats,
                 Heats = proposal.Fleets,
                 HeatNames = Enumerable.Range(1, proposal.Fleets.Count).Select(ShrsFinals.FleetName).ToList(),
@@ -394,7 +394,7 @@ namespace SailScores.Core.Services
             var confirmation = confirming.Confirmation;
             var last = qualifying.LastOrDefault(IsComplete)
                 ?? throw new RaceSetRuleException("Complete a qualifying race before dividing into finals.");
-            var fleetId = Heats(last).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId
+            var fleetId = HeatsOf(last).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId
                 ?? throw new RaceSetRuleException("Choose the fleet for the finals.");
             var starts = confirming.Heats.Select((_, i) => new RaceSetStart(ShrsFinals.FleetName(i + 1), i + 1)).ToList();
             return await _raceSetService.CreateWithStartsAsync(confirming.SeriesId, starts, fleetId, confirming.Date,
@@ -454,7 +454,7 @@ namespace SailScores.Core.Services
             var confirmation = confirming.Confirmation;
             var fleetId = seeding
                 ? confirmation.FleetId
-                : Heats(from).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId;
+                : HeatsOf(from).FirstOrDefault()?.Fleet?.Id ?? confirmation.FleetId;
             if (fleetId == null)
             {
                 throw new RaceSetRuleException("Choose the fleet for the heats.");
@@ -462,7 +462,7 @@ namespace SailScores.Core.Services
             var series = await _seriesService.GetOneSeriesAsync(confirming.SeriesId).ConfigureAwait(false);
             var system = series == null ? null
                 : await _scoringService.GetScoringSystemFromCacheAsync(series).ConfigureAwait(false);
-            var names = QualifyingHeatNames(null, system, confirming.Heats.Count, from == null ? null : Heats(from));
+            var names = QualifyingHeatNames(null, system, confirming.Heats.Count, from == null ? null : HeatsOf(from));
             var starts = names.Select((name, i) => new RaceSetStart(name, i + 1)).ToList();
             return await _raceSetService.CreateWithStartsAsync(confirming.SeriesId, starts, fleetId.Value, confirming.Date,
                 new RaceSetSettings { HeatScoring = HeatScoring.Separately, Stage = RaceSetStage.Qualifying },
@@ -530,7 +530,7 @@ namespace SailScores.Core.Services
         // A race can be planned after the last qualifying race once that one is divided and
         // before it has results (afterwards the movement table divides the next race).
         private static bool CanPlanAhead(IList<RaceSet> qualifying) =>
-            qualifying.Count > 0 && !HasResults(qualifying[^1]) && Heats(qualifying[^1]).Count > 0;
+            qualifying.Count > 0 && !HasResults(qualifying[^1]) && HeatsOf(qualifying[^1]).Count > 0;
 
         private static bool HasResults(RaceSet raceSet) =>
             (raceSet.Races ?? []).Any(r => (r.Scores?.Count ?? 0) > 0);
@@ -538,13 +538,13 @@ namespace SailScores.Core.Services
         // Every heat that wasn't abandoned has results, as the Qualifying Series counts races.
         private static bool IsComplete(RaceSet raceSet)
         {
-            var heats = Heats(raceSet);
+            var heats = HeatsOf(raceSet);
             return heats.Count > 0 && heats.All(h =>
                 (h.State ?? RaceState.Raced) is RaceState.Raced or RaceState.Preliminary && (h.Scores?.Count ?? 0) > 0);
         }
 
         // The heats that count, heat 1 first (abandoned heats left out).
-        private static List<Race> Heats(RaceSet raceSet) =>
+        private static List<Race> HeatsOf(RaceSet raceSet) =>
             (raceSet.Races ?? [])
                 .Where(r => r.State != RaceState.Abandoned)
                 .OrderBy(r => r.StartRank ?? int.MaxValue)

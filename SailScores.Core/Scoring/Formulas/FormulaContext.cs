@@ -42,6 +42,13 @@ public interface IFormulaHost
     // A place with no code, or a code that counts as started.
     bool CountsAsStarted(Score score);
 
+    // A code that moves the boats behind up a place (DSQ, DNF...): not counted as ahead.
+    bool AdjustsOtherScores(Score score);
+
+    // True when places are used as entered for the whole race; false when they are
+    // recalculated within a fleet.
+    bool PlacesAreAsEntered { get; }
+
     // The race's scores that count for boat numbers: every score, or only the fleet's when
     // places are recalculated within a fleet.
     IEnumerable<Score> RaceScores(Race race, SeriesResults series);

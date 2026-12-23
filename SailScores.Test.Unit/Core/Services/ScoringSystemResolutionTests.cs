@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
@@ -17,7 +16,6 @@ public class ScoringSystemResolutionTests
 {
     private readonly ISailScoresContext _context;
     private readonly Mock<IMemoryCache> _cache;
-    private readonly IMapper _mapper;
     private readonly ScoringService _service;
 
     private readonly Guid _clubId;
@@ -37,7 +35,6 @@ public class ScoringSystemResolutionTests
         var cacheEntry = Mock.Of<ICacheEntry>();
         _cache.Setup(x => x.CreateEntry(It.IsAny<object>())).Returns(cacheEntry);
 
-        _mapper = MapperBuilder.GetSailScoresMapper();
 
         // Setup test data
         _clubId = Guid.NewGuid();
@@ -50,8 +47,7 @@ public class ScoringSystemResolutionTests
 
         _service = new ScoringService(
             _context,
-            _cache.Object,
-            _mapper);
+            _cache.Object);
     }
 
     private void SetupTestData()

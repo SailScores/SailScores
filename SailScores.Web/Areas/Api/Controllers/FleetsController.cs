@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -21,27 +22,24 @@ namespace SailScores.Web.Areas.Api.Controllers
         private readonly CoreServices.IFleetService _coreFleetService;
         private readonly CoreServices.ICompetitorService _coreCompetitorService;
         private readonly IAuthorizationService _authService;
-        private readonly IMapper _mapper;
 
         public FleetsController(
             CoreServices.IClubService clubService,
             CoreServices.IFleetService coreFleetService,
             CoreServices.ICompetitorService coreCompetitorService,
-            IAuthorizationService authService,
-            IMapper mapper)
+            IAuthorizationService authService)
         {
             _clubService = clubService;
             _coreFleetService = coreFleetService;
             _coreCompetitorService = coreCompetitorService;
             _authService = authService;
-            _mapper = mapper;
         }
 
         [HttpGet]
         public async Task<IEnumerable<FleetDto>> Get(Guid clubId)
         {
             var fleets = await _clubService.GetAllFleets(clubId);
-            return _mapper.Map<List<FleetDto>>(fleets);
+            return fleets.MapList(x => x.ToDto());
         }
 
         [HttpPost]
@@ -51,7 +49,7 @@ namespace SailScores.Web.Areas.Api.Controllers
             {
                 return Unauthorized();
             }
-            var fleetBizObj = _mapper.Map<Fleet>(fleet);
+            var fleetBizObj = fleet.ToModel();
             await _clubService.SaveNewFleet(fleetBizObj);
             var savedFleet =
                 (await _clubService.GetAllFleets(fleet.ClubId))

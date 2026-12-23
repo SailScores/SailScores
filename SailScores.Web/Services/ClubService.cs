@@ -2,6 +2,8 @@ using Microsoft.Extensions.Caching.Memory;
 using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services;
 
@@ -13,7 +15,6 @@ public class ClubService : IClubService
     private readonly Core.Services.ISeriesService _coreSeriesService;
     private readonly Core.Services.IRegattaService _coreRegattaService;
     private readonly IMemoryCache _cache;
-    private readonly IMapper _mapper;
 
     public ClubService(
         Core.Services.IClubService clubService,
@@ -21,8 +22,7 @@ public class ClubService : IClubService
         Core.Services.IRaceService raceService,
         Core.Services.ISeriesService seriesService,
         Core.Services.IRegattaService regattaService,
-        IMemoryCache cache,
-        IMapper mapper)
+        IMemoryCache cache)
     {
         _coreClubService = clubService;
         _coreSeasonService = seasonService;
@@ -30,13 +30,12 @@ public class ClubService : IClubService
         _coreSeriesService = seriesService;
         _coreRegattaService = regattaService;
         _cache = cache;
-        _mapper = mapper;
     }
 
     public async Task<IEnumerable<AllClubStatsViewModel>> GetAllClubStats()
     {
         var coreEnumeration = await _coreClubService.GetAllStats();
-        return _mapper.Map<IEnumerable<AllClubStatsViewModel>>(coreEnumeration);
+        return coreEnumeration.MapList(x => x.ToViewModel());
     }
 
 
@@ -72,7 +71,7 @@ public class ClubService : IClubService
                 Name = firstSeason.ClubName,
                 StartDate = startDate,
                 EndDate = endDate,
-                SeasonStats = _mapper.Map<IEnumerable<ClubSeasonStatsViewModel>>(seasonStats)
+                SeasonStats = seasonStats.MapList(x => x.ToViewModel())
             };
         } else
         {

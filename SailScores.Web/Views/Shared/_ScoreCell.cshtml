@@ -10,11 +10,7 @@
     var scoreValue = Model.Result?.ScoreValue;
     var hasCode = !String.IsNullOrEmpty(Model.Result?.Code);
     var isTie = Model.Result?.Code == "TIE";
-    // In percent systems a DNC is shown like a discard when it doesn't count toward
-    // the result. In high point percent systems that's every DNC; in Low Point Average
-    // systems an uncounted DNC is scored as zero, and a counted one is shown normally.
-    var isUncountedDnc = Model.IsPercentSystem && Model.Result?.Code == "DNC"
-        && (!Model.LowerScoreWins || (Model.Result.ScoreValue ?? 0m) == 0m);
+    var isUncountedDnc = Model.IsUncountedDnc;
     var isDiscard = Model.Result?.Discard ?? false;
 
     // Score code settings from the results template.

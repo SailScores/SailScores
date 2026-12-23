@@ -6,7 +6,7 @@ namespace SailScores.Core.Scoring.Formulas;
 
 // PLC% for high point systems: the points less Formula Value percent (20 if blank) of the
 // boats that came to the start, rounded to a whole number, no less than the DNF score.
-public sealed class HighPointPlacePlusPercentFormula : IScoreCodeFormula
+public sealed class HighPointPlacePlusPercentFormula : IDnfLimitedFormula
 {
     public string Name => PlacePlusPercentFormula.FormulaName;
     public FormulaStep Step => FormulaStep.Race;
@@ -20,6 +20,9 @@ public sealed class HighPointPlacePlusPercentFormula : IScoreCodeFormula
 
         return Math.Max(dnfScore, (context.Score.ScoreValue ?? 0) - penalty);
     }
+
+    // The worst score in a high point system.
+    public decimal DnfScoreWhenDnfUsesThis(IFormulaHost host, Race race, SeriesResults series) => 0m;
 
     public string Describe(ScoreCode code) => PlacePlusPercentFormula.Description(code);
 }

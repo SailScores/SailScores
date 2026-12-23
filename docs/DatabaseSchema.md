@@ -63,7 +63,7 @@ Represents a series of races that are scored together.
 | Type | INT (enum) | | Standard, Summary, or Regatta |
 | SeasonId | GUID | FK (Seasons) | Season this series belongs to |
 | ScoringSystemId | GUID | FK (ScoringSystems), nullable | Scoring system to use (null = default) |
-| FleetId | GUID | FK (Fleets), nullable | Fleet associated with regatta series |
+| FleetId | GUID | FK (Fleets), nullable | Limits the series' results to one fleet (see Features-SeriesFleetOption.md) |
 | ResultsLocked | BIT | | Whether results are locked from editing |
 | IsImportantSeries | BIT | | Marked as important |
 | ExcludeFromCompetitorStats | BIT | | Excluded from individual competitor statistics |

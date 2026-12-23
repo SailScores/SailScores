@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Mapping;
 using SailScores.Core.Model;
@@ -14,7 +13,6 @@ namespace SailScores.Test.Unit.Core.Services
     public class ClubRequestServiceTests
     {
         private readonly ClubRequestService _service;
-        private readonly IMapper _mapper;
         private ISailScoresContext _context;
         private ClubRequest _fakeInProcessClubRequest;
         private ClubRequest _fakeCompletedClubRequest;
@@ -30,12 +28,6 @@ namespace SailScores.Test.Unit.Core.Services
 
             _context = new SailScoresContext(options);
 
-            var config = new MapperConfiguration(opts =>
-            {
-                opts.AddProfile(new DbToModelMappingProfile());
-            });
-
-            _mapper = config.CreateMapper();
 
             _fakeInProcessClubRequest = new ClubRequest()
             {
@@ -50,18 +42,13 @@ namespace SailScores.Test.Unit.Core.Services
                 Complete = true
             };
 
-            _context.ClubRequests.Add(_mapper.Map<Database.Entities.ClubRequest>(
-                _fakeInProcessClubRequest));
-            _context.ClubRequests.Add(_mapper.Map<Database.Entities.ClubRequest>(
-                _fakeCompletedClubRequest));
+            _context.ClubRequests.Add(_fakeInProcessClubRequest.ToDb());
+            _context.ClubRequests.Add(_fakeCompletedClubRequest.ToDb());
             _context.SaveChanges();
 
             _context = new SailScoresContext(options);
 
-            _service = new SailScores.Core.Services.ClubRequestService(
-                _context,
-                _mapper
-                );
+            _service = new SailScores.Core.Services.ClubRequestService(_context);
 
         }
 

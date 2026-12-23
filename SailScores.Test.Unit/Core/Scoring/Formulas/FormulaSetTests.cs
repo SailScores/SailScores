@@ -30,6 +30,7 @@ public class FormulaSetTests
     [InlineData("HEAT+ LOW", FormulaStep.Race)]
     [InlineData("EVT+", FormulaStep.Race)]
     [InlineData("PLC%", FormulaStep.Race)]
+    [InlineData("PLC+", FormulaStep.Race)]
     [InlineData("SER+", FormulaStep.Series)]
     [InlineData("AVE", FormulaStep.Average)]
     [InlineData("AVE W", FormulaStep.Average)]
@@ -77,6 +78,35 @@ public class FormulaSetTests
         Assert.IsType<HighPointPlacePlusPercentFormula>(FormulaSet.HighPoint.Find("PLC%"));
     }
 
+    [Fact]
+    public void HighPoint_PlacePlusEntered_IsHighPointFormula()
+    {
+        Assert.IsType<HighPointPlacePlusEnteredFormula>(FormulaSet.HighPoint.Find("PLC+"));
+    }
+
+    // High point: the points entered come off the boat's points, no lower than the DNF score.
+    [Theory]
+    [InlineData(10, 3, 7)]
+    [InlineData(10, null, 10)]
+    [InlineData(10, 12, 1)]
+    public void HighPointPlacePlusEntered_TakesPointsOffDownToDnf(int points, int? entered, int expected)
+    {
+        var host = new Moq.Mock<IFormulaHost>();
+        host.Setup(h => h.DnfScore(Moq.It.IsAny<Race>(), Moq.It.IsAny<SailScores.Core.Scoring.SeriesResults>())).Returns(1m);
+        var context = new FormulaContext
+        {
+            Host = host.Object,
+            Code = new ScoreCode { Name = "DPI", Formula = "PLC+" },
+            Score = new SailScores.Core.Scoring.CalculatedScore
+            {
+                ScoreValue = points,
+                RawScore = new Score { Code = "DPI", Place = 2, CodePoints = entered }
+            }
+        };
+
+        Assert.Equal(expected, new HighPointPlacePlusEnteredFormula().Evaluate(context));
+    }
+
     [Theory]
     [InlineData("TIE", true)]
     [InlineData("tie", true)]
@@ -99,6 +129,7 @@ public class FormulaSetTests
     [InlineData("HEAT+ LOW", "1", "Last place in heat (boats in event in lowest heat) + 1")]
     [InlineData("EVT+", "1", "Number of boats in event + 1")]
     [InlineData("PLC%", "20", "Place + penalty (20% of DNF score)")]
+    [InlineData("PLC+", null, "Place + penalty points entered")]
     [InlineData("AVE", null, "Average of results")]
     [InlineData("AVE W", null, "Average of results rounded to a whole number")]
     [InlineData("AVE ND", null, "Average of non-discarded results")]

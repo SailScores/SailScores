@@ -1,4 +1,3 @@
-using AutoMapper;
 using Moq;
 using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
@@ -14,14 +13,12 @@ namespace SailScores.Test.Unit.Web.Services;
 public class HandicapSystemServiceTests
 {
     private readonly Mock<SailScores.Core.Services.IHandicapService> _coreHandicapServiceMock;
-    private readonly IMapper _mapper;
     private readonly HandicapSystemService _service;
 
     public HandicapSystemServiceTests()
     {
         _coreHandicapServiceMock = new Mock<SailScores.Core.Services.IHandicapService>();
-        _mapper = Utilities.MapperBuilder.GetSailScoresMapper();
-        _service = new HandicapSystemService(_coreHandicapServiceMock.Object, _mapper);
+        _service = new HandicapSystemService(_coreHandicapServiceMock.Object);
     }
 
     [Fact]

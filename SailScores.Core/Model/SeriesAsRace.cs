@@ -1,4 +1,4 @@
-﻿using SailScores.Api.Enumerations;
+using SailScores.Api.Enumerations;
 using SailScores.Core.FlatModel;
 using System;
 using System.Collections.Generic;
@@ -16,6 +16,8 @@ namespace SailScores.Core.Model
         public DateTime? EndDate { get; set; }
         public int TotalChildRaceCount { get; set; } = 0;
         public string SeriesUrl { get; set; }
+        public FlatResults ChildResults { get; }
+        public SummaryRollupMode RollupMode { get; }
 
         // mode is ChildRankAsRace (each competitor's place is their child series rank) or
         // ChildScoreAsRace (each competitor's score is their child series score, used as-is).
@@ -26,10 +28,32 @@ namespace SailScores.Core.Model
             bool includeUnrankedScores = false
             )
         {
-            var minDate = childSeries.Races.Count > 0 ? childSeries.Races.Min(r => r.Date) : null;
+            ChildResults = flatResults;
+            RollupMode = mode;
+            var childColumns = childSeries.Type == SeriesType.Summary
+                ? flatResults?.Races?.ToList() ?? []
+                : [];
+            var minDate = childSeries.Races.Count > 0
+                ? childSeries.Races.Min(r => r.Date)
+                : childColumns.Select(r => r.Date).Min();
 
             var state = RaceState.Scheduled;
-            if (childSeries.Races.Count > 0)
+            if (childColumns.Count > 0)
+            {
+                if (childColumns.Any(r => (r.State ?? RaceState.Raced) == RaceState.Raced))
+                {
+                    state = RaceState.Raced;
+                }
+                else if (childColumns.Any(r => r.State == RaceState.Preliminary))
+                {
+                    state = RaceState.Preliminary;
+                }
+                else if (childColumns.All(r => r.State == RaceState.Abandoned))
+                {
+                    state = RaceState.Abandoned;
+                }
+            }
+            else if (childSeries.Races.Count > 0)
             {
                 // Series has races - determine state based on race states
                 if (childSeries.Races.Any(r => r.State == RaceState.Raced))
@@ -89,6 +113,11 @@ namespace SailScores.Core.Model
             {
                 this.StartDate = childSeries.Races.Min(r => r.Date);
                 this.EndDate = childSeries.Races.Max(r => r.Date);
+            }
+            else if (childColumns.Count > 0)
+            {
+                this.StartDate = childColumns.Min(r => r.Date);
+                this.EndDate = childColumns.Max(r => r.Date);
             }
             else
             {

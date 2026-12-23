@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
@@ -20,7 +19,6 @@ public class RegattaServiceTests
     private readonly Regatta _regatta;
     private readonly DbObjectBuilder _dbObjectBuilder;
     private readonly RegattaService _service;
-    private readonly IMapper _mapper;
     private readonly ISailScoresContext _context;
     private readonly Guid _clubId;
     private readonly Mock<ISeriesService> _mockSeriesService;
@@ -41,12 +39,6 @@ public class RegattaServiceTests
         _mockForwarderService = new Mock<IForwarderService>();
         _mockCompetitorService = new Mock<ICompetitorService>();
 
-        var config = new MapperConfiguration(opts =>
-        {
-            opts.AddProfile(new DbToModelMappingProfile());
-        });
-
-        _mapper = config.CreateMapper();
 
         // Fake competitor service: return competitors for a fleet from the in-memory context
         _mockCompetitorService
@@ -57,7 +49,7 @@ public class RegattaServiceTests
                 var fleet = _context.Fleets.FirstOrDefaultAsync(f => f.Id == fleetId, TestContext.Current.CancellationToken).GetAwaiter().GetResult()
                     ?? _context.Fleets.FirstAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
                 var comps = fleet.CompetitorFleets?.Select(cf => cf.Competitor).ToList() ?? new List<SailScores.Database.Entities.Competitor>();
-                var mapped = comps.Select(c => _mapper.Map<SailScores.Core.Model.Competitor>(c));
+                var mapped = comps.Select(c => c.ToModelGraph());
                 var dict = new Dictionary<string, IEnumerable<SailScores.Core.Model.Competitor>>() { { string.Empty, mapped } };
                 return Task.FromResult(dict);
             });
@@ -79,14 +71,13 @@ public class RegattaServiceTests
                     comps = _context.Competitors.ToList();
                 }
 
-                var mapped = comps.Select(c => _mapper.Map<SailScores.Core.Model.Competitor>(c)).ToList();
+                var mapped = comps.Select(c => c.ToModelGraph()).ToList();
                 return Task.FromResult((IList<SailScores.Core.Model.Competitor>)mapped);
             });
 
         //yep, this means we are testing the real DbObjectBuilder as well:
         _dbObjectBuilder = new DbObjectBuilder(
-            _context,
-            _mapper
+            _context
             );
         _service = new RegattaService(
             _mockSeriesService.Object,
@@ -94,7 +85,6 @@ public class RegattaServiceTests
             _context,
             _mockCompetitorService.Object,
             _dbObjectBuilder,
-            _mapper,
             new MemoryCache(new MemoryCacheOptions())
             );
 
@@ -133,7 +123,7 @@ public class RegattaServiceTests
             Name = "New Regatta"
         };
         var result = await _service.SaveNewRegattaAsync(
-            _mapper.Map<SailScores.Core.Model.Regatta>(newRegatta));
+            newRegatta.ToModelGraph());
 
         Assert.Equal(2, await _context.Regattas.CountAsync(TestContext.Current.CancellationToken));
     }
@@ -171,11 +161,11 @@ public class RegattaServiceTests
         var race = new Race
         {
             Id = Guid.NewGuid(),
-            Fleet = _mapper.Map<Fleet>(await _context.Fleets.FirstAsync(TestContext.Current.CancellationToken))
+            Fleet = await _context.Fleets.FirstAsync(TestContext.Current.CancellationToken)
         };
     
         await _service.AddRaceToRegattaAsync(
-            _mapper.Map<SailScores.Core.Model.Race>(race),
+            race.ToModelGraph(),
             _regatta.Id);
 
         var savedRegatta = await _context.Regattas.FirstAsync(TestContext.Current.CancellationToken);
@@ -239,10 +229,10 @@ public class RegattaServiceTests
         var otherRace = Guid.NewGuid();
 
         await _service.AddRaceToRegattaAsync(
-            _mapper.Map<SailScores.Core.Model.Race>(new Race { Id = finalRace, Fleet = fleet }), _regatta.Id, final.Id);
+            new Race { Id = finalRace, Fleet = fleet }.ToModelGraph(), _regatta.Id, final.Id);
         // Without a stage, a fleet with several series still takes the race (in one of them).
         await _service.AddRaceToRegattaAsync(
-            _mapper.Map<SailScores.Core.Model.Race>(new Race { Id = otherRace, Fleet = fleet }), _regatta.Id);
+            new Race { Id = otherRace, Fleet = fleet }.ToModelGraph(), _regatta.Id);
 
         var finalRaces = await _context.SeriesRaces.Where(sr => sr.SeriesId == final.Id).Select(sr => sr.RaceId)
             .ToListAsync(cancellationToken);
@@ -255,7 +245,7 @@ public class RegattaServiceTests
     {
         var race = new Race { Id = raceId, Fleet = fleet };
         await _service.AddRaceToRegattaAsync(
-            _mapper.Map<SailScores.Core.Model.Race>(race),
+            race.ToModelGraph(),
             regattaId);
     }
 

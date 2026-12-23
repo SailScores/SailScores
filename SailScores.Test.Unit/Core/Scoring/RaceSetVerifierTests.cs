@@ -243,7 +243,8 @@ public class RaceSetVerifierTests
 
         var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d", "x" }.Select(Boat), 1, "Heat", Name, new RaceSetVerifyOptions(Entries: entries));
 
-        Assert.Contains(checks, c => c.IsProblem && c.Message == "b is scheduled in Heat A but has no result in it.");
+        Assert.Contains(checks, c => c.IsProblem && c.Message == "b is scheduled in Heat A but has no result in this race.");
+        Assert.DoesNotContain(checks, c => c.Message == "b has no result in this race.");
         Assert.Contains(checks, c => !c.IsProblem && c.Message == "x isn't scheduled in Heat A and didn't move up from the heat below.");
         Assert.DoesNotContain(checks, c => c.Message.StartsWith("c "));
     }
@@ -262,5 +263,38 @@ public class RaceSetVerifierTests
 
         Assert.True(check.IsProblem);
         Assert.Equal("w is withdrawn: enter it as WDN in Heat B.", check.Message);
+    }
+
+    // Race 1 (heats scored separately): a boat in the other heat is a note, in one sentence.
+    [Fact]
+    public void Verify_SeparatelyBoatInAnotherHeat_Note()
+    {
+        var raceSet = RaceSet(HeatScoring.Separately, "a:1 c:2", "b:1 d:2");
+        foreach (var race in raceSet.Races) race.Id = Guid.NewGuid();
+        var divided = SailScores.Api.Enumerations.RaceEntryReason.Divided;
+        var entries = Entries(raceSet, (0, Boat("a"), divided), (0, Boat("b"), divided), (1, Boat("c"), divided), (1, Boat("d"), divided));
+
+        var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d" }.Select(Boat), 0, "Heat", Name, new RaceSetVerifyOptions(Entries: entries));
+
+        Assert.Equal(new[]
+        {
+            (false, "b sailed in Heat B instead of Heat A as scheduled."),
+            (false, "c sailed in Heat A instead of Heat B as scheduled.")
+        }, checks.Select(c => (c.IsProblem, c.Message)));
+    }
+
+    // Later races: a boat that sailed the heat below instead of its own is a problem.
+    [Fact]
+    public void Verify_RunOnBoatInAnotherHeat_Problem()
+    {
+        var raceSet = RaceSet(HeatScoring.RunOn, "a:1 c:2", "b:1 c:2 d:3");
+        foreach (var race in raceSet.Races) race.Id = Guid.NewGuid();
+        var divided = SailScores.Api.Enumerations.RaceEntryReason.Divided;
+        var entries = Entries(raceSet, (0, Boat("a"), divided), (0, Boat("b"), divided), (1, Boat("c"), divided), (1, Boat("d"), divided));
+
+        var checks = RaceSetVerifier.Verify(raceSet, new[] { "a", "b", "c", "d" }.Select(Boat), 1, "Heat", Name, new RaceSetVerifyOptions(Entries: entries));
+
+        Assert.Contains((true, "b sailed in Heat B instead of Heat A as scheduled."), checks.Select(c => (c.IsProblem, c.Message)));
+        Assert.DoesNotContain(checks, c => c.Message.Contains("is scheduled in") || c.Message.Contains("isn't scheduled"));
     }
 }

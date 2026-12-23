@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -44,7 +43,6 @@ public class RegattaControllerTests
             clubService.Object,
             ControllerTestUtilities.MakeForwarderServiceMock().Object,
             ControllerTestUtilities.MakeAuthServiceMock().Object,
-            Mock.Of<IMapper>(),
             Mock.Of<ICustomViewService>(),
             Mock.Of<SailScores.Core.Services.Interfaces.ICompetitorFieldService>(),
             Mock.Of<IRegattaShareService>(),

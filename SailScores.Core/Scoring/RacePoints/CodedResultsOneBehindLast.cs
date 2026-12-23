@@ -5,7 +5,7 @@ using SailScores.Core.Scoring.Formulas;
 
 namespace SailScores.Core.Scoring.RacePoints;
 
-// Cox-Sprague, Top X and VARC 2026: replaces the race step of score code formulas. Every
+// Cox-Sprague and VARC 2026: replaces the race step of score code formulas. Every
 // coded result that came to the start, except TIE, scores the points for one place behind
 // the last starter among the series' boats. VARC passes its own count of boats (every boat
 // racing, DNS included) in place of the starters, and keeps the points entered for a MAN

@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Api.Enumerations;
 using SailScores.Core.Mapping;
@@ -18,14 +17,11 @@ namespace SailScores.Core.Services;
 public class SeriesResultsTemplateService : ISeriesResultsTemplateService
 {
     private readonly ISailScoresContext _dbContext;
-    private readonly IMapper _mapper;
 
     public SeriesResultsTemplateService(
-        ISailScoresContext dbContext,
-        IMapper mapper)
+        ISailScoresContext dbContext)
     {
         _dbContext = dbContext;
-        _mapper = mapper;
     }
 
     public async Task<IEnumerable<SeriesResultsTemplate>> GetTemplatesForClubAsync(Guid clubId)
@@ -39,7 +35,7 @@ public class SeriesResultsTemplateService : ISeriesResultsTemplateService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return _mapper.Map<List<SeriesResultsTemplate>>(dbTemplates);
+        return dbTemplates.MapList(t => t.ToModel());
     }
 
     public async Task<SeriesResultsTemplate> GetTemplateAsync(Guid templateId)
@@ -51,7 +47,7 @@ public class SeriesResultsTemplateService : ISeriesResultsTemplateService
             .FirstOrDefaultAsync(t => t.Id == templateId)
             .ConfigureAwait(false);
 
-        return _mapper.Map<SeriesResultsTemplate>(dbTemplate);
+        return dbTemplate.ToModel();
     }
 
     // Saves the template's own settings and score code display settings. Custom field selections
@@ -84,7 +80,7 @@ public class SeriesResultsTemplateService : ISeriesResultsTemplateService
         CopySettings(template, dbTemplate);
         ReplaceScoreCodes(template, dbTemplate);
         await _dbContext.SaveChangesAsync().ConfigureAwait(false);
-        return _mapper.Map<SeriesResultsTemplate>(dbTemplate);
+        return dbTemplate.ToModel();
     }
 
     // Keeps one row per code that isn't shown the default way.

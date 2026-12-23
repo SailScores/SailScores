@@ -228,4 +228,39 @@ public class HmsPromotionTests
         Assert.Equal(3m, record.Points);
         Assert.Empty(forRace2[Boat("a")]);
     }
+
+    // A code counts as the place its whole points stand for; TIE keeps the place, and points
+    // that aren't whole (redress) aren't a place.
+    [Fact]
+    public void Records_Codes_CountAsThePlaceTheyScore()
+    {
+        var sets = Enumerable.Range(2, 4).Select(n => new RaceSet
+        {
+            Id = Guid.NewGuid(),
+            Number = n,
+            Races = [new Race { StartRank = 1, State = RaceState.Raced,
+                Scores = [new Score { CompetitorId = Boat("a"), Place = 1 }] }]
+        }).ToList();
+        var results = new FlatResults
+        {
+            CalculatedScores =
+            [
+                new FlatSeriesScore
+                {
+                    CompetitorId = Boat("a"),
+                    Scores =
+                    [
+                        new FlatCalculatedScore { RaceId = sets[0].Id, Code = "DNC", ScoreValue = 4 },
+                        new FlatCalculatedScore { RaceId = sets[1].Id, Code = "TIE", Place = 2, ScoreValue = 2.5m },
+                        new FlatCalculatedScore { RaceId = sets[2].Id, Code = "RDG", ScoreValue = 1.5m },
+                        new FlatCalculatedScore { RaceId = sets[3].Id, Place = 3, ScoreValue = 3 }
+                    ]
+                }
+            ]
+        };
+
+        var records = HmsPromotion.Records(results, sets, 6)[Boat("a")];
+
+        Assert.Equal(new int?[] { 4, 2, null, 3 }, records.Select(r => r.Place));
+    }
 }

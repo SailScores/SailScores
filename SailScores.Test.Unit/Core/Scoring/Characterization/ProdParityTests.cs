@@ -21,7 +21,7 @@ namespace SailScores.Test.Unit.Core.Scoring.Characterization;
 
 // Opt-in, local-only release check: rescores every series in a SQL Server database (a
 // restored copy of production) and compares with a baseline made by another version of
-// the code. See FeaturePlans/Scoring-Release-Plan.md.
+// the code. Use it before releasing a change that could move saved results.
 //
 //   PROD_PARITY_CONNECTION  connection string to the local copy. Never point it at prod.
 //   PROD_PARITY_DIR         output folder, outside the repository (results hold real names).
@@ -29,14 +29,10 @@ namespace SailScores.Test.Unit.Core.Scoring.Characterization;
 //
 // The first run writes <dir>/.baseline/<club>/<series>.txt; later runs compare with it and
 // fail listing every series whose results changed, writing .received.txt beside each one.
-// Make the baseline with main, then run this branch (commands in the release plan):
-//   1. In a worktree of main, copy this file into the same folder (main doesn't have the
-//      folder yet: create it) and build the test
-//      project with -p:TypeScriptCompileBlocked=true (a fresh worktree has no node_modules).
-//   2. Run main's test executable directly; its dotnet test uses VSTest, which the .NET 10
-//      SDK refuses for this project:
-//        SailScores.Test.Unit\bin\Debug\net10.0\SailScores.Test.Unit.exe -class SailScores.Test.Unit.Core.Scoring.Characterization.ProdParityTests
-//   3. Run it here with the same settings:
+// Make the baseline with main, then run this branch with the same settings:
+//   1. In a worktree of main, build the test project with -p:TypeScriptCompileBlocked=true
+//      (a fresh worktree has no node_modules) and run this test there.
+//   2. Run it here:
 //        dotnet test --project SailScores.Test.Unit/SailScores.Test.Unit.csproj --filter-class "*ProdParityTests"
 //
 // Each club is scored inside a transaction that is rolled back, so the database is left as
@@ -122,17 +118,15 @@ public class ProdParityTests
         await using var transaction = await context.Database.BeginTransactionAsync();
 
         var cache = new MemoryCache(new MemoryCacheOptions());
-        var mapper = MapperBuilder.GetSailScoresMapper();
         var seriesService = new SeriesService(
             new ScoringCalculatorFactory(context, cache),
-            new ScoringService(context, cache, mapper),
-            new HandicapService(context, mapper),
+            new ScoringService(context, cache),
+            new HandicapService(context),
             new Mock<IForwarderService>().Object,
             new Mock<IConversionService>().Object,
-            new DbObjectBuilder(context, mapper),
+            new DbObjectBuilder(context),
             context,
             cache,
-            mapper,
             new Mock<IIndexNowService>().Object);
 
         var series = await context.Series

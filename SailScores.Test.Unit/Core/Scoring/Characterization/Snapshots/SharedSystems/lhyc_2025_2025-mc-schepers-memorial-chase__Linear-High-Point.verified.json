@@ -1,0 +1,118 @@
+{
+  "ScoringSystemName": "Linear High Point",
+  "TotalHeader": "Total",
+  "DiscardMethod": "RaceCountPattern",
+  "NumberOfDiscards": 2,
+  "NumberOfSailedRaces": 5,
+  "IsPreliminary": false,
+  "IsPercentSystem": true,
+  "LowerScoreWins": false,
+  "Columns": [
+    "preDiscardTotal: Pre-Discard Total (Decimal, Hidden)",
+    "participation: Participation (Percent, Hidden)"
+  ],
+  "Races": [
+    "1. 2025-09-20",
+    "2. 2025-09-20",
+    "3. 2025-09-20",
+    "1. 2025-09-21",
+    "2. 2025-09-21"
+  ],
+  "Competitors": [
+    {
+      "Rank": 1,
+      "Name": "CompMS",
+      "SailNumber": "1280",
+      "Total": "297",
+      "TotalIncludingDiscards": "492.5",
+      "PointsEarned": "297",
+      "PointsPossible": "298",
+      "Columns": {
+        "linearParticipationCount": "5",
+        "linearPeakScore": "100",
+        "preDiscardTotal": "492.5"
+      },
+      "Scores": "1:98/98 | 2:99/100 | 1:100/100 | (1:98/98) | (1:97.5/98)"
+    },
+    {
+      "Rank": 2,
+      "Name": "CompJP",
+      "SailNumber": "TC49",
+      "Total": "291",
+      "TotalIncludingDiscards": "483",
+      "PointsEarned": "291",
+      "PointsPossible": "298",
+      "Columns": {
+        "linearParticipationCount": "5",
+        "linearPeakScore": "98",
+        "preDiscardTotal": "483"
+      },
+      "Scores": "3:96/98 | 3:98/100 | 4:97/100 | (3:96/98) | (3:96/98)"
+    },
+    {
+      "Rank": 3,
+      "Name": "CompOC",
+      "SailNumber": "2322",
+      "Total": "289",
+      "TotalIncludingDiscards": "289",
+      "PointsEarned": "289",
+      "PointsPossible": "298",
+      "Columns": {
+        "linearParticipationCount": "3",
+        "linearPeakScore": "97",
+        "preDiscardTotal": "289"
+      },
+      "Scores": "2:97/98 | 5:96/100 | 5:96/100 | (DNC 0) | (DNC 0)"
+    },
+    {
+      "Rank": 4,
+      "Name": "CompAM",
+      "SailNumber": "1935",
+      "Total": "199",
+      "TotalIncludingDiscards": "199",
+      "PointsEarned": "199",
+      "PointsPossible": "298",
+      "Columns": {
+        "linearParticipationCount": "2",
+        "linearPeakScore": "100",
+        "preDiscardTotal": "199"
+      },
+      "Scores": "DNC 0 | 1:100/100 | 2:99/100 | (SB 0/98) | (SB 0/98)"
+    },
+    {
+      "Rank": 5,
+      "Name": "CompLMSJ",
+      "SailNumber": "1765",
+      "Total": "195",
+      "TotalIncludingDiscards": "195",
+      "PointsEarned": "195",
+      "PointsPossible": "298",
+      "Columns": {
+        "linearParticipationCount": "2",
+        "linearPeakScore": "98",
+        "preDiscardTotal": "195"
+      },
+      "Scores": "DNC 0 | 4:97/100 | 3:98/100 | (DNC 0) | (DNC 0)"
+    },
+    {
+      "Rank": 6,
+      "Name": "CompGC",
+      "SailNumber": "2539",
+      "Total": "194.5",
+      "TotalIncludingDiscards": "194.5",
+      "PointsEarned": "194.5",
+      "PointsPossible": "298",
+      "Columns": {
+        "linearParticipationCount": "2",
+        "linearPeakScore": "97.5",
+        "preDiscardTotal": "194.5"
+      },
+      "Scores": "DNC 0 | (DNC 0) | (DNC 0) | 2:97/98 | TIE 97.5/98"
+    }
+  ],
+  "CodesUsed": {
+    "DNC": "No participation, no score.: Did not come to starting area",
+    "SB": "No participation, no score.: Did not come to starting area",
+    "TIE": "Average of tied places: Tied with previous"
+  }
+}

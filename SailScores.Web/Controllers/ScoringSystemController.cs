@@ -6,6 +6,7 @@ using SailScores.Core.Scoring;
 using SailScores.Core.Services;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Controllers;
@@ -16,19 +17,16 @@ public class ScoringSystemController : Controller
 
     private readonly IClubService _clubService;
     private readonly IScoringService _scoringService;
-    private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
 
     public ScoringSystemController(
         IClubService clubService,
         IScoringService scoringService,
-        IAuthorizationService authService,
-        IMapper mapper)
+        IAuthorizationService authService)
     {
         _clubService = clubService;
         _scoringService = scoringService;
         _authService = authService;
-        _mapper = mapper;
     }
 
     [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
@@ -91,7 +89,7 @@ public class ScoringSystemController : Controller
             return Unauthorized();
         }
 
-        var vm = _mapper.Map<ScoringSystemWithOptionsViewModel>(scoringSystem);
+        var vm = scoringSystem.ToWithOptionsViewModel();
         vm.ParentSystemOptions = await GetParentOptionsAsync(clubId, scoringSystem);
 
         return View(vm);
@@ -146,7 +144,7 @@ public class ScoringSystemController : Controller
             return Unauthorized();
         }
 
-        var vm = _mapper.Map<ScoringSystemDeleteViewModel>(scoringSystem);
+        var vm = scoringSystem.ToDeleteViewModel();
         vm.IsDeletable = !(await _scoringService.IsScoringSystemInUseAsync(vm.Id));
 
         return View(vm);
@@ -218,7 +216,9 @@ public class ScoringSystemController : Controller
         ScoringSystemWithOptionsViewModel model,
         ScoringSystem parent)
     {
-        var system = _mapper.Map<ScoringSystem>(model);
+        // The view model is a ScoringSystem, so this is the same object (AutoMapper returned
+        // it too); the settings change below applies to the model as well.
+        ScoringSystem system = model;
         system.Settings = ScoringCalculatorRegistry.RemoveUnusedSettings(
             model.Settings,
             parent?.CalculatorType ?? model.CalculatorType);

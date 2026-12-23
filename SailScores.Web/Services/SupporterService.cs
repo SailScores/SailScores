@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
 using System;
@@ -9,24 +8,23 @@ using System.Threading.Tasks;
 using SailScores.Database;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services
 {
     public class SupporterService : ISupporterService
     {
         private readonly Core.Services.ISupporterService _coreSupporterService;
-        private readonly IMapper _mapper;
         private readonly ISailScoresContext _dbContext;
         private readonly Core.Services.IClubService _clubService;
 
         public SupporterService(
             Core.Services.ISupporterService coreSupporterService,
-            IMapper mapper,
             ISailScoresContext dbContext,
             Core.Services.IClubService clubService)
         {
             _coreSupporterService = coreSupporterService;
-            _mapper = mapper;
             _dbContext = dbContext;
             _clubService = clubService;
         }
@@ -45,7 +43,7 @@ namespace SailScores.Web.Services
 
         private async Task<IEnumerable<SupporterViewModel>> EnrichSupportersWithClubData(IEnumerable<Core.Model.Supporter> supporters)
         {
-            var viewModels = _mapper.Map<IEnumerable<SupporterViewModel>>(supporters).ToList();
+            var viewModels = supporters.MapList(x => x.ToViewModel());
             
             // Get club data for supporters that are linked to clubs
             var clubIds = viewModels.Where(s => s.ClubId.HasValue).Select(s => s.ClubId.Value).Distinct().ToList();
@@ -74,7 +72,7 @@ namespace SailScores.Web.Services
         public async Task<SupporterWithOptionsViewModel> GetSupporterAsync(Guid id)
         {
             var supporter = await _coreSupporterService.GetSupporterAsync(id);
-            var vm = _mapper.Map<SupporterWithOptionsViewModel>(supporter);
+            var vm = supporter.ToWithOptionsViewModel();
             vm.ClubOptions = await GetClubOptionsAsync();
             return vm;
         }
@@ -106,14 +104,14 @@ namespace SailScores.Web.Services
         public async Task SaveNew(SupporterWithOptionsViewModel supporter)
         {
             await ProcessLogoFile(supporter);
-            var coreSupporter = _mapper.Map<Core.Model.Supporter>(supporter);
+            var coreSupporter = supporter.ToModel();
             await _coreSupporterService.SaveNewSupporter(coreSupporter);
         }
 
         public async Task Update(SupporterWithOptionsViewModel supporter)
         {
             await ProcessLogoFile(supporter);
-            var coreSupporter = _mapper.Map<Core.Model.Supporter>(supporter);
+            var coreSupporter = supporter.ToModel();
             await _coreSupporterService.UpdateSupporter(coreSupporter);
         }
 

@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
 using SailScores.Core.Model;
@@ -50,8 +49,7 @@ public class RegattaServiceFleetTests
             Mock.Of<CoreServices.IScoringService>(),
             Mock.Of<CoreServices.ISeasonService>(),
             Mock.Of<ITeamPageService>(),
-            new MemoryCache(new MemoryCacheOptions()),
-            Mock.Of<IMapper>());
+            new MemoryCache(new MemoryCacheOptions()));
     }
 
     [Fact]

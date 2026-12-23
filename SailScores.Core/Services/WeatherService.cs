@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
 using SailScores.Api.Enumerations;
@@ -10,6 +9,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Web;
+using SailScores.Core.Mapping;
 
 namespace SailScores.Core.Services
 {
@@ -17,18 +17,15 @@ namespace SailScores.Core.Services
     {
         private readonly IHttpClientFactory _clientFactory;
         private readonly IConfiguration _configuration;
-        private readonly IMapper _mapper;
 
         private readonly string _openWeatherApiRoot = "https://api.openweathermap.org/data/2.5/weather";
 
         public WeatherService(
             IHttpClientFactory clientFactory,
-            IConfiguration configuration,
-            IMapper mapper)
+            IConfiguration configuration)
         {
             _clientFactory = clientFactory;
             _configuration = configuration;
-            _mapper = mapper;
         }
 
         public async Task<Weather> GetCurrentWeatherAsync(
@@ -57,7 +54,7 @@ namespace SailScores.Core.Services
                 var responseString = await response.Content
                     .ReadAsStringAsync().ConfigureAwait(false);
                 var responseObj = JsonConvert.DeserializeObject<CurrentWeatherResponse>(responseString);
-                var domainObj = _mapper.Map<Weather>(responseObj);
+                var domainObj = responseObj.ToModel();
                 domainObj.Icon = GetIconName(responseObj.Weather?.First()?.Id);
                 return domainObj;
             }

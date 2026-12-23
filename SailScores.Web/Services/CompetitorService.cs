@@ -1,5 +1,7 @@
 using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 using ICompetitorService = SailScores.Web.Services.Interfaces.ICompetitorService;
 
 namespace SailScores.Web.Services;
@@ -10,20 +12,17 @@ public class CompetitorService : ICompetitorService
     private readonly Core.Services.ICompetitorService _coreCompetitorService;
     private readonly Core.Services.IFleetService _coreFleetService;
     private readonly Core.Services.Interfaces.ICompetitorFieldService _coreCompetitorFieldService;
-    private readonly IMapper _mapper;
 
     public CompetitorService(
         Core.Services.IClubService clubService,
         Core.Services.ICompetitorService competitorService,
         Core.Services.IFleetService fleetService,
-        Core.Services.Interfaces.ICompetitorFieldService competitorFieldService,
-        IMapper mapper)
+        Core.Services.Interfaces.ICompetitorFieldService competitorFieldService)
     {
         _coreClubService = clubService;
         _coreCompetitorService = competitorService;
         _coreFleetService = fleetService;
         _coreCompetitorFieldService = competitorFieldService;
-        _mapper = mapper;
     }
 
     public async Task DeleteCompetitorAsync(Guid competitorId)
@@ -57,7 +56,7 @@ public class CompetitorService : ICompetitorService
             return null;
         }
 
-        var vm = _mapper.Map<CompetitorStatsViewModel>(comp);
+        var vm = comp.ToStatsViewModel();
 
         var statsResult = await _coreCompetitorService.GetCompetitorStatsWithHandicapAsync(clubId, comp.Id);
         vm.SeasonStats = statsResult.SeasonStats;
@@ -106,7 +105,7 @@ public class CompetitorService : ICompetitorService
             {
                 continue;
             }
-            var currentComp = _mapper.Map<Core.Model.Competitor>(comp);
+            var currentComp = comp.ToModel();
             currentComp.ClubId = clubId;
             currentComp.Fleets = new List<Fleet>();
             currentComp.BoatClassId = vm.BoatClassId;
@@ -214,7 +213,7 @@ public class CompetitorService : ICompetitorService
             ? await GetCompetitorsAsync(clubId, includeInactive)
             : (await GetCompetitorsForFleetAsync(clubId, fleetId.Value, includeInactive))
                 .SelectMany(kvp => kvp.Value).ToList();
-        var vmList = _mapper.Map<IList<CompetitorIndexViewModel>>(list);
+        var vmList = list.MapList(x => x.ToIndexViewModel());
         if (includeInactive)
         {
             await PopulateDeleteableAndDateFields(clubId, vmList);
@@ -338,7 +337,7 @@ public class CompetitorService : ICompetitorService
             return null;
         }
 
-        var competitorWithHistory = _mapper.Map<CompetitorWithOptionsViewModel>(competitor);
+        var competitorWithHistory = competitor.ToWithOptionsViewModel();
 
         List<Core.Model.HistoricalNote> participationHistory =
             await _coreCompetitorService.GetCompetitorParticipationAsync(competitorId);

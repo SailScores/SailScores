@@ -120,8 +120,9 @@
         @if (ordered.Count > 1 && sailedRaces > 0)
         {
             <h4 style="@Heading">Team against team</h4>
+            var countedTitle = eightyBasis ? "Round robins counted" : "Complete round robins";
             var grids = countedBasis && !TeamResultsViewModel.SameGrid(teams.Grid, teams.GridAllRaces)
-                ? new[] { (Title: eightyBasis ? "Round robins counted" : "Complete round robins", Cells: teams.Grid),
+                ? new[] { (Title: countedTitle, Cells: teams.Grid),
                           (Title: "All races sailed", Cells: teams.GridAllRaces) }
                 : new[] { (Title: (string)null, Cells: teams.GridAllRaces) };
             foreach (var grid in grids)

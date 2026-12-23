@@ -126,6 +126,10 @@
         {
             <partial name="_ScoreCodeWarning" model="results" />
         }
+        @if (Model.CanEdit && ViewData["HeatChecks"] is RaceSetChecksSummaryViewModel heatChecks)
+        {
+            <partial name="_RaceSetChecksSummary" model="heatChecks" />
+        }
     </div>
 
     @if (Model.CanEdit)

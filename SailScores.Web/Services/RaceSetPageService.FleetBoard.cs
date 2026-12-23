@@ -157,7 +157,7 @@ public partial class RaceSetPageService
             : new FleetBoardBoatViewModel { SailNumber = "?" };
 
         // What SHRS movement sorts and shows a boat by: its sail number, or its name without one.
-        public string SailNumberOrName(Guid id) =>
+        public string SailNumberOrNameOf(Guid id) =>
             _competitors.TryGetValue(id, out var c) ? RaceSetPageService.SailNumberOrName(c) : "";
 
         // A finished heat's boats: placed boats in order, then codes, each with its result.
@@ -396,7 +396,7 @@ public partial class RaceSetPageService
         var method = ShrsEvent.Movement(raceSets);
         var moves = heats
             .Where(h => h.State != RaceState.Abandoned)
-            .SelectMany(h => ShrsEvent.NextHeats(h, heatCount, boats.SailNumberOrName, method).Select(n => (Heat: h, Next: n)))
+            .SelectMany(h => ShrsEvent.NextHeats(h, heatCount, boats.SailNumberOrNameOf, method).Select(n => (Heat: h, Next: n)))
             .ToList();
         model.NextRaceTitle = $"{model.RaceSetLabel} {index + 2}";
         model.NextHeats = Enumerable.Range(1, heatCount)

@@ -77,7 +77,8 @@
                 <div class="input-group">
                     <input id="@inputId" name="Settings.@field.PropertyName" class="form-control" type="number"
                            step="@(field.FieldType == ScoringFieldType.Integer ? "1" : "any")"
-                           min="0" max="@(field.FieldType == ScoringFieldType.Percent ? "100" : null)"
+                           min="@(field.MinimumValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0")"
+                           max="@(field.FieldType == ScoringFieldType.Percent ? "100" : null)"
                            value="@(value == null ? string.Empty : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture))" />
                     @if (field.FieldType == ScoringFieldType.Percent)
                     {

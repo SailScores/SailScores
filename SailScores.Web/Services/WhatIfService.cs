@@ -13,16 +13,13 @@ public class WhatIfService : IWhatIfService
 {
     private readonly IScoringService _coreScoringService;
     private readonly Core.Services.ISeriesService _coreSeriesService;
-    private readonly IMapper _mapper;
 
     public WhatIfService(
         Core.Services.IScoringService scoringService,
-        Core.Services.ISeriesService seriesService,
-        IMapper mapper)
+        Core.Services.ISeriesService seriesService)
     {
         _coreScoringService = scoringService;
         _coreSeriesService = seriesService;
-        _mapper = mapper;
     }
 
     public async Task<IList<Core.Model.ScoringSystem>> GetScoringSystemOptions(Guid clubId)

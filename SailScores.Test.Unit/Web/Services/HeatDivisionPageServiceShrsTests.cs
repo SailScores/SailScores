@@ -78,6 +78,46 @@ public class HeatDivisionPageServiceShrsTests
         CanDivideIntoFinals = true
     };
 
+    // Re-dividing a qualifying race opens on its heats as confirmed, with its movement method.
+    [Fact]
+    public async Task GetAsync_RedivideFirstOpen_ShowsTheConfirmedHeats()
+    {
+        var raceSetId = Guid.NewGuid();
+        var starts = new List<Race>
+        {
+            new() { Id = Guid.NewGuid(), StartRank = 1, StartName = "1" },
+            new() { Id = Guid.NewGuid(), StartRank = 2, StartName = "2" }
+        };
+        _raceSetService.Setup(s => s.GetRaceSetAsync(raceSetId)).ReturnsAsync(new RaceSet
+        {
+            Id = raceSetId,
+            Races = starts,
+            Settings = new RaceSetSettings { Movement = ShrsMovementMethod.OddEven }
+        });
+        RaceEntry Entry(int start, string sail, int order) => new()
+        {
+            RaceId = starts[start].Id, CompetitorId = Id(sail), Order = order, Reason = RaceEntryReason.Divided
+        };
+        _raceSetService.Setup(s => s.GetEntriesAsync(It.IsAny<IEnumerable<Guid>>()))
+            .ReturnsAsync(new Dictionary<Guid, IList<RaceEntry>>
+            {
+                [starts[0].Id] = [Entry(0, "21", 2), Entry(0, "12", 1)],
+                [starts[1].Id] = [Entry(1, "11", 1), Entry(1, "22", 2)]
+            });
+        var choices = new List<ShrsDivisionChoices>();
+        _shrsService.Setup(s => s.ProposeAsync(_series.Id, Capture.In(choices)))
+            .ReturnsAsync(Movement() with { TargetRaceSetId = raceSetId });
+
+        var model = await _service.GetAsync(ClubInitials, _series.Id, new HeatDivisionQuery());
+
+        Assert.True(model.ShowsSaved);
+        Assert.Equal("Re-divide the fleet for Race 2", model.Title);
+        Assert.Equal(new[] { Id("12"), Id("21") }, model.Heats[0].Boats.Select(b => b.Id));
+        Assert.Equal(new[] { Id("11"), Id("22") }, model.Heats[1].Boats.Select(b => b.Id));
+        Assert.Equal(ShrsMovementMethod.OddEven, choices[^1].Method);
+        Assert.Equal(2, choices[^1].Heats);
+    }
+
     [Fact]
     public async Task GetAsync_Movement_HeatTitlesAndEachBoatsResultBefore()
     {

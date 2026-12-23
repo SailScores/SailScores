@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Core.Model;
+using SailScores.Core.Scoring;
 using SailScores.Core.Services;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
+using SailScores.Web.Mapping;
 using IRedirectHelper = SailScores.Web.Services.Interfaces.IRedirectHelper;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
@@ -12,10 +14,11 @@ namespace SailScores.Web.Controllers;
 [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
 public class ScoreCodeController : Controller
 {
+    private const string DnfFormulaMessage =
+        "DNF can't be scored with PLC% or PLC+, directly or through Score Like: those formulas depend on the DNF score.";
 
     private readonly IClubService _clubService;
     private readonly IScoringService _scoringService;
-    private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
     private readonly IRedirectHelper _redirectHelper;
 
@@ -23,14 +26,12 @@ public class ScoreCodeController : Controller
         IClubService clubService,
         IScoringService scoringService,
         IAuthorizationService authService,
-        IMapper mapper,
         IRedirectHelper redirectHelper)
     {
         _redirectHelper = redirectHelper;
         _clubService = clubService;
         _scoringService = scoringService;
         _authService = authService;
-        _mapper = mapper;
     }
 
     public async Task<ActionResult> Override(
@@ -49,8 +50,8 @@ public class ScoreCodeController : Controller
         {
             return Unauthorized();
         }
-        var vm = _mapper.Map<ScoreCodeWithOptionsViewModel>(scoringSystem.InheritedScoreCodes
-            .FirstOrDefault(sc => sc.Name == code));
+        var vm = scoringSystem.InheritedScoreCodes
+            .FirstOrDefault(sc => sc.Name == code).ToWithOptionsViewModel();
         vm.ClubId = clubId;
         vm.ScoringSystemId = scoringSystemId;
         vm.Name = code;
@@ -96,7 +97,13 @@ public class ScoreCodeController : Controller
             throw new InvalidOperationException("Score code is not for the current club.");
         }
 
-        var coreObj = _mapper.Map<ScoreCode>(model);
+        var coreObj = model.ToModel();
+        if (DnfFormulaCheck.MakesDnfDependOnItself(scoreSystem, coreObj))
+        {
+            ModelState.AddModelError(nameof(model.Formula), DnfFormulaMessage);
+            ViewData["ReturnUrl"] = returnUrl;
+            return View(model);
+        }
         await _scoringService.SaveScoreCodeAsync(coreObj);
 
         var safeReturnUrl = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
@@ -124,7 +131,7 @@ public class ScoreCodeController : Controller
         }
         ViewData["ReturnUrl"] = returnUrl;
 
-        var vm = _mapper.Map<ScoreCodeWithOptionsViewModel>(scoreCode);
+        var vm = scoreCode.ToWithOptionsViewModel();
         return View(vm);
     }
 
@@ -143,7 +150,14 @@ public class ScoreCodeController : Controller
             throw new InvalidOperationException("Score code is not for current club.");
         }
 
-        var coreObj = _mapper.Map<ScoreCode>(model);
+        var coreObj = model.ToModel();
+        if (DnfFormulaCheck.MakesDnfDependOnItself(scoreSystem, coreObj))
+        {
+            ModelState.AddModelError(nameof(model.Formula), DnfFormulaMessage);
+            ViewData["ReturnUrl"] = returnUrl;
+            // The Create page posts here too, with no id.
+            return View(model.Id == Guid.Empty ? nameof(Create) : nameof(Edit), model);
+        }
         await _scoringService.SaveScoreCodeAsync(coreObj);
 
         var safeReturnUrl = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
@@ -171,7 +185,7 @@ public class ScoreCodeController : Controller
         }
         ViewData["ReturnUrl"] = returnUrl;
 
-        var vm = _mapper.Map<ScoreCodeWithOptionsViewModel>(scoreCode);
+        var vm = scoreCode.ToWithOptionsViewModel();
         return View(vm);
     }
 

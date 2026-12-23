@@ -13,6 +13,8 @@ namespace SailScores.Core.Scoring.Systems;
 // High point percentage.
 //   - A boat scores a point for each boat that came to the start and finished behind it.
 //   - Penalties (PLC%) take a percentage of the boats at the start off the points.
+//   - FIN+, CTS+, STR+ and SER+ score the points for a place behind the last of the boats
+//     counted: FIN+ 1 is one place behind the last finisher.
 //   - No score is worse than DNC.
 //   - Discards follow the pattern over the races each boat sailed, lowest share of the
 //     perfect score first.
@@ -25,7 +27,7 @@ public static class HighPointPercentages
     {
         Name = "High Point Percentage",
         RacePoints = new HighPointPercentagePoints(),
-        Formulas = FormulaSet.HighPoint,
+        Formulas = FormulaSet.HighPointPercentage,
         Adjustments = [new RaiseToDefaultScore()],
         Discards = [new WorstPercentagesByPattern(lowerScoreWins: false, countAveragedRaces: false)],
         Total = new HighPointPercentage(),

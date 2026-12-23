@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
@@ -6,6 +5,9 @@ using SailScores.Core.FlatModel;
 using SailScores.Core.Mapping;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring;
+using SailScores.Core.Scoring.RacePoints;
+using SailScores.Core.Scoring.Tiebreaks;
+using SailScores.Core.Scoring.Totals;
 using SailScores.Core.Services;
 using SailScores.Database;
 using System;
@@ -24,7 +26,6 @@ public class SeriesServiceTests
     private readonly SeriesService _service;
     private readonly Mock<IScoringCalculator> _mockCalculator;
     private readonly Mock<IScoringCalculatorFactory> _mockScoringCalculatorFactory;
-    private readonly IMapper _mapper;
     private readonly ISailScoresContext _context;
     private readonly string _clubInitials;
     private readonly string _seriesUrlName;
@@ -58,21 +59,14 @@ public class SeriesServiceTests
         var _clubId = _context.Clubs.First().Id;
 
 
-        var config = new MapperConfiguration(opts =>
-        {
-            opts.AddProfile(new DbToModelMappingProfile());
-        });
 
-        _mapper = config.CreateMapper();
-
-        _fakeSeries = _mapper.Map<Series>(_context.Series.Where(s => s.ClubId == _clubId).First());
+        _fakeSeries = _context.Series.Where(s => s.ClubId == _clubId).First().ToModelGraph();
 
         _seriesUrlName = _fakeSeries.UrlName;
 
         //yep, this means we are testing the real DbObjectBuilder as well:
         _dbObjectBuilder = new DbObjectBuilder(
-            _context,
-            _mapper
+            _context
             );
         _service = new SailScores.Core.Services.SeriesService(
             _mockScoringCalculatorFactory.Object,
@@ -83,7 +77,6 @@ public class SeriesServiceTests
             _dbObjectBuilder,
             _context,
             _realCache,
-            _mapper,
             _mockIndexNowService.Object
             );
 
@@ -92,7 +85,7 @@ public class SeriesServiceTests
     [Fact]
     public async Task SaveSeries_Unlocked_CalculatesScores()
     {
-        var seriesToUpdate = _mapper.Map<Series>(_fakeSeries);
+        var seriesToUpdate = _fakeSeries;
         seriesToUpdate.Competitors = new List<Competitor> { };
         seriesToUpdate.ResultsLocked = false;
         await _service.Update(seriesToUpdate);
@@ -105,7 +98,7 @@ public class SeriesServiceTests
     [Fact]
     public async Task SaveSeries_Locked_DoesNotCalculateScores()
     {
-        var seriesToUpdate = _mapper.Map<Series>(_fakeSeries);
+        var seriesToUpdate = _fakeSeries;
         seriesToUpdate.ResultsLocked = true;
         await _service.Update(seriesToUpdate);
 
@@ -115,12 +108,24 @@ public class SeriesServiceTests
     }
 
     [Fact]
+    public async Task Update_ScoringSystemCachedForSeries_ForgetsIt()
+    {
+        var key = SailScores.Core.Services.ScoringService.SeriesSystemCacheKey(_fakeSeries.Id);
+        _realCache.Set(key, new ScoringSystem { Name = "Before the edit" });
+        _fakeSeries.ResultsLocked = true;
+
+        await _service.Update(_fakeSeries);
+
+        Assert.False(_realCache.TryGetValue(key, out _));
+    }
+
+    [Fact]
     public async Task Update_HideDncDiscardsSetOnSeries_KeepsIt()
     {
         // Results views now hide discarded DNCs; the series flag is kept for the previous release.
         _context.Series.Single(s => s.Id == _fakeSeries.Id).HideDncDiscards = true;
         _context.SaveChanges();
-        var seriesToUpdate = _mapper.Map<Series>(_fakeSeries);
+        var seriesToUpdate = _fakeSeries;
         seriesToUpdate.ResultsLocked = true;
         seriesToUpdate.HideDncDiscards = false;
 
@@ -365,7 +370,7 @@ public class SeriesServiceTests
             ClubId = clubId,
             Name = "Custom Field Series",
             UrlName = "custom-field-series",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SailScores.Core.Model.SeriesType.Standard,
             Competitors = new List<Competitor> { competitor },
             Races = new List<Race> { raceOne, raceTwo },
@@ -380,6 +385,33 @@ public class SeriesServiceTests
 
         var flatCompetitor = Assert.Single(flatResults.Competitors);
         Assert.Equal("-multiple-", flatCompetitor.CustomFieldValues[definition.Id]);
+    }
+
+    [Theory]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.LinearHighPoint, false, true)]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.LinearHighPoint, true, true)]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.VarcLinearHighPoint, false, true)]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.VarcLinearHighPoint, true, false)]
+    [InlineData(SailScores.Api.Enumerations.ScoringCalculatorType.HighPointPercentage, false, false)]
+    public void FlattenResults_CountingDnc_PersistsDisplayBehavior(
+        SailScores.Api.Enumerations.ScoringCalculatorType calculator, bool boty, bool expected)
+    {
+        var series = new Series
+        {
+            Competitors = [],
+            Races = [],
+            ScoringSystem = new ScoringSystem
+            {
+                CalculatorType = calculator,
+                EffectiveSettings = new ScoringSystemSettings { NormalizeDivisionChampionships = boty }
+            },
+            Results = new SeriesResults { Results = new Dictionary<Competitor, SeriesCompetitorResults>() }
+        };
+        var method = typeof(SeriesService).GetMethod("FlattenResults", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        var results = (FlatResults)method.Invoke(_service, [series]);
+
+        Assert.Equal(expected, results.DncCountsWhenNotDiscarded);
     }
 
     [Fact]
@@ -422,7 +454,7 @@ public class SeriesServiceTests
         {
             ClubId = clubId,
             Name = "My Summary",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Summary,
             ChildrenSeriesIds = new List<Guid> { child1.Id, child2.Id },
             UpdatedBy = "test"
@@ -439,6 +471,142 @@ public class SeriesServiceTests
         Assert.NotNull(dbSummary.ChildLinks);
         Assert.Contains(dbSummary.ChildLinks, l => l.ChildSeriesId == child1.Id);
         Assert.Contains(dbSummary.ChildLinks, l => l.ChildSeriesId == child2.Id);
+    }
+
+    [Fact]
+    public async Task Update_SummaryContainsItsAncestor_RejectsCycle()
+    {
+        var clubId = _context.Clubs.First().Id;
+        var season = _context.Seasons.First();
+        var parent = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "Parent", UrlName = "parent", Season = season,
+            Type = Database.Entities.SeriesType.Summary, RaceSeries = [], ChildLinks = [], ParentLinks = [],
+            ResultsLocked = true
+        };
+        var child = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "Child", UrlName = "child", Season = season,
+            Type = Database.Entities.SeriesType.Summary, RaceSeries = [], ChildLinks = [], ParentLinks = [],
+            ResultsLocked = true
+        };
+        _context.Series.AddRange(parent, child);
+        _context.SeriesToSeriesLinks.Add(new Database.Entities.SeriesToSeriesLink
+        {
+            ParentSeries = parent, ChildSeries = child
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var model = child.ToModel();
+        model.ChildrenSeriesIds = [parent.Id];
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.Update(model));
+
+        Assert.Contains("cannot contain itself", error.Message);
+    }
+
+    [Fact]
+    public async Task Update_SummaryParentNotPosted_PreservesParentLink()
+    {
+        var clubId = _context.Clubs.First().Id;
+        var season = _context.Seasons.First();
+        var parent = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "Parent", UrlName = "parent", Season = season,
+            Type = Database.Entities.SeriesType.Summary, RaceSeries = [], ChildLinks = [], ParentLinks = [],
+            ResultsLocked = true
+        };
+        var child = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "Child", UrlName = "child", Season = season,
+            Type = Database.Entities.SeriesType.Summary, RaceSeries = [], ChildLinks = [], ParentLinks = [],
+            ResultsLocked = true
+        };
+        _context.Series.AddRange(parent, child);
+        _context.SeriesToSeriesLinks.Add(new Database.Entities.SeriesToSeriesLink
+        {
+            ParentSeries = parent, ChildSeries = child
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var model = child.ToModel();
+        model.ParentSeriesIds = null;
+
+        await _service.Update(model);
+
+        Assert.Contains(_context.SeriesToSeriesLinks,
+            link => link.ParentSeriesId == parent.Id && link.ChildSeriesId == child.Id);
+    }
+
+    [Fact]
+    public async Task UpdateSeriesResults_BotyWithSummaryDivision_SavesNormalizedScore()
+    {
+        var clubId = _context.Clubs.First().Id;
+        var season = _context.Seasons.First();
+        var competitorId = _context.Competitors.First().Id;
+        var division = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "Division", UrlName = "division", Season = season,
+            Type = Database.Entities.SeriesType.Summary, RaceSeries = [], ChildLinks = [], ParentLinks = []
+        };
+        var boty = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(), ClubId = clubId, Name = "BOTY", UrlName = "boty", Season = season,
+            Type = Database.Entities.SeriesType.Summary, RaceSeries = [], ChildLinks = [], ParentLinks = [],
+            SummaryRollupMode = Api.Enumerations.SummaryRollupMode.ChildScoreAsRace
+        };
+        _context.Series.AddRange(division, boty);
+        _context.SeriesToSeriesLinks.Add(new Database.Entities.SeriesToSeriesLink
+        {
+            ParentSeries = boty, ChildSeries = division
+        });
+        var flat = new FlatResults
+        {
+            CalculatorType = Api.Enumerations.ScoringCalculatorType.LinearHighPoint,
+            Races = [new FlatRace { Date = new DateTime(2026, 6, 6), State = Api.Enumerations.RaceState.Raced }],
+            CalculatedScores = [new FlatSeriesScore
+            {
+                CompetitorId = competitorId, Rank = 1, TotalScore = 540m, PointsEarned = 540m,
+                PointsPossible = 600m,
+                ColumnValues = new Dictionary<string, ScoringColumnValue>
+                {
+                    [LinearBoatOfYearTotal.ParticipationKey] = new() { Value = 6m },
+                    [LinearBoatOfYearTotal.PeakScoreKey] = new() { Value = 100m }
+                }
+            }]
+        };
+        _context.HistoricalResults.Add(new Database.Entities.HistoricalResults
+        {
+            Id = Guid.NewGuid(), SeriesId = division.Id, IsCurrent = true, Created = DateTime.UtcNow,
+            Results = Newtonsoft.Json.JsonConvert.SerializeObject(flat)
+        });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        ((DbContext)_context).ChangeTracker.Clear();
+        var system = new ScoringSystem
+        {
+            CalculatorType = Api.Enumerations.ScoringCalculatorType.VarcLinearHighPoint,
+            ScoreCodes = [new ScoreCode { Name = "DNC", Formula = "FIX", FormulaValue = 0m }],
+            EffectiveSettings = new ScoringSystemSettings { NormalizeDivisionChampionships = true }
+        };
+        var recipe = new ScoringRecipe
+        {
+            Name = "BOTY",
+            RacePoints = new TopXPoints(),
+            Adjustments = [], Discards = [], Eligibility = [],
+            Total = new LinearBoatOfYearTotal(),
+            Ranking = Ranking.By(new HighestTotal()).Then(new LinearBoatOfYearTieBreak())
+        };
+        _mockScoringService.Setup(s => s.GetScoringSystemFromCacheAsync(It.IsAny<Series>())).ReturnsAsync(system);
+        _mockScoringCalculatorFactory.Setup(f => f.CreateScoringCalculatorAsync(It.IsAny<ScoringSystem>()))
+            .ReturnsAsync(new ScoringPipeline(system, recipe));
+
+        await _service.UpdateSeriesResults(boty.Id, "test", calculateParents: false);
+
+        var saved = Newtonsoft.Json.JsonConvert.DeserializeObject<FlatResults>(
+            _context.HistoricalResults.Single(r => r.SeriesId == boty.Id && r.IsCurrent).Results);
+        var result = Assert.Single(saved.CalculatedScores);
+        Assert.Equal("Percentage", saved.TotalHeader);
+        Assert.Equal(90m, result.TotalScore);
+        Assert.Equal(600m, result.PointsPossible);
+        Assert.Equal(1, result.Rank);
     }
 
     [Fact]

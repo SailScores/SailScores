@@ -5,6 +5,8 @@ using SailScores.Core.Services.Interfaces;
 using SailScores.Web.Models.SailScores;
 using Microsoft.Extensions.Caching.Memory;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 using IClubRequestService = SailScores.Web.Services.Interfaces.IClubRequestService;
 
 namespace SailScores.Web.Services;
@@ -18,7 +20,6 @@ public class ClubRequestService : IClubRequestService
     private readonly IEmailSender _emailSender;
     private readonly IConfiguration _configuration;
     private readonly IMemoryCache _memoryCache;
-    private readonly IMapper _mapper;
     private readonly ISeriesResultsTemplateService _coreSeriesResultTemplateService;
     private const string clubCacheKeyName = "CachedClubList";
 
@@ -30,8 +31,7 @@ public class ClubRequestService : IClubRequestService
         ISeriesResultsTemplateService templateService,
         IEmailSender emailSender,
         IConfiguration configuration,
-        IMemoryCache memoryCache,
-        IMapper mapper)
+        IMemoryCache memoryCache)
     {
         _coreClubService = clubService;
         _coreClubRequestService = clubRequestService;
@@ -41,7 +41,6 @@ public class ClubRequestService : IClubRequestService
         _emailSender = emailSender;
         _configuration = configuration;
         _memoryCache = memoryCache;
-        _mapper = mapper;
     }
 
     public async Task SubmitRequest(ClubRequestViewModel request)
@@ -49,7 +48,7 @@ public class ClubRequestService : IClubRequestService
         // Uppercase up front so the stored request, the new club, the emails
         // and the confirmation page all show the same initials.
         request.ClubInitials = request.ClubInitials?.Trim().ToUpperInvariant();
-        var coreRequest = _mapper.Map<Core.Model.ClubRequest>(request);
+        var coreRequest = request.ToModel();
         coreRequest.RequestSubmitted = DateTime.Now;
         var id = await _coreClubRequestService.Submit(coreRequest);
 
@@ -67,7 +66,7 @@ public class ClubRequestService : IClubRequestService
 
     public async Task UpdateRequest(ClubRequestViewModel vm)
     {
-        var coreRequest = _mapper.Map<Core.Model.ClubRequest>(vm);
+        var coreRequest = vm.ToModel();
         await _coreClubRequestService.UpdateRequest(coreRequest);
     }
 
@@ -75,15 +74,15 @@ public class ClubRequestService : IClubRequestService
     {
         var requestList = await _coreClubRequestService.GetPendingRequests();
 
-        return _mapper.Map<IList<ClubRequestViewModel>>(requestList);
+        return requestList.MapList(x => x.ToViewModel());
     }
 
     public async Task<ClubRequestWithOptionsViewModel> GetRequest(Guid id)
     {
         var request = await _coreClubRequestService.GetRequest(id);
 
-        var vm = _mapper.Map<ClubRequestWithOptionsViewModel>(request);
-        vm.ClubOptions = _mapper.Map<IList<ClubSummaryViewModel>>(await _coreClubService.GetClubs(true));
+        var vm = request.ToWithOptionsViewModel();
+        vm.ClubOptions = (await _coreClubService.GetClubs(true)).MapList(x => x.ToViewModel());
         return vm;
     }
 

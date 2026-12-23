@@ -9,6 +9,7 @@ using SailScores.Web.Models.SailScores;
 using SailScores.Web.Resources;
 using SailScores.Web.Services.Interfaces;
 using SailScores.Core.Utility;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services;
 
@@ -27,7 +28,6 @@ public class AdminService : IAdminService
     private readonly IPermissionService _permissionService;
     private readonly ILocalizerService _localizerService;
     private readonly IClubService _webClubService;
-    private readonly IMapper _mapper;
     private readonly IHostEnvironment _env;
 
     public AdminService(
@@ -44,7 +44,6 @@ public class AdminService : IAdminService
         IPermissionService permissionService,
         ILocalizerService localizerService,
         IClubService clubService,
-        IMapper mapper,
         IHostEnvironment env)
     {
         _coreClubService = coreClubService;
@@ -60,7 +59,6 @@ public class AdminService : IAdminService
         _permissionService = permissionService;
         _localizerService = localizerService;
         _webClubService = clubService;
-        _mapper = mapper;
         _env = env;
     }
 
@@ -76,7 +74,7 @@ public class AdminService : IAdminService
             club = await _coreClubService.GetClubForAdmin(clubInitials);
         }
 
-        var vm = _mapper.Map<AdminViewModel>(club);
+        var vm = club.ToAdminViewModel();
         vm.ScoringSystemOptions = await _coreScoringService.GetScoringSystemsAsync(club.Id, false);
         vm.SpeedUnitOptions = _weatherService.GetSpeedUnitOptions();
         vm.TemperatureUnitOptions = _weatherService.GetTemperatureUnitOptions();
@@ -157,7 +155,7 @@ public class AdminService : IAdminService
             await _coreSeriesService.PopulateSeriesFleets(club.Series, club.Id);
         }
 
-        var vm = _mapper.Map<AdminViewModel>(club);
+        var vm = club.ToAdminViewModel();
 
         var fleetDeleteInfo = await _coreFleetService.GetDeletableInfo(club.Id);
         var fleetRegattaInfo = await _coreFleetService.GetClubRegattaFleets(club.Id);

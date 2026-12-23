@@ -1,4 +1,4 @@
-using AutoMapper;
+using SailScores.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Database;
@@ -17,12 +17,10 @@ namespace SailScores.Core.Services
 
         private readonly ISailScoresContext _dbContext;
         // Only for the existing Db.Race to Model.Race map; RaceSets are converted here.
-        private readonly IMapper _mapper;
 
-        public RaceSetService(ISailScoresContext dbContext, IMapper mapper)
+        public RaceSetService(ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<IList<RaceSet>> GetRaceSetsAsync(Guid seriesId)
@@ -526,7 +524,7 @@ namespace SailScores.Core.Services
             raceSet.Races = (dbRaceSet.Races ?? new List<Db.Race>())
                 .OrderBy(r => r.StartRank)
                 .ThenBy(r => r.StartName)
-                .Select(r => _mapper.Map<Model.Race>(r))
+                .Select(r => r.ToModelGraph())
                 .ToList();
             return raceSet;
         }

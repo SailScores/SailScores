@@ -29,6 +29,7 @@ namespace SailScores.Test.Unit.Core.Scoring.Scenarios;
 //   A:DNC        score code, no place
 //   A:ZFP@3      score code with place 3 (penalties that keep the finish)
 //   A:MAN=4.5    score code with code points entered (MAN)
+//   A:DPI@3=2    score code with place 3 and code points 2 (a penalty with points entered)
 //   A:=6         preset score value (as a summary series gets from a child series)
 //
 // RaceSet("A:1 B:2", "C:1 A:2") adds a RaceSet (HMS race) with one race per heat, heat A
@@ -309,6 +310,12 @@ public sealed class Scenario
         else if (result.Split('@') is [var placedCode, var codePlace])
         {
             score.Code = placedCode;
+            // DPI@2=3: a place and the points entered.
+            if (codePlace.Split('=') is [var place2, var placedPoints])
+            {
+                codePlace = place2;
+                score.CodePoints = Decimal.Parse(placedPoints, CultureInfo.InvariantCulture);
+            }
             score.Place = Int32.Parse(codePlace, CultureInfo.InvariantCulture);
         }
         else if (result.Split('=') is [var pointsCode, var points])

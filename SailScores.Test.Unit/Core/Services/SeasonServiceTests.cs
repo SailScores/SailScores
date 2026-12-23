@@ -21,7 +21,7 @@ public class SeasonServiceTests
     {
         _context = InMemoryContextBuilder.GetContext();
         _clubId = _context.Clubs.First().Id;
-        _service = new SeasonService(_context, MapperBuilder.GetSailScoresMapper());
+        _service = new SeasonService(_context);
     }
 
     private Season MakeSeason(DateTime start, DateTime end) => new()

@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
@@ -6,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -13,14 +13,11 @@ namespace SailScores.Core.Services
     public class BoatClassService : IBoatClassService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
         public BoatClassService(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task Delete(Guid boatClassId)
@@ -106,7 +103,7 @@ namespace SailScores.Core.Services
 
         public async Task SaveNew(BoatClass boatClass)
         {
-            var dbBoatClass = _mapper.Map<Db.BoatClass>(boatClass);
+            var dbBoatClass = boatClass.ToDb();
             dbBoatClass.Id = Guid.NewGuid();
             _dbContext.BoatClasses.Add(dbBoatClass);
             var defaultShortName = new string(
@@ -155,7 +152,7 @@ namespace SailScores.Core.Services
             var dbClass = await _dbContext.BoatClasses.SingleAsync(c => c.Id == boatClassId)
                 .ConfigureAwait(false);
 
-            return _mapper.Map<BoatClass>(dbClass);
+            return dbClass.ToModel();
         }
 
         public async Task<DeletableInfo> GetDeletableInfo(Guid id)

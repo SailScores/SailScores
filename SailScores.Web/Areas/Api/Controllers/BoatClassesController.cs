@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -15,25 +16,22 @@ namespace SailScores.Web.Areas.Api.Controllers
         private readonly CoreServices.IClubService _clubService;
         private readonly CoreServices.IBoatClassService _classService;
         private readonly IAuthorizationService _authService;
-        private readonly IMapper _mapper;
 
         public BoatClassesController(
             CoreServices.IClubService clubService,
             CoreServices.IBoatClassService classService,
-            IAuthorizationService authService,
-            IMapper mapper)
+            IAuthorizationService authService)
         {
             _clubService = clubService;
             _classService = classService;
             _authService = authService;
-            _mapper = mapper;
         }
 
         [HttpGet]
         public async Task<IEnumerable<BoatClassDto>> Get(Guid clubId)
         {
             var club = await _clubService.GetFullClubExceptScores(clubId);
-            return _mapper.Map<List<BoatClassDto>>(club.BoatClasses);
+            return club.BoatClasses.MapList(x => x.ToDto());
         }
 
         [HttpPost]
@@ -43,7 +41,7 @@ namespace SailScores.Web.Areas.Api.Controllers
             {
                 return Unauthorized();
             }
-            var classBizObj = _mapper.Map<BoatClass>(boatClass);
+            var classBizObj = boatClass.ToModel();
             await _classService.SaveNew(classBizObj);
             var savedClass =
                 (await _clubService.GetFullClubExceptScores(boatClass.ClubId))

@@ -4,7 +4,7 @@ using SailScores.Core.Model;
 
 namespace SailScores.Core.Scoring.Totals;
 
-// VARC 2026: the total is the sum of scores not discarded; higher wins. Also sets the total
+// Top X and VARC 2026: the total is the sum of scores not discarded; higher wins. Also sets the total
 // including discards, and the results' number of discards to the most any competitor has
 // (it varies by competitor).
 public sealed class HighPointSum : ITotalRule

@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using SailScores.Core.Model;
@@ -10,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -19,7 +19,6 @@ namespace SailScores.Core.Services
         private readonly ISailScoresContext _dbContext;
         private readonly IMemoryCache _cache;
         private readonly IScoringService _scoringService;
-        private readonly IMapper _mapper;
         private readonly ISeriesResultsTemplateService _templateService;
 
         //used for copying club
@@ -29,13 +28,11 @@ namespace SailScores.Core.Services
             ISailScoresContext dbContext,
             IMemoryCache cache,
             IScoringService scoringService,
-            IMapper mapper,
             ISeriesResultsTemplateService templateService)
         {
             _dbContext = dbContext;
             _cache = cache;
             _scoringService = scoringService;
-            _mapper = mapper;
             _templateService = templateService;
         }
 
@@ -52,24 +49,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var bizObj = _mapper.Map<IList<Fleet>>(dbFleets);
-
-            var bizById = bizObj.ToDictionary(x => x.Id);
-
-            // ignored in mapper to avoid loops.
-            foreach (var fleet in dbFleets)
-            {
-                var target = bizById[fleet.Id];
-                var boatClasses = fleet.FleetBoatClasses.Select(fbc => fbc.BoatClass);
-                target.BoatClasses
-                    = _mapper.Map<IList<BoatClass>>(boatClasses);
-
-                var competitors = fleet.CompetitorFleets.Select(cf => cf.Competitor);
-                target.Competitors
-                    = _mapper.Map<IList<Competitor>>(competitors);
-            }
-
-            return bizObj;
+            return dbFleets.ToModelGraph();
         }
 
         public async Task<IList<Fleet>> GetActiveFleets(Guid clubId)
@@ -85,20 +65,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var bizObj = _mapper.Map<IList<Fleet>>(dbFleets);
-
-            // ignored in mapper to avoid loops.
-            foreach (var fleet in dbFleets)
-            {
-                var boatClasses = fleet.FleetBoatClasses.Select(fbc => fbc.BoatClass);
-                bizObj.First(bo => bo.Id == fleet.Id).BoatClasses
-                    = _mapper.Map<IList<BoatClass>>(boatClasses);
-
-                var competitors = fleet.CompetitorFleets.Select(cf => cf.Competitor);
-                bizObj.First(bo => bo.Id == fleet.Id).Competitors
-                    = _mapper.Map<IList<Competitor>>(competitors);
-            }
-            return bizObj;
+            return dbFleets.ToModelGraph();
         }
 
         public async Task<IList<Fleet>> GetActiveFleets(Guid clubId, bool includeRegattaFleets)
@@ -128,18 +95,7 @@ namespace SailScores.Core.Services
                 .AsSplitQuery()
                 .ToListAsync()
                 .ConfigureAwait(false);
-            var bizObj = _mapper.Map<IList<Fleet>>(dbFleets);
-            // ignored in mapper to avoid loops.
-            foreach (var fleet in dbFleets)
-            {
-                var boatClasses = fleet.FleetBoatClasses.Select(fbc => fbc.BoatClass);
-                bizObj.First(bo => bo.Id == fleet.Id).BoatClasses
-                    = _mapper.Map<IList<BoatClass>>(boatClasses);
-                var competitors = fleet.CompetitorFleets.Select(cf => cf.Competitor);
-                bizObj.First(bo => bo.Id == fleet.Id).Competitors
-                    = _mapper.Map<IList<Competitor>>(competitors);
-            }
-            return bizObj;
+            return dbFleets.ToModelGraph();
         }
 
 
@@ -153,8 +109,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var bizObj = _mapper.Map<IList<Fleet>>(dbFleets);
-            return bizObj;
+            return dbFleets.ToModelGraph();
         }
 
 
@@ -166,7 +121,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var bizObj = _mapper.Map<IList<BoatClass>>(dbClasses);
+            var bizObj = dbClasses.MapList(b => b.ToModel());
 
             return bizObj;
         }
@@ -176,7 +131,7 @@ namespace SailScores.Core.Services
             var dbObjects = _dbContext
                 .Clubs
                 .Where(c => includeHidden || !c.IsHidden);
-            return _mapper.ProjectTo<ClubSummary>(dbObjects);
+            return dbObjects.Select(ClubMappings.ToSummary);
         }
 
         public async Task<IEnumerable<ClubActivitySummary>> GetClubsWithRecentActivity(int daysBack)
@@ -335,7 +290,7 @@ namespace SailScores.Core.Services
                 .AsSplitQuery()
                 .LoadAsync().ConfigureAwait(false);
 
-            var retClub = _mapper.Map<Model.Club>(club);
+            var retClub = club.ToModelGraph();
 
             retClub.Seasons = retClub.Seasons.OrderByDescending(s => s.Start).ToList();
             retClub.Series = retClub.Series
@@ -405,7 +360,7 @@ namespace SailScores.Core.Services
                 .AsSplitQuery()
                 .LoadAsync().ConfigureAwait(false);
 
-            var retClub = _mapper.Map<Model.Club>(club);
+            var retClub = club.ToModelGraph();
 
             retClub.Seasons = retClub.Seasons.OrderByDescending(s => s.Start).ToList();
             retClub.Series = retClub.Series
@@ -425,7 +380,7 @@ namespace SailScores.Core.Services
                 .FirstAsync(c => c.Id == id)
                 .ConfigureAwait(false);
 
-            var retClub = _mapper.Map<Model.Club>(dbClub);
+            var retClub = dbClub.ToModelGraph();
 
             return retClub;
 
@@ -438,7 +393,7 @@ namespace SailScores.Core.Services
                 .FirstAsync(c => c.Initials == clubInitials)
                 .ConfigureAwait(false);
 
-            var retClub = _mapper.Map<Model.Club>(dbClub);
+            var retClub = dbClub.ToModelGraph();
 
             return retClub;
         }
@@ -476,22 +431,12 @@ namespace SailScores.Core.Services
                     defaultSystem.Id = Guid.NewGuid();
                 }
             }
-            if ((club.ScoringSystems?.Count ?? 0) > 0)
-            {
-                foreach (var system in club.ScoringSystems)
-                {
-                    if (system.Id != defaultSystem.Id)
-                    {
-                        system.ClubId = club.Id;
-                    }
-                }
-            }
 
-            var dbClub = _mapper.Map<Db.Club>(club);
-            dbClub.DefaultScoringSystem = null;
+            var dbClub = club.ToDb();
             dbClub.DefaultScoringSystemId = null;
             dbClub.DefaultRaceDateOffset = 0;
             _dbContext.Clubs.Add(dbClub);
+            AddNewScoringSystems(club);
             var dbFleet = new Db.Fleet
             {
                 Id = Guid.NewGuid(),
@@ -532,9 +477,25 @@ namespace SailScores.Core.Services
             }
         }
 
+        // Neither caller passes scoring systems today: club requests create them afterwards,
+        // and the API's club DTO carries only ids. Saved separately because Club.ToDb()
+        // converts no lists. Each belongs to the new club, as when they were saved with it.
+        private void AddNewScoringSystems(Club club)
+        {
+            foreach (var system in club.ScoringSystems ?? Enumerable.Empty<ScoringSystem>())
+            {
+                var dbSystem = system.ToDb();
+                dbSystem.ClubId = club.Id;
+                dbSystem.Settings = ScoringSystemSettings.ToJson(system.Settings);
+                dbSystem.ScoreCodes = system.ScoreCodes.MapList(c => c.ToDb());
+                dbSystem.ScoreCodeGroups = system.ScoreCodeGroups.MapList(g => g.ToDb());
+                _dbContext.ScoringSystems.Add(dbSystem);
+            }
+        }
+
         public async Task SaveNewFleet(Fleet fleet)
         {
-            var dbFleet = _mapper.Map<Db.Fleet>(fleet);
+            var dbFleet = fleet.ToDb();
             _dbContext.Fleets.Add(dbFleet);
             await _dbContext.SaveChangesAsync()
                 .ConfigureAwait(false);
@@ -542,7 +503,7 @@ namespace SailScores.Core.Services
 
         public async Task SaveNewSeason(Season season)
         {
-            var dbSeason = _mapper.Map<Db.Season>(season);
+            var dbSeason = season.ToDb();
             if(String.IsNullOrWhiteSpace(dbSeason.UrlName))
             {
                 dbSeason.UrlName = UrlUtility.GetUrlName(dbSeason.Name);

@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.Extensions.Logging;
 using Moq;
 using SailScores.Api.Enumerations;
@@ -27,7 +26,6 @@ public class RaceServiceTests
     private readonly Mock<IWeatherService> _weatherServiceMock;
     private readonly Mock<ISpeechService> _speechServiceMock;
     private readonly Mock<ILogger<RaceService>> _loggerMock;
-    private readonly IMapper _mapper;
 
     private readonly RaceService _service;
 
@@ -44,7 +42,6 @@ public class RaceServiceTests
         _weatherServiceMock = new Mock<IWeatherService>();
         _speechServiceMock = new Mock<ISpeechService>();
         _loggerMock = new Mock<ILogger<RaceService>>();
-        _mapper = Utilities.MapperBuilder.GetSailScoresMapper();
 
         _service = new RaceService(
             _clubServiceMock.Object,
@@ -57,7 +54,6 @@ public class RaceServiceTests
             _coreHandicapServiceMock.Object,
             _weatherServiceMock.Object,
             _speechServiceMock.Object,
-            _mapper,
             _loggerMock.Object);
     }
 
@@ -315,6 +311,65 @@ public class RaceServiceTests
         Assert.True(result.Scores[0].CorrectedTime.HasValue);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(480.0)]
+    public async Task GetSingleRaceDetailsAsync_PhrfToT_UsesSystemAAndRaceOrSystemB(double? raceB)
+    {
+        // System A 650, B 550; the race may set its own B.
+        var clubId = Guid.NewGuid();
+        var competitorId = Guid.NewGuid();
+        var handicapSystemId = Guid.NewGuid();
+
+        var race = new Race
+        {
+            Id = Guid.NewGuid(),
+            ClubId = clubId,
+            Date = DateTime.Today,
+            TrackTimes = true,
+            PhrfTotB = (decimal?)raceB,
+            Series = new List<Series>(),
+            Scores = new List<Score>
+            {
+                new()
+                {
+                    Id = Guid.NewGuid(),
+                    CompetitorId = competitorId,
+                    ElapsedTime = TimeSpan.FromSeconds(3600)
+                }
+            }
+        };
+
+        _coreRaceServiceMock.Setup(s => s.GetRaceAsync(race.Id)).ReturnsAsync(race);
+        _coreRaceServiceMock.Setup(s => s.GetRaceHandicapSystemsAsync(race.Id)).ReturnsAsync(new List<HandicapSystem>
+        {
+            new() { Id = handicapSystemId, SystemType = HandicapSystemType.PhrfToT, PhrfTotA = 650m, PhrfTotB = 550m }
+        });
+        _coreScoringServiceMock.Setup(s => s.GetScoreCodesAsync(clubId)).ReturnsAsync(new List<ScoreCode>());
+        _coreHandicapServiceMock
+            .Setup(s => s.BuildHandicapLookupAsync(
+                handicapSystemId,
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                It.IsAny<IReadOnlyCollection<DateTime>>()))
+            .ReturnsAsync(new Dictionary<(Guid competitorId, DateTime raceDate), decimal>
+            {
+                [(competitorId, race.Date.Value.Date)] = 90m
+            });
+        _weatherServiceMock
+            .Setup(s => s.ConvertToLocalizedWeather(It.IsAny<Weather>(), clubId))
+            .ReturnsAsync((SailScores.Web.Models.SailScores.WeatherViewModel)null);
+        _coreRegattaServiceMock
+            .Setup(s => s.GetRegattaForRace(race.Id))
+            .ReturnsAsync((Regatta)null);
+
+        var result = await _service.GetSingleRaceDetailsAsync("TEST", race.Id);
+
+        var expectedB = raceB ?? 550.0;
+        Assert.Equal(3600.0 * 650.0 / (expectedB + 90.0),
+            result.Scores[0].CorrectedTime!.Value.TotalSeconds, precision: 3);
+        Assert.Equal((decimal)expectedB, result.ShownPhrfTotB);
+    }
+
     [Fact]
     public async Task GetSingleRaceDetailsAsync_TrackTimesAndMultipleSystems_ShowsNoteOnly()
     {
@@ -552,6 +607,7 @@ public class RaceServiceTests
         previous.Order = 3;
         previous.StartTime = DateTime.Today.AddHours(13);
         previous.CourseDistance = 4.5m;
+        previous.PhrfTotB = 550m;
         previous.Scores = new List<Score> { new() { CompetitorId = Guid.NewGuid(), Place = 1 } };
         SetupPreviousRace(previous);
 
@@ -564,6 +620,7 @@ public class RaceServiceTests
         Assert.Null(result.InitialOrder);
         Assert.Null(result.StartTime);
         Assert.Null(result.CourseDistance);
+        Assert.Null(result.PhrfTotB);
         Assert.Null(result.Scores);
     }
 
@@ -687,6 +744,42 @@ public class RaceServiceTests
         Assert.Equal(start.Date.AddDays(2), open.EndDate);
         var sprint = result.RegattaDateOptions.Single(r => r.Id == oneDay.Id);
         Assert.Equal(start.Date, sprint.EndDate);
+    }
+
+    [Fact]
+    public async Task GetBlankRaceWithOptions_ClubHasPhrfTotSystem_ShowsBWithItsDefault()
+    {
+        var club = SetupClubForNextRace();
+        club.EnableHandicapScoring = true;
+        _coreHandicapServiceMock.Setup(s => s.GetHandicapSystemsAsync(club.Id)).ReturnsAsync(new List<HandicapSystem>
+        {
+            new() { Id = Guid.NewGuid(), SystemType = HandicapSystemType.PhrfToT, PhrfTotB = 550m },
+            new() { Id = Guid.NewGuid(), SystemType = HandicapSystemType.Portsmouth }
+        });
+
+        var result = await _service.GetBlankRaceWithOptions("TEST", null, null);
+
+        Assert.True(result.ShowPhrfTotB);
+        Assert.Equal(550m, result.DefaultPhrfTotB);
+    }
+
+    [Theory]
+    [InlineData(true, HandicapSystemType.Portsmouth)]
+    [InlineData(false, HandicapSystemType.PhrfToT)]
+    public async Task GetBlankRaceWithOptions_NoPhrfTotSystemOrHandicapOff_HidesB(
+        bool enableHandicapScoring, HandicapSystemType systemType)
+    {
+        var club = SetupClubForNextRace();
+        club.EnableHandicapScoring = enableHandicapScoring;
+        _coreHandicapServiceMock.Setup(s => s.GetHandicapSystemsAsync(club.Id)).ReturnsAsync(new List<HandicapSystem>
+        {
+            new() { Id = Guid.NewGuid(), SystemType = systemType }
+        });
+
+        var result = await _service.GetBlankRaceWithOptions("TEST", null, null);
+
+        Assert.False(result.ShowPhrfTotB);
+        Assert.Null(result.DefaultPhrfTotB);
     }
 
     [Fact]

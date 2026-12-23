@@ -1,0 +1,169 @@
+{
+  "ScoringSystemName": "VARC Linear High Point",
+  "TotalHeader": "Total",
+  "DiscardMethod": "RaceCountPattern",
+  "NumberOfDiscards": 0,
+  "NumberOfSailedRaces": 3,
+  "IsPreliminary": false,
+  "IsPercentSystem": true,
+  "LowerScoreWins": false,
+  "Columns": [
+    "preDiscardTotal: Pre-Discard Total (Decimal, Hidden)",
+    "participation: Participation (Percent, Hidden)"
+  ],
+  "Races": [
+    "1. 2026-01-04 Winter 1",
+    "1. 2026-01-18 Winter 2",
+    "1. 2026-02-01 Winter 3 [Abandoned]",
+    "1. 2026-02-15 Winter 4 - Livett Cup",
+    "1. 2026-03-01 Winter 5 [Scheduled]",
+    "1. 2026-03-15 Spring 1 [Scheduled]",
+    "1. 2026-03-22 Spring 2 [Scheduled]",
+    "1. 2026-03-29 Spring 3 - The Baker Cup [Scheduled]",
+    "1. 2026-04-18 Spring 4 [Scheduled]",
+    "1. 2026-05-17 Spring 5 - Windas Cup [Scheduled]"
+  ],
+  "Competitors": [
+    {
+      "Rank": 1,
+      "Name": "CompDB",
+      "SailNumber": "DB",
+      "Total": "292",
+      "TotalIncludingDiscards": "292",
+      "PointsEarned": "292",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "3",
+        "linearPeakScore": "98",
+        "preDiscardTotal": "292"
+      },
+      "Scores": "1:98/98 | 5:96/100 | - | 2:98/99 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 2,
+      "Name": "CompJB2",
+      "SailNumber": "JB",
+      "Total": "199",
+      "TotalIncludingDiscards": "199",
+      "PointsEarned": "199",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "2",
+        "linearPeakScore": "100",
+        "preDiscardTotal": "199"
+      },
+      "Scores": "RCD 0/98 | 1:100/100 | - | 1:99/99 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 3,
+      "Name": "CompAN",
+      "SailNumber": "AN",
+      "Total": "189",
+      "TotalIncludingDiscards": "189",
+      "PointsEarned": "189",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "2",
+        "linearPeakScore": "96",
+        "preDiscardTotal": "189"
+      },
+      "Scores": "3:96/98 | DNF 93/100 | - | DNC 0 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 4,
+      "Name": "CompSC",
+      "SailNumber": "SC",
+      "Total": "189",
+      "TotalIncludingDiscards": "189",
+      "PointsEarned": "189",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "2",
+        "linearPeakScore": "96",
+        "preDiscardTotal": "189"
+      },
+      "Scores": "DNC 0 | RET 93/100 | - | 4:96/99 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 5,
+      "Name": "CompMM",
+      "SailNumber": "MM",
+      "Total": "99",
+      "TotalIncludingDiscards": "99",
+      "PointsEarned": "99",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "1",
+        "linearPeakScore": "99",
+        "preDiscardTotal": "99"
+      },
+      "Scores": "DNC 0 | 2:99/100 | - | DNC 0 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 6,
+      "Name": "CompLF",
+      "SailNumber": "LF",
+      "Total": "98",
+      "TotalIncludingDiscards": "98",
+      "PointsEarned": "98",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "1",
+        "linearPeakScore": "98",
+        "preDiscardTotal": "98"
+      },
+      "Scores": "DNC 0 | 3:98/100 | - | DNC 0 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 7,
+      "Name": "CompAF",
+      "SailNumber": "AF",
+      "Total": "97",
+      "TotalIncludingDiscards": "97",
+      "PointsEarned": "97",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "1",
+        "linearPeakScore": "97",
+        "preDiscardTotal": "97"
+      },
+      "Scores": "2:97/98 | RCD 0/100 | - | DNC 0 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 8,
+      "Name": "CompTL",
+      "SailNumber": "TL",
+      "Total": "97",
+      "TotalIncludingDiscards": "97",
+      "PointsEarned": "97",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "1",
+        "linearPeakScore": "97",
+        "preDiscardTotal": "97"
+      },
+      "Scores": "DNC 0 | DNC 0 | - | 3:97/99 | - | - | - | - | - | -"
+    },
+    {
+      "Rank": 9,
+      "Name": "CompJG",
+      "SailNumber": "JG",
+      "Total": "97",
+      "TotalIncludingDiscards": "97",
+      "PointsEarned": "97",
+      "PointsPossible": "297",
+      "Columns": {
+        "linearParticipationCount": "1",
+        "linearPeakScore": "97",
+        "preDiscardTotal": "97"
+      },
+      "Scores": "DNC 0 | 4:97/100 | - | DNC 0 | - | - | - | - | - | -"
+    }
+  ],
+  "CodesUsed": {
+    "DNC": "No participation, no score.: Did not come to starting area",
+    "DNF": "1 place behind last place of the boats that came to starting area: Started but did not finish",
+    "RCD": "No participation, no score.: Did not come to starting area",
+    "RET": "1 place behind last place of the boats that came to starting area: Retired"
+  }
+}

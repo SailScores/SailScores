@@ -3,7 +3,6 @@ using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
-using AutoMapper;
 
 namespace SailScores.Web.Services;
 

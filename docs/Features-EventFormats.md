@@ -7,11 +7,11 @@ words and screens.
 
 | Format | Status | Scoring page |
 |---|---|---|
-| MYA Heat Management System (HMS 2022) | planned | [ScoringSystems/Hms2022.md](ScoringSystems/Hms2022.md) |
-| Simple Heat Racing System (SHRS 2026) | in progress | [ScoringSystems/Shrs2026.md](ScoringSystems/Shrs2026.md) |
+| MYA Heat Management System (HMS 2022) | built | [ScoringSystems/Hms2022.md](ScoringSystems/Hms2022.md) |
+| Simple Heat Racing System (SHRS 2026) | built | [ScoringSystems/Shrs2026.md](ScoringSystems/Shrs2026.md) |
+| Team racing (RRS Appendix D) | built | [Features-EventFormats-Teams.md](Features-EventFormats-Teams.md) |
 | Split fleet with rotation (A/B groups) | future | |
-| Team racing | sketch, next | [Features-EventFormats-Teams.md](Features-EventFormats-Teams.md) |
-| Club boat rotation, college A/B divisions | sketch | [Features-EventFormats-Teams.md](Features-EventFormats-Teams.md) |
+| Club boat rotation, college A/B divisions | design sketch | [Features-EventFormats-Teams.md](Features-EventFormats-Teams.md#not-built-yet) |
 
 ## Terminology
 
@@ -23,7 +23,7 @@ users see, so HMS screens say "Race 3, Heat B" and a standard series keeps today
 | Event | `Regatta` | event | regatta | event | regatta |
 | Stage: races scored together | `Series` | the event | qualifying / final series | round (round robin), knockout | series |
 | Starts that form one result | **`RaceSet`** | **race** | **race** (Race 3) | none: each match scores by itself | none |
-| Races run under one boat assignment | **flight** (`Races.Flight`, planned) | not used | not used | **flight** ("Match 1.1" is flight 1's first match) | not used |
+| Races run under one boat assignment | **flight** (`Races.Flight`) | not used | not used | **flight** ("Match 1.1" is flight 1's first match) | not used |
 | One start and finish | `Race` | **heat** | one group's race | race (match) | race |
 | All the boats | `Fleet` | fleet | fleet | teams | fleet |
 
@@ -71,7 +71,7 @@ users see, so HMS screens say "Race 3, Heat B" and a standard series keeps today
 ## RaceSets and flights
 
 Both group races, for different reasons. A RaceSet is about scoring, and a flight is about running
-the races. Flights are planned for team racing and boat rotation
+the races. Team racing uses flights, and boat rotation would too
 ([Features-EventFormats-Teams.md](Features-EventFormats-Teams.md)).
 
 | | RaceSet | Flight |

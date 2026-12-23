@@ -5,13 +5,13 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Utility;
 using SailScores.Database;
+using SailScores.Core.Mapping;
 using dbObj = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -23,7 +23,6 @@ namespace SailScores.Core.Services
         private readonly ISailScoresContext _dbContext;
         private readonly ICompetitorService _competitorService;
         private readonly IDbObjectBuilder _dbObjectBuilder;
-        private readonly IMapper _mapper;
         private readonly IMemoryCache _cache;
 
         public RegattaService(
@@ -32,7 +31,6 @@ namespace SailScores.Core.Services
             ISailScoresContext dbContext,
             ICompetitorService competitorService,
             IDbObjectBuilder dbObjBuilder,
-            IMapper mapper,
             IMemoryCache cache)
         {
             _seriesService = seriesService;
@@ -40,7 +38,6 @@ namespace SailScores.Core.Services
             _dbContext = dbContext;
             _competitorService = competitorService;
             _dbObjectBuilder = dbObjBuilder;
-            _mapper = mapper;
             _cache = cache;
         }
 
@@ -59,7 +56,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var returnObj = _mapper.Map<List<Regatta>>(regattaDb);
+            var returnObj = regattaDb.ToModelGraph();
             return returnObj;
         }
 
@@ -72,7 +69,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var returnObj = _mapper.Map<List<Regatta>>(regattaDb);
+            var returnObj = regattaDb.ToModelGraph();
             return returnObj;
         }
 
@@ -105,7 +102,7 @@ namespace SailScores.Core.Services
                 .SingleAsync()
                 .ConfigureAwait(false);
 
-            var fullRegatta = _mapper.Map<Regatta>(regattaDb);
+            var fullRegatta = regattaDb.ToModelGraph();
 
             // Load club defaults for template fallback
             var club = await _dbContext
@@ -165,7 +162,7 @@ namespace SailScores.Core.Services
                 // Apply default regatta template if series template is not set
                 if (series.SeriesResultsTemplate == null && defaultRegattaTemplate != null)
                 {
-                    series.SeriesResultsTemplate = _mapper.Map<SeriesResultsTemplate>(defaultRegattaTemplate);
+                    series.SeriesResultsTemplate = defaultRegattaTemplate.ToModel();
                 }
             }
             return fullRegatta;
@@ -226,7 +223,7 @@ namespace SailScores.Core.Services
                 && regatta.Season.Id != Guid.Empty
                 && regatta.Season.Start != default)
             {
-                var season = _mapper.Map<dbObj.Season>(regatta.Season);
+                var season = regatta.Season.ToDb();
                 _dbContext.Seasons.Add(season);
                 dbRegatta.Season = season;
             }
@@ -625,7 +622,7 @@ namespace SailScores.Core.Services
                 .Include(r => r.Season)
                 .FirstOrDefaultAsync()
                 .ConfigureAwait(false);
-            return dbRegatta == null ? null : _mapper.Map<Regatta>(dbRegatta);
+            return dbRegatta.ToModelGraph();
         }
 
         public async Task AddFleetToRegattaAsync(Guid fleetId, Guid regattaId)
@@ -719,7 +716,7 @@ namespace SailScores.Core.Services
                 .Where(r => r.RegattaSeries.Any(rs => seriesIds.Contains(rs.SeriesId)))
                 .FirstOrDefaultAsync()
                 .ConfigureAwait(false);
-            return _mapper.Map<Regatta>(r);
+            return r.ToModelGraph();
         }
 
         public async Task<Regatta> GetRegattaForFleet(Guid fleetId)
@@ -729,7 +726,7 @@ namespace SailScores.Core.Services
                 .Where(r => r.RegattaFleet.Any(rf => rf.FleetId == fleetId))
                 .FirstOrDefaultAsync();
 
-            return _mapper.Map<Regatta>(regatta);
+            return regatta.ToModelGraph();
         }
 
         public async Task<bool> ClubHasRegattasAsync(Guid clubId)

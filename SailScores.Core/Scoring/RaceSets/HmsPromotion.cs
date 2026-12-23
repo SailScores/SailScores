@@ -4,6 +4,7 @@ using System.Linq;
 using SailScores.Api.Enumerations;
 using SailScores.Core.FlatModel;
 using SailScores.Core.Model;
+using SailScores.Core.Scoring.Tiebreaks;
 
 namespace SailScores.Core.Scoring.RaceSets;
 
@@ -152,7 +153,8 @@ public static class HmsPromotion
         String.Equals(code, TieCode, StringComparison.OrdinalIgnoreCase);
 
     // For the tie-break (HmsDivision.EventTieBreak): each boat's races before RaceSet
-    // beforeNumber, in order, with its place when scored by place without a code and its points.
+    // beforeNumber, in order, with its place and its points. A code counts as the place its whole
+    // points stand for (HmsMostPlaces.PlaceOfPoints); TIE keeps the boat's place.
     // Race 1 is left out when it had more than one heat (HMS 1.5(c)). results: the series' saved
     // results.
     public static Dictionary<Guid, IReadOnlyList<(int? Place, decimal? Points)>> Records(
@@ -174,7 +176,9 @@ public static class HmsPromotion
                 g => (IReadOnlyList<(int? Place, decimal? Points)>)counted.Select(id =>
                 {
                     var score = g.First().Scores?.FirstOrDefault(s => s.RaceId == id);
-                    int? place = score != null && String.IsNullOrWhiteSpace(score.Code) ? score.Place : null;
+                    int? place = score == null ? null
+                        : String.IsNullOrWhiteSpace(score.Code) || IsTieCodeName(score.Code.Trim()) ? score.Place
+                        : HmsMostPlaces.PlaceOfPoints(score.ScoreValue);
                     return (place, score?.ScoreValue);
                 }).ToList());
     }

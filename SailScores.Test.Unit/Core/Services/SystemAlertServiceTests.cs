@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Core.Services;
 using SailScores.Database;
 using SailScores.Test.Unit.Utilities;
@@ -13,15 +12,13 @@ namespace SailScores.Test.Unit.Core.Services;
 public class SystemAlertServiceTests
 {
     private readonly SystemAlertService _service;
-    private readonly IMapper _mapper;
     private readonly ISailScoresContext _context;
 
     public SystemAlertServiceTests()
     {
         _context = Utilities.InMemoryContextBuilder.GetContext();
-        _mapper = MapperBuilder.GetSailScoresMapper();
 
-        _service = new SystemAlertService(_context, _mapper);
+        _service = new SystemAlertService(_context);
     }
 
     [Fact]

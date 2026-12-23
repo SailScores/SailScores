@@ -7,3 +7,35 @@
 
 <h1>Scoring Systems</h1>
 <p>Choosing a scoring system for club sailing is different than for a regatta. Here we dive into the popular scoring systems and look at why you might choose one system over others.</p>
+
+<h2>High Point Percentage</h2>
+<p>
+    A win scores one point for each boat that came to the start, and each later place scores one less.
+    To score DNF or RET one point less than the last finisher, use the FIN+ formula with a Formula Value of 1.
+    If nobody finishes, that scores one less than a win.
+</p>
+
+<h2>Linear High Point</h2>
+<p>
+    Linear High Point starts at 100 points and subtracts the configured positive step for each place.
+    Score codes can use the fixed-value formula, and the optional starter minimum applies separately
+    from the fixed scores for DNC and DNS. A minimum fleet size and a small-fleet adjustment may also be set.
+</p>
+<p>
+    Enter each event's division result as a race, with places or codes from the host's event results.
+    Include all participants: starter counts, small-fleet adjustments, and ties use the results entered.
+    Use separate club scoring systems to count, for example, the best three scores in a season
+    and the best seven for a division championship. For the annual championship, create a summary
+    using the seasonal series' races; it chooses its discards independently of the seasonal results.
+</p>
+<p>
+    For Boat of the Year, enable division normalization on a separate Linear High Point system and
+    create a summary whose children are the division championships, scored by series score.
+    Recalculate the division championships first. Each division uses the sum of its highest eligible
+    event maxima, up to the number of scores to count, as the denominator shared by its boats.
+    If a boat appears in multiple divisions, the summary must be resolved before scoring.
+</p>
+<p>
+    Averaging tied event places and excluding discards from the final head-to-head tiebreak
+    are provisional and should be confirmed against the governing notice of race.
+</p>

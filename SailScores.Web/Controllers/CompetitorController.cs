@@ -22,6 +22,8 @@ using IRegattaService = SailScores.Web.Services.Interfaces.IRegattaService;
 using ICustomViewService = SailScores.Web.Services.Interfaces.ICustomViewService;
 using IForwarderService = SailScores.Core.Services.IForwarderService;
 using System.IO;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Controllers;
 
@@ -32,7 +34,6 @@ public class CompetitorController : Controller
     private readonly ICompetitorService _competitorService;
     private readonly ICompetitorFieldService _competitorFieldService;
     private readonly IHandicapService _handicapService;
-    private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
     private readonly ICsvService _csvService;
     private readonly IAdminTipService _adminTipService;
@@ -53,7 +54,6 @@ public class CompetitorController : Controller
         IAdminTipService adminTipService,
         IRedirectHelper redirectHelper,
         UserManager<ApplicationUser> userManager,
-        IMapper mapper,
         IRegattaService regattaService,
         ICustomViewService customViewService)
     {
@@ -67,7 +67,6 @@ public class CompetitorController : Controller
         _adminTipService = adminTipService;
         _redirectHelper = redirectHelper;
         _userManager = userManager;
-        _mapper = mapper;
         _regattaService = regattaService;
         _customViewService = customViewService;
     }
@@ -102,7 +101,7 @@ public class CompetitorController : Controller
             ClubInitials = clubInitials,
             List = competitors,
             CanEdit = await _authService.CanUserEditRaces(User, clubInitials),
-            FleetOptions = _mapper.Map<List<FleetSummary>>(fleets),
+            FleetOptions = fleets.MapList(x => x.ToSummary()),
             SelectedFleetId = fleetId,
             UseAlternativeSailNumbers = club?.EnableAlternativeSailNumbers ?? false,
         };
@@ -212,7 +211,7 @@ public class CompetitorController : Controller
         var fleets = (await _clubService.GetAllFleets(clubId))
             .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
             .OrderBy(f => f.Name);
-        comp.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+        comp.FleetOptions = fleets.MapList(x => x.ToSummary());
 
         var errors = _adminTipService.GetCompetitorCreateErrors(comp);
         if (errors != null && errors.Count > 0)
@@ -259,7 +258,7 @@ public class CompetitorController : Controller
 
             if (!ModelState.IsValid)
             {
-                competitor.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+                competitor.FleetOptions = fleets.MapList(x => x.ToSummary());
                 competitor.BoatClassOptions = (await _clubService.GetAllBoatClasses(clubId))
                     .OrderBy(c => c.Name);
                 return View(competitor);
@@ -293,7 +292,7 @@ public class CompetitorController : Controller
             var fleets = (await _clubService.GetAllFleets(clubId))
                 .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
                 .OrderBy(f => f.Name);
-            competitor.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+            competitor.FleetOptions = fleets.MapList(x => x.ToSummary());
             ModelState.AddModelError(String.Empty, "A problem occurred while saving.");
 
             return View(competitor);
@@ -315,7 +314,7 @@ public class CompetitorController : Controller
         var fleets = (await _clubService.GetAllFleets(clubId))
             .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
             .OrderBy(f => f.Name);
-        vm.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+        vm.FleetOptions = fleets.MapList(x => x.ToSummary());
 
         var errors = _adminTipService.GetMultipleCompetitorsCreateErrors(vm);
         if (errors != null && errors.Count > 0)
@@ -348,7 +347,7 @@ public class CompetitorController : Controller
             int i = 0;
             foreach (var comp in competitorsVm.Competitors)
             {
-                var compModel = _mapper.Map<Competitor>(comp);
+                var compModel = comp.ToModel();
                 compModel.BoatClassId = competitorsVm.BoatClassId;
                 compModel.ClubId = clubId;
                 IEnumerable<KeyValuePair<string, string>> errors =
@@ -376,7 +375,7 @@ public class CompetitorController : Controller
                 var fleets = (await _clubService.GetAllFleets(clubId))
                     .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
                     .OrderBy(f => f.Name);
-                competitorsVm.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+                competitorsVm.FleetOptions = fleets.MapList(x => x.ToSummary());
 
                 competitorsVm.BoatClassOptions = (await _clubService.GetAllBoatClasses(clubId))
                     .OrderBy(c => c.Name);
@@ -393,7 +392,7 @@ public class CompetitorController : Controller
             var fleets = (await _clubService.GetAllFleets(clubId))
                 .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
                 .OrderBy(f => f.Name);
-            competitorsVm.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+            competitorsVm.FleetOptions = fleets.MapList(x => x.ToSummary());
 
             competitorsVm.BoatClassOptions = (await _clubService.GetAllBoatClasses(clubId))
                 .OrderBy(c => c.Name);
@@ -425,7 +424,7 @@ public class CompetitorController : Controller
         var fleets = (await _clubService.GetAllFleets(clubId))
             .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
             .OrderBy(f => f.Name);
-        compWithOptions.FleetOptions = _mapper.Map<IList<FleetSummary>>(fleets);
+        compWithOptions.FleetOptions = fleets.MapList(x => x.ToSummary());
 
         var club = await _clubService.GetMinimalClub(clubId);
         if (club.EnableHandicapScoring)
@@ -550,7 +549,7 @@ public class CompetitorController : Controller
             .Where(f => f.FleetType == Api.Enumerations.FleetType.SelectedBoats)
             .OrderBy(f => f.Name);
 
-        competitor.FleetOptions = _mapper.Map<List<FleetSummary>>(fleets);
+        competitor.FleetOptions = fleets.MapList(x => x.ToSummary());
     }
 
     [HttpPost]
@@ -741,7 +740,7 @@ public class CompetitorController : Controller
 
 		var competitors = await _competitorService
 			.GetCompetitorsAsync(clubInitials, true);
-        var compVm = _mapper.Map<List<CompetitorIndexViewModel>>(competitors);
+        var compVm = competitors.MapList(x => x.ToIndexViewModel());
 		var vm = new ClubCollectionViewModel<CompetitorIndexViewModel>
         {
 			ClubInitials = clubInitials,

@@ -80,7 +80,9 @@ public class HandicapSystemController : Controller
             ClubId = system.ClubId,
             Name = system.Name,
             SystemType = system.SystemType,
-            Description = system.Description
+            Description = system.Description,
+            PhrfTotA = system.PhrfTotA,
+            PhrfTotB = system.PhrfTotB
         });
     }
 
@@ -103,7 +105,10 @@ public class HandicapSystemController : Controller
             ClubId = clubId,
             Name = model.Name,
             SystemType = model.SystemType,
-            Description = model.Description
+            Description = model.Description,
+            // Only PHRF Time-on-Time uses A and B.
+            PhrfTotA = model.SystemType == HandicapSystemType.PhrfToT ? model.PhrfTotA : null,
+            PhrfTotB = model.SystemType == HandicapSystemType.PhrfToT ? model.PhrfTotB : null
         });
 
         return RedirectToAction("Edit", "Admin", null, "handicapsystems");

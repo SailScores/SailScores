@@ -20,8 +20,9 @@
 --   WDN                       EVT+ 1       withdrawn from those scheduled to sail (1.3)
 --   RDG (MAN), RDGAve (AVE), RDGAveP (AVE P), TIE: redress and ties at the line; HMS leaves
 --   Race 1 out of the averages (1.8(c)).
--- DNE and BFD aren't discardable, as in the Appendix A base system (BFD: open question 3 in
--- the doc). Penalty codes (ZFP, SCP, DPI) aren't copied: HMS doesn't place them.
+--   DPI                       PLC+         discretionary penalty: the place + the points entered
+-- DNE isn't discardable, as in the Appendix A base system; BFD is (decision 3 in the doc). The
+-- scoring penalties ZFP and SCP aren't copied: HMS doesn't place them.
 
 SET XACT_ABORT ON;
 
@@ -68,7 +69,7 @@ BEGIN
         ('DNF', 'HEAT+', 1), ('NSC', 'HEAT+', 1), ('RET', 'HEAT+', 1), ('OCS', 'HEAT+', 1),
         ('DNS', 'HEAT+', 1), ('DNC', 'HEAT+ LOW', 1),
         ('UFD', 'EVT+', 1), ('BFD', 'EVT+', 1), ('DSQ', 'EVT+', 1), ('DNE', 'EVT+', 1),
-        ('RDG', NULL, NULL), ('RDGAve', NULL, NULL), ('TIE', NULL, NULL);
+        ('RDG', NULL, NULL), ('RDGAve', NULL, NULL), ('TIE', NULL, NULL), ('DPI', 'PLC+', NULL);
 
     INSERT INTO [ScoreCodes]
         ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
@@ -105,8 +106,8 @@ BEGIN
     FROM [ScoreCodes] sc
     WHERE sc.[ScoringSystemId] = @SourceSystemId AND sc.[Name] = 'RDGAve';
 
-    IF (SELECT COUNT(*) FROM [ScoreCodes] WHERE [ScoringSystemId] = @SystemId) <> 15
-        THROW 50001, 'Expected 15 HMS 2022 score codes; the Appendix A source system is missing some.', 1;
+    IF (SELECT COUNT(*) FROM [ScoreCodes] WHERE [ScoringSystemId] = @SystemId) <> 16
+        THROW 50001, 'Expected 16 HMS 2022 score codes; the Appendix A source system is missing some.', 1;
 END
 
 COMMIT;

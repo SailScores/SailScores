@@ -9,14 +9,11 @@ namespace SailScores.Web.Services;
 public class DocumentService : Interfaces.IDocumentService
 {
     private readonly Core.Services.IDocumentService _coreService;
-    private readonly IMapper _mapper;
 
     public DocumentService(
-        Core.Services.IDocumentService coreService,
-        IMapper mapper)
+        Core.Services.IDocumentService coreService)
     {
         _coreService = coreService;
-        _mapper = mapper;
     }
 
     public Task Delete(Guid id)

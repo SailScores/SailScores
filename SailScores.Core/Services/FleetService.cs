@@ -1,4 +1,4 @@
-using AutoMapper;
+using SailScores.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Core.Utility;
@@ -14,14 +14,11 @@ namespace SailScores.Core.Services
     public class FleetService : IFleetService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
         public FleetService(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<Guid> SaveNew(Fleet fleet)
@@ -36,7 +33,7 @@ namespace SailScores.Core.Services
             {
                 throw new InvalidOperationException("Cannot create fleet. A fleet with this name or short name already exists.");
             }
-            var dbFleet = _mapper.Map<Db.Fleet>(fleet);
+            var dbFleet = fleet.ToDb();
             dbFleet.Id = Guid.NewGuid();
             dbFleet.FleetBoatClasses = new List<Db.FleetBoatClass>();
             if ((fleet.BoatClasses?.Count ?? 0) != 0)
@@ -139,7 +136,7 @@ namespace SailScores.Core.Services
                 .FirstOrDefaultAsync(c => c.Id == fleetId)
                 .ConfigureAwait(false);
 
-            return _mapper.Map<Fleet>(dbFleet);
+            return dbFleet.ToModelGraph();
         }
 
         public async Task<IEnumerable<Fleet>> GetAllFleetsForClub(Guid clubId)
@@ -147,7 +144,7 @@ namespace SailScores.Core.Services
             var dbFleets = _dbContext.Fleets
                 .Include(f => f.FleetBoatClasses)
                 .Where(c => c.ClubId == clubId);
-            return _mapper.Map<IEnumerable<Fleet>>(dbFleets);
+            return dbFleets.ToModelGraph();
         }
 
         public async Task<IEnumerable<Series>> GetSeriesForFleet(Guid fleetId)
@@ -158,7 +155,7 @@ namespace SailScores.Core.Services
                 .ThenInclude(rs => rs.Race)
                 .Where(
                 s => s.RaceSeries.Any(rs => rs.Race.Fleet.Id == fleetId));
-            return _mapper.Map<IEnumerable<Series>>(dbSeries);
+            return dbSeries.ToModelGraph();
         }
 
 

@@ -65,6 +65,18 @@ public class Hms2022CalculatorTests
         Assert.Equal("B", results.Heats("B1"));
     }
 
+    // DPI: the boat keeps its place in the heat, plus the points entered; the boats behind keep theirs.
+    [Fact]
+    public void Score_DiscretionaryPenalty_PlacePlusPointsEntered()
+    {
+        var results = Hms()
+            .RaceSet("A1:1 A2:DPI@2=1.5 A3:3", "B1:1 B2:2")
+            .Score();
+
+        ScenarioAssert.Scores(results, "A2", "DPI 3.5");
+        ScenarioAssert.Scores(results, "A3", "3");
+    }
+
     // A mistake to fix (RaceSetVerifier says so), but the series still scores: the boat is
     // scored by its result in the higher heat, and the lower heat's places stand.
     [Fact]
@@ -214,19 +226,33 @@ public class Hms2022CalculatorTests
         ScenarioAssert.Ranks(results, "Z", "X", "Y");
     }
 
-    // HMS 1.5(a) counts places, not scores: X's first place beats Y's redress 1, though their
-    // sorted scores (1, 2, 4) are the same and Y has the better last race. The MYA workbook
-    // compares scores and would rank Y ahead (decided 2026-11-21).
+    // HMS 1.5(a) counts places. A code counts as the place its points stand for: X's DNC in
+    // heat A scores 4, the place of heat B's winner, so it beats Y's 5th. Race 1 (two heats) is
+    // left out. Counting the DNC as no place would rank Y ahead.
     [Fact]
-    public void Score_TiedTotals_RedressPointsAreNotAPlace()
+    public void Score_TiedTotals_CodeCountsAsThePlaceItScores()
     {
         var results = Hms()
-            .RaceSet("X:1 Y:RDG=1 a:2 b:3")
-            .RaceSet("a:1 X:2 b:3 Y:4")
-            .RaceSet("a:1 Y:2 b:3 X:4")
+            .RaceSet("a:1 X:2 b:3", "Y:1 d:2 c:3")
+            .RaceSet("a:1 b:2 X:DNC", "c:1 Y:2 d:3")
             .Score();
 
-        ScenarioAssert.Totals(results, ("X", 7m), ("Y", 7m));
+        ScenarioAssert.Scores(results, "X", "2 DNC 4");
+        ScenarioAssert.Totals(results, ("X", 6m), ("Y", 6m));
+        ScenarioAssert.Ranks(results, "a", "b", "X", "Y", "c", "d");
+    }
+
+    // Redress points that aren't a whole number aren't a place: X's 1 and 3 beat Y's RDG 1.5
+    // and 2.5, though Y has the better last race.
+    [Fact]
+    public void Score_TiedTotals_FractionalRedressIsNotAPlace()
+    {
+        var results = Hms()
+            .RaceSet("X:1 Y:RDG=1.5 a:2 b:3")
+            .RaceSet("a:1 b:2 X:3 Y:RDG=2.5")
+            .Score();
+
+        ScenarioAssert.Totals(results, ("X", 4m), ("Y", 4m));
         ScenarioAssert.Ranks(results, "a", "X", "Y", "b");
     }
 

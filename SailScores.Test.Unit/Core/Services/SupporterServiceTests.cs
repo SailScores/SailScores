@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Core.Services;
 using SailScores.Database;
 using SailScores.Test.Unit.Utilities;
@@ -13,15 +12,13 @@ namespace SailScores.Test.Unit.Core.Services;
 public class SupporterServiceTests
 {
     private readonly SupporterService _service;
-    private readonly IMapper _mapper;
     private readonly ISailScoresContext _context;
 
     public SupporterServiceTests()
     {
         _context = Utilities.InMemoryContextBuilder.GetContext();
-        _mapper = MapperBuilder.GetSailScoresMapper();
 
-        _service = new SupporterService(_context, _mapper);
+        _service = new SupporterService(_context);
     }
 
     [Fact]

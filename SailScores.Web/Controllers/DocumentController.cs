@@ -10,6 +10,7 @@ using SailScores.Web.Services.Interfaces;
 using System.IO;
 using System.Text;
 using System.Web;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Controllers;
@@ -22,7 +23,6 @@ public class DocumentController : Controller
     private readonly IDocumentService _documentService;
     private readonly IAuthorizationService _authService;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly IMapper _mapper;
     private readonly IHtmlSanitizer _sanitizer;
     private readonly IRedirectHelper _redirectHelper;
 
@@ -32,7 +32,6 @@ public class DocumentController : Controller
         IAuthorizationService authService,
         UserManager<ApplicationUser> userManager,
         IHtmlSanitizer sanitizer,
-        IMapper mapper,
         IRedirectHelper redirectHelper)
     {
         _clubService = clubService;
@@ -40,7 +39,6 @@ public class DocumentController : Controller
         _authService = authService;
         _userManager = userManager;
         _sanitizer = sanitizer;
-        _mapper = mapper;
         _redirectHelper = redirectHelper;
     }
 
@@ -177,7 +175,7 @@ public class DocumentController : Controller
             ViewData["ReturnUrl"] = returnUrl;
             var doc =
                 await _documentService.GetSkinnyDocument(id);
-            return View(_mapper.Map<DocumentWithOptions>(doc));
+            return View(doc.ToWithOptions());
         }
         catch
         {

@@ -1,11 +1,11 @@
-﻿using AutoMapper;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services;
@@ -13,14 +13,11 @@ namespace SailScores.Core.Services;
 public class DocumentService : IDocumentService
 {
     private readonly ISailScoresContext _dbContext;
-    private readonly IMapper _mapper;
 
     public DocumentService(
-        ISailScoresContext dbContext,
-        IMapper mapper)
+        ISailScoresContext dbContext)
     {
         _dbContext = dbContext;
-        _mapper = mapper;
     }
 
     public async Task DeleteDocument(Guid id)
@@ -37,13 +34,13 @@ public class DocumentService : IDocumentService
     {
         var doc = await _dbContext.Documents.SingleAsync(d => d.Id == id);
 
-        return _mapper.Map<Document>(doc);
+        return doc.ToModel();
     }
 
     public async Task<Document> GetSkinnyDocument(Guid id)
     {
 
-        var dbDoc = await _dbContext.Documents.Where(
+        return await _dbContext.Documents.Where(
             d => d.Id == id)
             .Select(d => new Document
             {
@@ -55,14 +52,13 @@ public class DocumentService : IDocumentService
                 CreatedLocalDate = d.CreatedLocalDate,
                 CreatedBy = d.CreatedBy
             }).SingleAsync();
-        return _mapper.Map<Document>(dbDoc);
     }
 
     public async Task Save(Document file)
     {
         if (file.Id == default)
         {
-            _dbContext.Documents.Add(_mapper.Map<Db.Document>(file));
+            _dbContext.Documents.Add(file.ToDb());
         } else
         {
             var dbDoc = await _dbContext.Documents

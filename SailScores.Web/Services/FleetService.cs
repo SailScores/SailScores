@@ -2,6 +2,8 @@ using SailScores.Core.Model;
 using SailScores.Core.Utility;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services;
 
@@ -13,7 +15,6 @@ public class FleetService : IFleetService
     private readonly IRegattaService _regattaService;
     private readonly ITeamPageService _teamPageService;
     private readonly Core.Services.IScoringService _scoringService;
-    private readonly IMapper _mapper;
 
     public FleetService(
         Core.Services.IClubService clubService,
@@ -21,8 +22,7 @@ public class FleetService : IFleetService
         Core.Services.ICompetitorService coreCompetitorService,
         IRegattaService regattaService,
         ITeamPageService teamPageService,
-        Core.Services.IScoringService scoringService,
-        IMapper mapper)
+        Core.Services.IScoringService scoringService)
     {
         _teamPageService = teamPageService;
         _scoringService = scoringService;
@@ -30,7 +30,6 @@ public class FleetService : IFleetService
         _coreFleetService = coreFleetService;
         _coreCompetitorService = coreCompetitorService;
         _regattaService = regattaService;
-        _mapper = mapper;
     }
 
     public async Task<IList<FleetSummary>> GetAllFleetSummary(string clubInitials)
@@ -38,7 +37,7 @@ public class FleetService : IFleetService
         var clubId = await _coreClubService.GetClubId(clubInitials);
         var coreFleets = await _coreFleetService.GetAllFleetsForClub(clubId);
 
-        return _mapper.Map<IList<FleetSummary>>(coreFleets);
+        return coreFleets.MapList(x => x.ToSummary());
     }
 
     public async Task<FleetSummary> GetFleet(string clubInitials, string fleetShortName)
@@ -46,7 +45,7 @@ public class FleetService : IFleetService
         var clubId = await _coreClubService.GetClubId(clubInitials);
         var allFleets = await _coreFleetService.GetAllFleetsForClub(clubId);
 
-        var retFleet = _mapper.Map<FleetSummary>(allFleets.First(f => f.ShortName == fleetShortName));
+        var retFleet = allFleets.First(f => f.ShortName == fleetShortName).ToSummary();
 
         var series = await _coreFleetService.GetSeriesForFleet(retFleet.Id);
         retFleet.Series = series.ToList();
@@ -82,7 +81,7 @@ public class FleetService : IFleetService
         {
             fleet.ShortName = UrlUtility.GetUrlName(fleet.Name).Left(40);
         }
-        var coreModel = _mapper.Map<Fleet>(fleet);
+        var coreModel = fleet.ToModel();
         if (fleet.FleetType == Api.Enumerations.FleetType.SelectedClasses
             && fleet.BoatClassIds != null)
         {
@@ -112,7 +111,7 @@ public class FleetService : IFleetService
         {
             fleet.ShortName = UrlUtility.GetUrlName(fleet.Name);
         }
-        var coreModel = _mapper.Map<Fleet>(fleet);
+        var coreModel = fleet.ToModel();
         if (fleet.FleetType == Api.Enumerations.FleetType.SelectedClasses
             && fleet.BoatClassIds != null)
         {
@@ -153,7 +152,7 @@ public class FleetService : IFleetService
         if (regattaId.HasValue)
         {
             var regatta = await _regattaService.GetRegattaAsync(regattaId.Value);
-            vm.Regatta = _mapper.Map<RegattaSummaryViewModel>(regatta);
+            vm.Regatta = regatta.ToSummaryViewModel();
             vm.IsTeamRacing = await _teamPageService.IsTeamRacingAsync(regattaId.Value);
             // A team event is one fleet of every team's boats, not a fleet per class.
             vm.SuggestedFullName = vm.IsTeamRacing
@@ -237,7 +236,7 @@ public class FleetService : IFleetService
             .ToList();
         var regattas = (await _regattaService.GetAllRegattaSummaryAsync(clubInitials)).ToList();
 
-        var fleetColumns = _mapper.Map<IList<FleetColumn>>(fleets);
+        var fleetColumns = fleets.MapList(x => x.ToFleetColumn());
         foreach (var column in fleetColumns)
         {
             column.RegattaIds = regattaFleets.TryGetValue(column.Id, out var regattaIds)

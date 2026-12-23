@@ -86,6 +86,14 @@ namespace SailScores.Test.Unit.Core.Scoring
                 lookup ?? new Dictionary<(Guid, DateTime), decimal>());
         }
 
+        private static HandicapScoringCalculator MakeCalculator(
+            HandicapSystem handicapSystem,
+            IReadOnlyDictionary<(Guid, DateTime), decimal> lookup)
+        {
+            var inner = ScoringCalculatorRegistry.CreateCalculator(ScoringCalculatorType.AppendixA, MakeScoringSystem());
+            return new HandicapScoringCalculator(inner, handicapSystem, lookup);
+        }
+
         // The score as the run scored it (its corrected time, place and code). The series'
         // own scores are left as they were.
         private static Score Scored(SeriesResults results, Score input) =>
@@ -182,6 +190,141 @@ namespace SailScores.Test.Unit.Core.Scoring
             var expected = 3600.0 * 600.0 / 690.0;
             Assert.NotNull(scored.CorrectedTime);
             Assert.Equal(expected, scored.CorrectedTime!.Value.TotalSeconds, precision: 1);
+        }
+
+        [Fact]
+        public void CalculateResults_PhrfToTRaceB_OverridesSystemB()
+        {
+            // Scratch boat 3600 s; boat rated 120 finishes 4392 s (22% longer).
+            // System B 650: scratch wins (3323 vs 3422). Race 2 sets B 480: rated boat wins.
+            var scratch = MakeCompetitor();
+            var rated = MakeCompetitor();
+            var race1 = MakeRace(new DateTime(2025, 6, 1));
+            var race2 = MakeRace(new DateTime(2025, 6, 8));
+            race2.PhrfTotB = 480m;
+
+            var scores = new Dictionary<Race, (Score Scratch, Score Rated)>();
+            var lookup = new Dictionary<(Guid, DateTime), decimal>();
+            foreach (var race in new[] { race1, race2 })
+            {
+                var s1 = MakeTimedScore(scratch, race, TimeSpan.FromSeconds(3600));
+                var s2 = MakeTimedScore(rated, race, TimeSpan.FromSeconds(4392));
+                race.Scores = new List<Score> { s1, s2 };
+                scores[race] = (s1, s2);
+                lookup[(scratch.Id, race.Date!.Value.Date)] = 0m;
+                lookup[(rated.Id, race.Date!.Value.Date)] = 120m;
+            }
+
+            var series = new Series { Races = new List<Race> { race1, race2 }, ScoringSystem = MakeScoringSystem() };
+            var system = MakeHandicapSystem(HandicapSystemType.PhrfToT);
+            system.PhrfTotB = 650m;
+
+            var results = MakeCalculator(system, lookup).CalculateResults(series);
+
+            Assert.Equal(1, Scored(results, scores[race1].Scratch).Place);
+            Assert.Equal(2, Scored(results, scores[race1].Rated).Place);
+            Assert.Equal(3600.0 * 600.0 / 650.0,
+                Scored(results, scores[race1].Scratch).CorrectedTime!.Value.TotalSeconds, precision: 3);
+
+            Assert.Equal(2, Scored(results, scores[race2].Scratch).Place);
+            Assert.Equal(1, Scored(results, scores[race2].Rated).Place);
+            Assert.Equal(3600.0 * 600.0 / 480.0,
+                Scored(results, scores[race2].Scratch).CorrectedTime!.Value.TotalSeconds, precision: 3);
+        }
+
+        [Fact]
+        public void CalculateResults_PhrfToTSystemA650_ScalesTimesKeepsPlaces()
+        {
+            var raceDate = new DateTime(2025, 6, 1);
+            var fast = MakeCompetitor();
+            var slow = MakeCompetitor();
+            var lookup = new Dictionary<(Guid, DateTime), decimal>
+            {
+                { (fast.Id, raceDate.Date), 0m },
+                { (slow.Id, raceDate.Date), 120m }
+            };
+
+            (Score Fast, Score Slow, SeriesResults Results) Run(decimal? a)
+            {
+                var race = MakeRace(raceDate);
+                var sFast = MakeTimedScore(fast, race, TimeSpan.FromSeconds(3600));
+                var sSlow = MakeTimedScore(slow, race, TimeSpan.FromSeconds(4100));
+                race.Scores = new List<Score> { sFast, sSlow };
+                var series = new Series { Races = new List<Race> { race }, ScoringSystem = MakeScoringSystem() };
+                var system = MakeHandicapSystem(HandicapSystemType.PhrfToT);
+                system.PhrfTotA = a;
+                return (sFast, sSlow, MakeCalculator(system, lookup).CalculateResults(series));
+            }
+
+            var at600 = Run(null);
+            var at650 = Run(650m);
+
+            Assert.Equal(Scored(at600.Results, at600.Fast).Place, Scored(at650.Results, at650.Fast).Place);
+            Assert.Equal(Scored(at600.Results, at600.Slow).Place, Scored(at650.Results, at650.Slow).Place);
+            Assert.Equal(3600.0 * 650.0 / 600.0,
+                Scored(at650.Results, at650.Fast).CorrectedTime!.Value.TotalSeconds, precision: 3);
+        }
+
+        [Theory]
+        [InlineData(null, null, null, 600, 600)]
+        [InlineData(650, null, null, 650, 600)]
+        [InlineData(null, 550, null, 600, 550)]
+        [InlineData(650, 550, 480, 650, 480)]
+        [InlineData(null, null, 480, 600, 480)]
+        public void PhrfTotFactorsFor_SystemAndRaceValues_ResolvesAAndB(
+            int? systemA, int? systemB, int? raceB, int expectedA, int expectedB)
+        {
+            var system = MakeHandicapSystem(HandicapSystemType.PhrfToT);
+            system.PhrfTotA = (decimal?)systemA;
+            system.PhrfTotB = (decimal?)systemB;
+
+            var factors = PhrfTotFactors.For(system, (decimal?)raceB);
+
+            Assert.Equal((decimal)expectedA, factors.A);
+            Assert.Equal((decimal)expectedB, factors.B);
+        }
+
+        [Fact]
+        public void PhrfTotFactorsFor_NoSystem_UsesRaceBElseDefaults()
+        {
+            Assert.Equal(PhrfTotFactors.Default, PhrfTotFactors.For(null, null));
+            Assert.Equal(new PhrfTotFactors(600m, 480m), PhrfTotFactors.For(null, 480m));
+        }
+
+        private static HandicapSystem PhrfTot(decimal? b) =>
+            new HandicapSystem { Id = Guid.NewGuid(), SystemType = HandicapSystemType.PhrfToT, PhrfTotB = b };
+
+        [Fact]
+        public void PhrfTotFactorsCommonDefaultB_SystemsShareB_ReturnsIt()
+        {
+            Assert.Equal(550m, PhrfTotFactors.CommonDefaultB(new[] { PhrfTot(550m), PhrfTot(550m) }));
+            Assert.Equal(600m, PhrfTotFactors.CommonDefaultB(new[] { PhrfTot(null), PhrfTot(600m) }));
+        }
+
+        [Fact]
+        public void PhrfTotFactorsCommonDefaultB_DifferentBOtherTypeOrNone_ReturnsNull()
+        {
+            Assert.Null(PhrfTotFactors.CommonDefaultB(new[] { PhrfTot(550m), PhrfTot(null) }));
+            Assert.Null(PhrfTotFactors.CommonDefaultB(new[] { PhrfTot(550m), MakeHandicapSystem(HandicapSystemType.Portsmouth) }));
+            Assert.Null(PhrfTotFactors.CommonDefaultB(Array.Empty<HandicapSystem>()));
+            Assert.Null(PhrfTotFactors.CommonDefaultB(null));
+        }
+
+        [Fact]
+        public void PhrfTotFactorsShownB_RaceB_WinsWhenAPhrfTotSystemApplies()
+        {
+            Assert.Equal(480m, PhrfTotFactors.ShownB(480m, new[] { PhrfTot(550m) }));
+            Assert.Equal(480m, PhrfTotFactors.ShownB(480m,
+                new[] { PhrfTot(550m), MakeHandicapSystem(HandicapSystemType.Portsmouth) }));
+            Assert.Null(PhrfTotFactors.ShownB(480m, new[] { MakeHandicapSystem(HandicapSystemType.Portsmouth) }));
+            Assert.Null(PhrfTotFactors.ShownB(480m, Array.Empty<HandicapSystem>()));
+        }
+
+        [Fact]
+        public void PhrfTotFactorsShownB_NoRaceB_ShowsSharedDefault()
+        {
+            Assert.Equal(550m, PhrfTotFactors.ShownB(null, new[] { PhrfTot(550m) }));
+            Assert.Null(PhrfTotFactors.ShownB(null, new[] { PhrfTot(550m), PhrfTot(650m) }));
         }
 
         // --- Portsmouth Yardstick formula tests ---
@@ -398,6 +541,93 @@ namespace SailScores.Test.Unit.Core.Scoring
                 TimeSpan.FromSeconds(3600), 0.9m, HandicapSystemType.TimeOnTime, null);
 
             Assert.Equal(TimeSpan.FromSeconds(3240), corrected);
+        }
+
+        // --- PHRF Time-on-Time A and B factors ---
+
+        [Theory]
+        [InlineData(3600, 0)]
+        [InlineData(3600, 90)]
+        [InlineData(3600, -30)]
+        [InlineData(5432.1, 123.5)]
+        [InlineData(1234.56, -12.25)]
+        public void ComputeCorrectedTime_PhrfToTDefaultFactors_MatchesLegacyFormulaExactly(
+            double elapsedSeconds, double ratingDouble)
+        {
+            var elapsed = TimeSpan.FromSeconds(elapsedSeconds);
+            var rating = (decimal)ratingDouble;
+            // The formula before A and B could be set; saved results must not move.
+            var legacy = TimeSpan.FromSeconds(elapsed.TotalSeconds * (600.0 / (600.0 + (double)rating)));
+
+            var withoutFactors = HandicapScoringCalculator.ComputeCorrectedTime(
+                elapsed, rating, HandicapSystemType.PhrfToT, null);
+            var withDefaults = HandicapScoringCalculator.ComputeCorrectedTime(
+                elapsed, rating, HandicapSystemType.PhrfToT, null, PhrfTotFactors.Default);
+
+            Assert.Equal(legacy, withoutFactors);
+            Assert.Equal(legacy, withDefaults);
+        }
+
+        [Fact]
+        public void ComputeCorrectedTime_PhrfToTA650_ScalesCorrectedTime()
+        {
+            // 3600 × 650 / (600 + 90)
+            var corrected = HandicapScoringCalculator.ComputeCorrectedTime(
+                TimeSpan.FromSeconds(3600), 90m, HandicapSystemType.PhrfToT, null,
+                new PhrfTotFactors(650m, 600m));
+
+            Assert.Equal(3600.0 * 650.0 / 690.0, corrected.TotalSeconds, precision: 3);
+        }
+
+        [Fact]
+        public void ComputeCorrectedTime_PhrfToTA650_KeepsOrderOfA600()
+        {
+            var fast = (Elapsed: TimeSpan.FromSeconds(3600), Rating: 0m);
+            var slow = (Elapsed: TimeSpan.FromSeconds(4100), Rating: 120m);
+
+            TimeSpan Correct((TimeSpan Elapsed, decimal Rating) boat, decimal a) =>
+                HandicapScoringCalculator.ComputeCorrectedTime(
+                    boat.Elapsed, boat.Rating, HandicapSystemType.PhrfToT, null, new PhrfTotFactors(a, 550m));
+
+            Assert.Equal(
+                Correct(fast, 600m) < Correct(slow, 600m),
+                Correct(fast, 650m) < Correct(slow, 650m));
+        }
+
+        [Fact]
+        public void ComputeCorrectedTime_PhrfToTDifferentB_ChangesOrder()
+        {
+            // Scratch boat 3600 s; boat rated 120 finishes 4392 s (22% longer).
+            // B 480: 4500 vs 4392, the rated boat wins. B 650: 3323 vs 3422, scratch wins.
+            var scratch = (Elapsed: TimeSpan.FromSeconds(3600), Rating: 0m);
+            var rated = (Elapsed: TimeSpan.FromSeconds(4392), Rating: 120m);
+
+            TimeSpan Correct((TimeSpan Elapsed, decimal Rating) boat, decimal b) =>
+                HandicapScoringCalculator.ComputeCorrectedTime(
+                    boat.Elapsed, boat.Rating, HandicapSystemType.PhrfToT, null, new PhrfTotFactors(600m, b));
+
+            Assert.True(Correct(rated, 480m) < Correct(scratch, 480m));
+            Assert.True(Correct(scratch, 650m) < Correct(rated, 650m));
+        }
+
+        [Theory]
+        [InlineData(400, -400)]
+        [InlineData(400, -450)]
+        public void ComputeCorrectedTime_PhrfToTBPlusRatingNotPositive_Throws(int b, int rating)
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                HandicapScoringCalculator.ComputeCorrectedTime(
+                    TimeSpan.FromSeconds(3600), rating, HandicapSystemType.PhrfToT, null,
+                    new PhrfTotFactors(600m, b)));
+        }
+
+        [Fact]
+        public void ComputeCorrectedTime_PhrfToTANotPositive_Throws()
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                HandicapScoringCalculator.ComputeCorrectedTime(
+                    TimeSpan.FromSeconds(3600), 90m, HandicapSystemType.PhrfToT, null,
+                    new PhrfTotFactors(0m, 600m)));
         }
 
         [Theory]

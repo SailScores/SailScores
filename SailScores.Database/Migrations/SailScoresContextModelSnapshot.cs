@@ -984,6 +984,12 @@ namespace SailScores.Database.Migrations
                     b.Property<Guid?>("ParentSystemId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("PhrfTotA")
+                        .HasColumnType("decimal(7, 2)");
+
+                    b.Property<decimal?>("PhrfTotB")
+                        .HasColumnType("decimal(7, 2)");
+
                     b.Property<int>("SystemType")
                         .HasColumnType("int");
 
@@ -1004,7 +1010,7 @@ namespace SailScores.Database.Migrations
                         new
                         {
                             Id = new Guid("a1b2c3d4-0001-0000-0000-000000000002"),
-                            Description = "corrected = elapsed_sec × 600 / (600 + rating). Uses the same PHRF rating as ToD but requires no course distance.",
+                            Description = "corrected = elapsed_sec × A / (B + rating). A and B default to 600. Uses the same PHRF rating as ToD but requires no course distance.",
                             Name = "PHRF Time-on-Time",
                             SystemType = 2
                         },
@@ -1075,6 +1081,9 @@ namespace SailScores.Database.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("PhrfTotB")
+                        .HasColumnType("decimal(7, 2)");
 
                     b.Property<Guid?>("RaceSetId")
                         .HasColumnType("uniqueidentifier");

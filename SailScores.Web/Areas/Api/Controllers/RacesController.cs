@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Web.Models.SailScores;
+using SailScores.Core.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -14,23 +15,20 @@ namespace SailScores.Web.Areas.Api.Controllers
     {
         private readonly Core.Services.IRaceService _service;
         private readonly IAuthorizationService _authService;
-        private readonly IMapper _mapper;
 
         public RacesController(
             Core.Services.IRaceService service,
-            IAuthorizationService authService,
-            IMapper mapper)
+            IAuthorizationService authService)
         {
             _service = service;
             _authService = authService;
-            _mapper = mapper;
         }
 
         [HttpGet]
         public async Task<IEnumerable<RaceDto>> Get(Guid clubId)
         {
             var races = await _service.GetRacesAsync(clubId);
-            return _mapper.Map<List<RaceDto>>(races);
+            return races.MapList(x => x.ToDto());
         }
 
         [HttpGet("{identifier}")]
@@ -38,7 +36,7 @@ namespace SailScores.Web.Areas.Api.Controllers
         {
             var r = await _service.GetRaceAsync(Guid.Parse(identifier));
 
-            return _mapper.Map<RaceDto>(r);
+            return r.ToDto();
         }
 
         [HttpPost]

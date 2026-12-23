@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Core.Services;
+using SailScores.Core.Mapping;
 
 namespace SailScores.Web.Areas.Api.Controllers
 {
@@ -12,21 +13,18 @@ namespace SailScores.Web.Areas.Api.Controllers
     public class ScoreCodesController : ControllerBase
     {
         private readonly IScoringService _service;
-        private readonly IMapper _mapper;
 
         public ScoreCodesController(
-            IScoringService service,
-            IMapper mapper)
+            IScoringService service)
         {
             _service = service;
-            _mapper = mapper;
         }
 
         [HttpGet]
         public async Task<IEnumerable<ScoreCodeDto>> Get(Guid clubId)
         {
             var scoreCodes = await _service.GetScoreCodesAsync(clubId);
-            return _mapper.Map<List<ScoreCodeDto>>(scoreCodes);
+            return scoreCodes.MapList(x => x.ToDto());
         }
 
     }

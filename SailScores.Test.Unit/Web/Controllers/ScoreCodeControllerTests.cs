@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SailScores.Core.Model;
 using SailScores.Core.Services;
 using SailScores.Web.Controllers;
+using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using Xunit;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
@@ -21,6 +21,7 @@ public class ScoreCodeControllerTests
     private readonly Guid _scoringSystemId = Guid.NewGuid();
     private readonly Guid _scoreCodeId = Guid.NewGuid();
     private readonly ScoreCodeController _controller;
+    private readonly Mock<IScoringService> _scoringServiceMock = new();
 
     public ScoreCodeControllerTests()
     {
@@ -28,8 +29,7 @@ public class ScoreCodeControllerTests
         clubServiceMock
             .Setup(s => s.GetClubId(ClubInitials))
             .ReturnsAsync(_clubId);
-        var scoringServiceMock = new Mock<IScoringService>();
-        scoringServiceMock
+        _scoringServiceMock
             .Setup(s => s.GetScoringSystemAsync(_scoringSystemId))
             .ReturnsAsync(new ScoringSystem
             {
@@ -40,9 +40,8 @@ public class ScoreCodeControllerTests
 
         _controller = new ScoreCodeController(
             clubServiceMock.Object,
-            scoringServiceMock.Object,
+            _scoringServiceMock.Object,
             new Mock<IAuthorizationService>().Object,
-            new Mock<IMapper>().Object,
             ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock
@@ -78,5 +77,51 @@ public class ScoreCodeControllerTests
 
         var redirect = Assert.IsType<LocalRedirectResult>(result);
         Assert.Equal(returnUrl, redirect.Url);
+    }
+
+    [Theory]
+    [InlineData(true, "Edit")]
+    [InlineData(false, "Create")]
+    public async Task PostEdit_DnfScoredWithPenaltyFormula_ShowsErrorAndDoesNotSave(bool existing, string view)
+    {
+        var model = MakeDnf("PLC%", existing ? _scoreCodeId : Guid.Empty);
+
+        var result = await _controller.Edit(ClubInitials, model, "/back");
+
+        Assert.Equal(view, Assert.IsType<ViewResult>(result).ViewName);
+        AssertRefused();
+    }
+
+    [Fact]
+    public async Task PostCreate_DnfScoredWithPenaltyFormula_ShowsErrorAndDoesNotSave()
+    {
+        var result = await _controller.Create(ClubInitials, MakeDnf("PLC+", Guid.Empty), "/back");
+
+        Assert.IsType<ViewResult>(result);
+        AssertRefused();
+    }
+
+    [Fact]
+    public async Task PostEdit_DnfScoredWithBoatCount_Saves()
+    {
+        var result = await _controller.Edit(ClubInitials, MakeDnf("FIN+", _scoreCodeId), "/back");
+
+        Assert.IsType<LocalRedirectResult>(result);
+        _scoringServiceMock.Verify(s => s.SaveScoreCodeAsync(It.IsAny<ScoreCode>()), Times.Once);
+    }
+
+    private ScoreCodeWithOptionsViewModel MakeDnf(string formula, Guid id) => new()
+    {
+        Id = id,
+        ScoringSystemId = _scoringSystemId,
+        Name = "DNF",
+        Formula = formula
+    };
+
+    private void AssertRefused()
+    {
+        Assert.True(_controller.ModelState.ContainsKey("Formula"));
+        Assert.Equal("/back", _controller.ViewData["ReturnUrl"]);
+        _scoringServiceMock.Verify(s => s.SaveScoreCodeAsync(It.IsAny<ScoreCode>()), Times.Never);
     }
 }

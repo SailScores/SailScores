@@ -1,11 +1,11 @@
-﻿using AutoMapper;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Database;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -13,14 +13,11 @@ namespace SailScores.Core.Services
     public class ClubRequestService : IClubRequestService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
         public ClubRequestService(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<IList<ClubRequest>> GetPendingRequests()
@@ -33,7 +30,7 @@ namespace SailScores.Core.Services
                 .OrderBy(c => c.RequestSubmitted)
                 .ToListAsync().ConfigureAwait(false);
 
-            return _mapper.Map<IList<ClubRequest>>(dbObj);
+            return dbObj.MapList(r => r.ToModel());
         }
 
         public async Task<ClubRequest> GetRequest(Guid id)
@@ -42,12 +39,12 @@ namespace SailScores.Core.Services
                 .Where(c => c.Id == id)
                 .FirstAsync().ConfigureAwait(false);
 
-            return _mapper.Map<ClubRequest>(dbObj);
+            return dbObj.ToModel();
         }
 
         public async Task<Guid> Submit(ClubRequest clubRequest)
         {
-            var dbObj = _mapper.Map<Db.ClubRequest>(clubRequest);
+            var dbObj = clubRequest.ToDb();
             _dbContext.ClubRequests.Add(dbObj);
 
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);

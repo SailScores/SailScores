@@ -34,8 +34,7 @@ namespace SailScores.Test.Unit.Core.Services
                 new Mock<ISeriesService>().Object,
                 new Mock<IBackgroundTaskQueue>().Object,
                 new Mock<ILogger<IRaceService>>().Object,
-                new Mock<IServiceScopeFactory>().Object,
-                MapperBuilder.GetSailScoresMapper());
+                new Mock<IServiceScopeFactory>().Object);
             _clubId = _context.Clubs.First().Id;
             _fleet = _context.Fleets.First(f => f.Name == "The Fleet");
             _otherFleet = _context.Fleets.First(f => f.Name == "A competitor fleet");

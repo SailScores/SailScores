@@ -8,6 +8,8 @@ using Ical.Net.DataTypes;
 using Microsoft.AspNetCore.Http;
 using System.IO;
 using System.Net.Http;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services;
 
@@ -20,7 +22,6 @@ public class SeriesService : ISeriesService
     private readonly Core.Services.IFleetService _coreFleetService;
     private readonly Core.Services.IHandicapService _coreHandicapService;
     private readonly Core.Services.Interfaces.ISeriesResultsTemplateService _templateService;
-    private readonly IMapper _mapper;
 
     // Validation error messages for date restrictions
     private const string ErrorMissingDates = "Both start date and end date must be provided when date restriction is enabled.";
@@ -35,8 +36,7 @@ public class SeriesService : ISeriesService
         Core.Services.ISeasonService seasonService,
         Core.Services.IFleetService fleetService,
         Core.Services.IHandicapService handicapService,
-        Core.Services.Interfaces.ISeriesResultsTemplateService templateService,
-        IMapper mapper)
+        Core.Services.Interfaces.ISeriesResultsTemplateService templateService)
     {
         _coreClubService = clubService;
         _coreSeriesService = seriesService;
@@ -45,7 +45,6 @@ public class SeriesService : ISeriesService
         _coreFleetService = fleetService;
         _coreHandicapService = handicapService;
         _templateService = templateService;
-        _mapper = mapper;
     }
 
     public async Task DeleteAsync(Guid id)
@@ -59,7 +58,7 @@ public class SeriesService : ISeriesService
         var summarySeries = coreObject
             .Where(s => s.Type == SeriesType.Summary);
 
-        var seriesSummaries = _mapper.Map<IList<SeriesSummary>>(summarySeries);
+        var seriesSummaries = summarySeries.MapList(x => x.ToSummary());
 
         return seriesSummaries.OrderByDescending(s => s.Season.Start)
             .ThenBy(s => s.Name);
@@ -79,7 +78,7 @@ public class SeriesService : ISeriesService
         var summarySeries = coreObject
             .Where(s => s.Type == SeriesType.Summary);
 
-        var seriesSummaries = _mapper.Map<IList<SeriesSummary>>(summarySeries);
+        var seriesSummaries = summarySeries.MapList(x => x.ToSummary());
 
         return seriesSummaries.OrderByDescending(s => s.Season.Start)
             .ThenBy(s => s.Name);
@@ -261,7 +260,7 @@ public class SeriesService : ISeriesService
     {
         var clubId = await _coreClubService.GetClubId(clubInitials);
         var coreObject = await _coreSeriesService.GetAllSeriesAsync(clubId, null, false, true);
-        var seriesSummaries = _mapper.Map<IList<SeriesSummary>>(coreObject);
+        var seriesSummaries = coreObject.MapList(x => x.ToSummary());
 
         // For summary series, determine fleet name from child series races
         foreach (var summaryTypeSeries in coreObject.Where(s => s.Type == SeriesType.Summary))
@@ -313,14 +312,19 @@ public class SeriesService : ISeriesService
 
     public async Task<IEnumerable<SeriesSummary>> GetChildSeriesSummariesAsync(
         Guid clubId,
-        Guid seasonId)
+        Guid seasonId,
+        Guid? scoringSystemId,
+        Guid seriesId)
     {
-        var coreObject = await _coreSeriesService.GetAllSeriesAsync(clubId, null, false, false);
-        var eligibleSeries = coreObject
-            .Where(s => (s.Type == default ? SeriesType.Standard : s.Type) == SeriesType.Standard
-                && s.Season.Id == seasonId);
+        var system = await ResolveScoringSystemAsync(clubId, seasonId, scoringSystemId);
+        var isLinear = Core.Scoring.Systems.LinearHighPoint.IsLinear(system?.CalculatorType);
+        var isBoty = Core.Scoring.Systems.LinearHighPoint.IsBoatOfTheYear(system);
+        var coreObject = await _coreSeriesService.GetAllSeriesAsync(clubId, null, false, isBoty);
+        var eligibleSeries = coreObject.Where(s => s.Id != seriesId
+            && (s.Type == default || s.Type == SeriesType.Standard || (isBoty && s.Type == SeriesType.Summary))
+            && (isLinear || s.Season.Id == seasonId));
 
-        var seriesSummaries = _mapper.Map<IList<SeriesSummary>>(eligibleSeries);
+        var seriesSummaries = eligibleSeries.MapList(x => x.ToSummary());
 
         return seriesSummaries.OrderByDescending(s => s.Season.Start)
             // Put series with no fleet at the end
@@ -463,10 +467,17 @@ public class SeriesService : ISeriesService
         Guid? scoringSystemId,
         Api.Enumerations.SummaryRollupMode mode)
     {
-        if (mode != Api.Enumerations.SummaryRollupMode.ChildScoreAsRace)
+        var system = await ResolveScoringSystemAsync(clubId, seasonId, scoringSystemId);
+        if (Core.Scoring.Systems.LinearHighPoint.IsBoatOfTheYear(system)
+            && mode != Api.Enumerations.SummaryRollupMode.ChildScoreAsRace)
         {
-            return null;
+            return "BOTY must be scored using child division series scores.";
         }
+        return Core.Scoring.ScoringCalculatorRegistry.GetSummaryRollupError(mode, system);
+    }
+
+    private async Task<ScoringSystem> ResolveScoringSystemAsync(Guid clubId, Guid seasonId, Guid? scoringSystemId)
+    {
         var systemId = scoringSystemId == Guid.Empty ? null : scoringSystemId;
         if (systemId == null)
         {
@@ -474,12 +485,7 @@ public class SeriesService : ISeriesService
             systemId = seasons.FirstOrDefault(s => s.Id == seasonId)?.DefaultScoringSystemId
                 ?? await _coreScoringService.GetClubDefaultScoringSystemId(clubId);
         }
-        if (systemId == null)
-        {
-            return null;
-        }
-        var system = await _coreScoringService.GetScoringSystemAsync(systemId.Value);
-        return Core.Scoring.ScoringCalculatorRegistry.GetSummaryRollupError(mode, system);
+        return systemId.HasValue ? await _coreScoringService.GetScoringSystemAsync(systemId.Value) : null;
     }
 
     public async Task<IEnumerable<string>> GetSeriesNamesAsync(Guid clubId, Guid seasonId)

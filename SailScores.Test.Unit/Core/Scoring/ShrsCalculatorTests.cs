@@ -52,6 +52,18 @@ public class ShrsCalculatorTests
         Assert.Equal("3", pattern[15]);
     }
 
+    // DPI: the boat keeps its place in the heat, plus the points entered.
+    [Fact]
+    public void Score_DiscretionaryPenalty_PlacePlusPointsEntered()
+    {
+        var results = Shrs()
+            .RaceSet("A:1 B:DPI@2=1 C:3", "D:1 E:2 F:3")
+            .Score();
+
+        ScenarioAssert.Scores(results, "B", "DPI 3");
+        ScenarioAssert.Scores(results, "C", "3");
+    }
+
     [Fact]
     public void Score_SingleHeatRaces_AppendixAWithCodesBoatsPlusOneAndA8()
     {

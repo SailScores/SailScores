@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SailScores.Core.Model;
-using SailScores.Test.Unit.Utilities;
 using SailScores.Web.Controllers;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
@@ -26,8 +25,7 @@ public class AdminControllerTests
         _controller = new AdminController(
             _adminServiceMock.Object,
             new Mock<IAuthorizationService>().Object,
-            new Mock<IAdminTipService>().Object,
-            MapperBuilder.GetSailScoresMapper())
+            new Mock<IAdminTipService>().Object)
         {
             ControllerContext = new ControllerContext
             {

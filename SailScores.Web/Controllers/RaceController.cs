@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using SailScores.Identity.Entities;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Controllers;
@@ -24,7 +25,6 @@ public class RaceController : Controller
     private readonly IAdminTipService _adminTipService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ISpeechService _speechService;
-    private readonly IMapper _mapper;
     private readonly IRedirectHelper _redirectHelper;
     private readonly ILogger<RaceController> _logger;
     private readonly IRaceSetPageService _raceSetPageService;
@@ -37,7 +37,6 @@ public class RaceController : Controller
         IAdminTipService adminTipService,
         UserManager<ApplicationUser> userManager,
         ISpeechService speechService,
-        IMapper mapper,
         IRedirectHelper redirectHelper,
         ILogger<RaceController> logger,
         IRaceSetPageService raceSetPageService,
@@ -49,7 +48,6 @@ public class RaceController : Controller
         _adminTipService = adminTipService;
         _userManager = userManager;
         _speechService = speechService;
-        _mapper = mapper;
         _redirectHelper = redirectHelper;
         _logger = logger;
         _raceSetPageService = raceSetPageService;
@@ -308,7 +306,7 @@ public class RaceController : Controller
             return Unauthorized();
         }
 
-        var raceWithOptions = _mapper.Map<RaceWithOptionsViewModel>(race);
+        var raceWithOptions = race.ToWithOptionsViewModel();
 
         await _raceService.AddOptionsToRace(raceWithOptions, includeInactive);
         raceWithOptions.UseAdvancedFeatures = club.UseAdvancedFeatures ?? false;
@@ -455,12 +453,12 @@ public class RaceController : Controller
             // which no longer exists once it's deleted. Prefer successUrl (the page the
             // race's page was itself reached from), and skip any candidate that would
             // send the browser back to the now-deleted race.
-            foreach (var candidate in new[] { successUrl, returnUrl }.Select(GetSafeReturnUrl))
+            var target = new[] { successUrl, returnUrl }
+                .Select(GetSafeReturnUrl)
+                .FirstOrDefault(candidate => candidate != null && !PointsAtRace(candidate, id));
+            if (target != null)
             {
-                if (candidate != null && !PointsAtRace(candidate, id))
-                {
-                    return LocalRedirect(candidate);
-                }
+                return LocalRedirect(target);
             }
 
             return RedirectToAction(nameof(Index), new { clubInitials });

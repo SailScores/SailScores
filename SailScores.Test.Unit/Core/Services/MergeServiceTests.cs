@@ -28,8 +28,7 @@ public class MergeServiceTests
             _context,
             Mock.Of<ICompetitorService>(),
             Mock.Of<ISeriesService>(),
-            Mock.Of<ILogger<IMergeService>>(),
-            MapperBuilder.GetSailScoresMapper());
+            Mock.Of<ILogger<IMergeService>>());
     }
 
     private Competitor AddCompetitor(string sailNumber)

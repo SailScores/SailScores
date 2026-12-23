@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Core.Services;
 using SailScores.Database;
 using SailScores.Test.Unit.Utilities;
@@ -16,15 +15,12 @@ namespace SailScores.Test.Unit.Core.Services
         DbObjectBuilder _service;
 
         private readonly ISailScoresContext _context;
-        private readonly IMapper _mapper;
 
         public DbObjectBuilderTests()
         {
             _context = InMemoryContextBuilder.GetContext();
-            _mapper = MapperBuilder.GetSailScoresMapper();
             _service = new DbObjectBuilder(
-                _context,
-                _mapper);
+                _context);
         }
 
         [Fact]

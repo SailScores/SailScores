@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Core.Model;
 using SailScores.Api.Dtos;
+using SailScores.Core.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -14,16 +15,13 @@ namespace SailScores.Web.Areas.Api.Controllers
     {
         private readonly CoreServices.ICompetitorService _service;
         private readonly IAuthorizationService _authService;
-        private readonly IMapper _mapper;
 
         public CompetitorsController(
             CoreServices.ICompetitorService service,
-            IAuthorizationService authService,
-            IMapper mapper)
+            IAuthorizationService authService)
         {
             _service = service;
             _authService = authService;
-            _mapper = mapper;
         }
 
         [AllowAnonymous]
@@ -34,7 +32,7 @@ namespace SailScores.Web.Areas.Api.Controllers
             bool includeInactive = false)
         {
             var competitors = await _service.GetCompetitorsAsync(clubId, fleetId, includeInactive);
-            return _mapper.Map<List<CompetitorDto>>(competitors);
+            return competitors.MapList(x => x.ToDto());
         }
 
         [HttpGet("{identifier}")]
@@ -42,7 +40,7 @@ namespace SailScores.Web.Areas.Api.Controllers
         {
             var c = await _service.GetCompetitorAsync(Guid.Parse(identifier));
 
-            return _mapper.Map<CompetitorDto>(c);
+            return c.ToDto();
         }
 
         // POST: api/competitors
@@ -71,7 +69,7 @@ namespace SailScores.Web.Areas.Api.Controllers
             {
                 return Unauthorized();
             }
-            Competitor comp = _mapper.Map<Competitor>(value);
+            Competitor comp = value.ToModel();
             comp.Id = id;
             await _service.SaveAsync(comp);
             return Ok();

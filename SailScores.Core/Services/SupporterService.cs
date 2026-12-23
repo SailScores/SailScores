@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Database;
@@ -6,20 +5,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Core.Mapping;
 
 namespace SailScores.Core.Services
 {
     public class SupporterService : ISupporterService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
         public SupporterService(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<IEnumerable<Supporter>> GetVisibleSupportersAsync()
@@ -30,7 +27,7 @@ namespace SailScores.Core.Services
                 .OrderBy(s => s.Name)
                 .ToListAsync();
 
-            return _mapper.Map<IEnumerable<Supporter>>(dbSupporters);
+            return dbSupporters.MapList(s => s.ToModel());
         }
 
         public async Task<IEnumerable<Supporter>> GetAllSupportersAsync()
@@ -39,7 +36,7 @@ namespace SailScores.Core.Services
                 .OrderBy(s => s.Name)
                 .ToListAsync();
 
-            return _mapper.Map<IEnumerable<Supporter>>(dbSupporters);
+            return dbSupporters.MapList(s => s.ToModel());
         }
 
         public async Task<Supporter> GetSupporterAsync(Guid id)
@@ -47,12 +44,12 @@ namespace SailScores.Core.Services
             var dbSupporter = await _dbContext.Supporters
                 .FirstOrDefaultAsync(s => s.Id == id);
 
-            return _mapper.Map<Supporter>(dbSupporter);
+            return dbSupporter.ToModel();
         }
 
         public async Task SaveNewSupporter(Supporter supporter)
         {
-            var dbSupporter = _mapper.Map<Database.Entities.Supporter>(supporter);
+            var dbSupporter = supporter.ToDb();
             dbSupporter.Id = Guid.NewGuid();
 
             await _dbContext.Supporters.AddAsync(dbSupporter);
@@ -66,7 +63,7 @@ namespace SailScores.Core.Services
 
             if (dbSupporter != null)
             {
-                _mapper.Map(supporter, dbSupporter);
+                supporter.CopyTo(dbSupporter);
                 await _dbContext.SaveChangesAsync();
             }
         }

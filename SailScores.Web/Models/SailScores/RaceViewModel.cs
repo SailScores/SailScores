@@ -44,6 +44,10 @@ public class RaceViewModel
 
     public decimal? CourseDistance { get; set; }
 
+    [Display(Name = "B factor")]
+    [Range(300, 1000)]
+    public decimal? PhrfTotB { get; set; }
+
     // New timing fields
     public DateTime? StartTime { get; set; }
     public bool TrackTimes { get; set; }
@@ -59,6 +63,10 @@ public class RaceViewModel
     [BindNever]
     public int? StartRank { get; set; }
     public string CorrectedTimeNote { get; set; }
+
+    // The PHRF Time-on-Time B shown on the race page: the race's own, else its series' shared
+    // default. Null when no B applies.
+    public decimal? ShownPhrfTotB { get; set; }
 
     public string DisplayName
     {

@@ -15,7 +15,6 @@ public class UserController : Controller
 {
     private readonly IClubService _clubService;
     private readonly IPermissionService _permissionService;
-    private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IRedirectHelper _redirectHelper;
@@ -25,14 +24,12 @@ public class UserController : Controller
         IPermissionService permissionService,
         IAuthorizationService authService,
         UserManager<ApplicationUser> userManager,
-        IMapper mapper,
         IRedirectHelper redirectHelper)
     {
         _clubService = clubService;
         _permissionService = permissionService;
         _authService = authService;
         _userManager = userManager;
-        _mapper = mapper;
         _redirectHelper = redirectHelper;
     }
 

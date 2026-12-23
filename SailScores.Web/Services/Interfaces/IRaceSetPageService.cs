@@ -34,6 +34,9 @@ public interface IRaceSetPageService
     // Verify's checks for one RaceSet, as the scorer's page shows them.
     Task<IList<RaceSetCheckViewModel>> GetChecksAsync(string clubInitials, Guid seriesId, Guid raceSetId);
 
+    // Verify's findings for every race of a heats series, for its results page; null when none.
+    Task<RaceSetChecksSummaryViewModel> GetSeriesChecksAsync(string clubInitials, Guid seriesId);
+
     // Makes the RaceSet's Preliminary heats Raced and rescores the series.
     Task<Guid> MakeFinalAsync(string clubInitials, Guid raceSetId, string updatedBy);
 

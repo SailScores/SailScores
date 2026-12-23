@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Database;
@@ -6,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -13,12 +13,10 @@ namespace SailScores.Core.Services
     public class HandicapService : IHandicapService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
-        public HandicapService(ISailScoresContext dbContext, IMapper mapper)
+        public HandicapService(ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<IList<HandicapSystem>> GetHandicapSystemsAsync(Guid clubId)
@@ -29,7 +27,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            return _mapper.Map<IList<HandicapSystem>>(systems);
+            return systems.MapList(s => s.ToModel());
         }
 
         public async Task<IList<HandicapSystem>> GetBaseHandicapSystemsAsync()
@@ -40,7 +38,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            return _mapper.Map<IList<HandicapSystem>>(systems);
+            return systems.MapList(s => s.ToModel());
         }
 
         public async Task<HandicapSystem> CreateClubHandicapSystemAsync(
@@ -72,7 +70,7 @@ namespace SailScores.Core.Services
             _dbContext.HandicapSystems.Add(dbSystem);
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
 
-            return _mapper.Map<HandicapSystem>(dbSystem);
+            return dbSystem.ToModel();
         }
 
         public async Task<HandicapSystem> GetHandicapSystemAsync(Guid id)
@@ -81,14 +79,14 @@ namespace SailScores.Core.Services
                 .SingleOrDefaultAsync(h => h.Id == id)
                 .ConfigureAwait(false);
 
-            return _mapper.Map<HandicapSystem>(system);
+            return system.ToModel();
         }
 
         public async Task<HandicapSystem> SaveHandicapSystemAsync(HandicapSystem system)
         {
             if (system.Id == Guid.Empty)
             {
-                var dbSystem = _mapper.Map<Db.HandicapSystem>(system);
+                var dbSystem = system.ToDb();
                 dbSystem.Id = Guid.NewGuid();
                 _dbContext.HandicapSystems.Add(dbSystem);
                 await _dbContext.SaveChangesAsync().ConfigureAwait(false);
@@ -107,6 +105,8 @@ namespace SailScores.Core.Services
                 existing.Name = system.Name;
                 existing.SystemType = (Db.HandicapSystemType)(int)system.SystemType;
                 existing.Description = system.Description;
+                existing.PhrfTotA = system.PhrfTotA;
+                existing.PhrfTotB = system.PhrfTotB;
                 await _dbContext.SaveChangesAsync().ConfigureAwait(false);
             }
 
@@ -136,7 +136,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            return _mapper.Map<IList<CompetitorHandicap>>(handicaps);
+            return handicaps.MapList(h => h.ToModel());
         }
 
         public async Task<IList<CompetitorHandicap>> GetCompetitorHandicapsAsync(
@@ -149,7 +149,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            return _mapper.Map<IList<CompetitorHandicap>>(handicaps);
+            return handicaps.MapList(h => h.ToModel());
         }
 
         public async Task<CompetitorHandicap> SaveCompetitorHandicapAsync(CompetitorHandicap handicap)
@@ -168,7 +168,7 @@ namespace SailScores.Core.Services
                             "A rating with no start date already exists for this system. Please enter a start date for the new rating.");
                 }
 
-                var dbHandicap = _mapper.Map<Db.CompetitorHandicap>(handicap);
+                var dbHandicap = handicap.ToDb();
                 dbHandicap.Id = Guid.NewGuid();
                 _dbContext.CompetitorHandicaps.Add(dbHandicap);
                 await _dbContext.SaveChangesAsync().ConfigureAwait(false);
@@ -241,7 +241,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            return _mapper.Map<IList<ClassHandicap>>(handicaps);
+            return handicaps.MapList(h => h.ToModel());
         }
 
         public async Task<ClassHandicap> SaveClassHandicapAsync(ClassHandicap handicap)
@@ -260,7 +260,7 @@ namespace SailScores.Core.Services
                             "A rating with no start date already exists for this system. Please enter a start date for the new rating.");
                 }
 
-                var dbHandicap = _mapper.Map<Db.ClassHandicap>(handicap);
+                var dbHandicap = handicap.ToDb();
                 dbHandicap.Id = Guid.NewGuid();
                 _dbContext.ClassHandicaps.Add(dbHandicap);
                 await _dbContext.SaveChangesAsync().ConfigureAwait(false);

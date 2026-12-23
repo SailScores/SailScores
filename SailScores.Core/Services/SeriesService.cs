@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Caching.Memory;
@@ -16,6 +15,7 @@ using SailScores.Core.Scoring.Systems;
 using SailScores.Core.Scoring.TeamRacing;
 using SailScores.Core.Utility;
 using SailScores.Database;
+using SailScores.Core.Mapping;
 using dbObj = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -32,7 +32,6 @@ namespace SailScores.Core.Services
         private readonly IDbObjectBuilder _dbObjectBuilder;
         private readonly ISailScoresContext _dbContext;
         private readonly IMemoryCache _cache;
-        private readonly IMapper _mapper;
         private readonly IIndexNowService _indexNowService;
         private readonly ILogger<SeriesService> _logger;
 
@@ -45,7 +44,6 @@ namespace SailScores.Core.Services
             IDbObjectBuilder dbObjBuilder,
             ISailScoresContext dbContext,
             IMemoryCache cache,
-            IMapper mapper,
             IIndexNowService indexNowService,
             ILogger<SeriesService> logger = null)
         {
@@ -57,7 +55,6 @@ namespace SailScores.Core.Services
             _dbObjectBuilder = dbObjBuilder;
             _dbContext = dbContext;
             _cache = cache;
-            _mapper = mapper;
             _indexNowService = indexNowService;
             _logger = logger;
         }
@@ -120,7 +117,7 @@ namespace SailScores.Core.Services
                 .AsSplitQuery()
                 .ToListAsync().ConfigureAwait(false);
 
-            var returnObj = _mapper.Map<List<Series>>(series);
+            var returnObj = series.ToModelGraph();
             return returnObj;
         }
 
@@ -138,7 +135,7 @@ namespace SailScores.Core.Services
                 .FirstOrDefaultAsync(c => c.Id == seriesId)
                 .ConfigureAwait(false);
 
-            var fullSeries = _mapper.Map<Series>(seriesDb);
+            var fullSeries = seriesDb.ToModelGraph();
             if (fullSeries != null)
             {
                 // If series doesn't have a template, load the club's default template
@@ -172,7 +169,7 @@ namespace SailScores.Core.Services
                             .AsSplitQuery()
                             .FirstOrDefaultAsync(t => t.Id == defaultTemplateId.Value)
                             .ConfigureAwait(false);
-                        fullSeries.SeriesResultsTemplate = _mapper.Map<SeriesResultsTemplate>(defaultTemplate);
+                        fullSeries.SeriesResultsTemplate = defaultTemplate.ToModel();
                     }
                 }
 
@@ -183,7 +180,7 @@ namespace SailScores.Core.Services
                     .ToListAsync()
                     .ConfigureAwait(false);
                 fullSeries.ParentSeriesIds = parentSeriesDb.Select(s => s.Id).ToList();
-                fullSeries.ParentSeries = _mapper.Map<List<Series>>(parentSeriesDb);
+                fullSeries.ParentSeries = parentSeriesDb.ToModelGraph();
 
                 var flatResults = await GetHistoricalResults(fullSeries)
                     .ConfigureAwait(false);
@@ -233,6 +230,7 @@ namespace SailScores.Core.Services
         {
             var dbSeries = await _dbContext
                 .Series
+                .Include(s => s.ChildLinks)
                 .Include(s => s.RaceSeries)
                     .ThenInclude(rs => rs.Race)
                         .ThenInclude(r => r.Weather)
@@ -250,7 +248,7 @@ namespace SailScores.Core.Services
             }
 
             await PopulateSummaryValues(dbSeries);
-            var fullSeries = _mapper.Map<Series>(dbSeries);
+            var fullSeries = dbSeries.ToModelGraph();
             fullSeries.UpdatedBy = updatedBy;
             try
             {
@@ -352,9 +350,11 @@ namespace SailScores.Core.Services
 
             var childIds = dbSeries.ChildLinks.Select(l => l.ChildSeriesId).ToList();
             var allChildSeries = await _dbContext.Series
+                .Include(s => s.ChildLinks)
                 .Include(s => s.RaceSeries)
                 .ThenInclude(rs => rs.Race)
                 .Where(s => childIds.Contains(s.Id))
+                .AsSplitQuery()
                 .ToListAsync()
                 .ConfigureAwait(false);
 
@@ -436,11 +436,16 @@ namespace SailScores.Core.Services
         private async Task CalculateScoresAsync(Series fullSeries,
             bool initial)
         {
-            var dbScoringSystem = await _scoringService.GetScoringSystemFromCacheAsync(
+            fullSeries.ScoringSystem = await _scoringService.GetScoringSystemFromCacheAsync(
                 fullSeries)
                 .ConfigureAwait(false);
 
-            fullSeries.ScoringSystem = _mapper.Map<ScoringSystem>(dbScoringSystem);
+            if (LinearHighPoint.IsBoatOfTheYear(fullSeries.ScoringSystem)
+                && (fullSeries.Type != SeriesType.Summary
+                    || fullSeries.SummaryRollupMode != SummaryRollupMode.ChildScoreAsRace))
+            {
+                throw new InvalidOperationException("BOTY must be a summary scored by child division series scores.");
+            }
 
             // For import-mode summary series, populate races BEFORE building handicap lookup
             if (initial && fullSeries.Type == SeriesType.Summary
@@ -591,8 +596,7 @@ namespace SailScores.Core.Services
             var tempRaceList = new List<Race>();
             foreach (var childSeries in dbChildren)
             {
-                var childRaces = _mapper.Map<List<Race>>(
-                    childSeries.RaceSeries.Select(rs => rs.Race));
+                var childRaces = childSeries.RaceSeries.Select(rs => rs.Race).ToModelGraph();
                 var childDiscards = keepChildDiscards
                     ? GetDiscardedCompetitorIdsByRace(childResults.GetValueOrDefault(childSeries.Id))
                     : null;
@@ -619,6 +623,7 @@ namespace SailScores.Core.Services
         {
             var children = await _dbContext
                 .Series
+                .Include(s => s.Season)
                 .Include(s => s.RaceSeries)
                     .ThenInclude(rs => rs.Race)
                         .ThenInclude(r => r.Scores)
@@ -669,7 +674,7 @@ namespace SailScores.Core.Services
             var children = new List<(SeriesAsRace Race, Series Child)>();
             foreach (var childSeries in dbChildren)
             {
-                var domainObject = _mapper.Map<Series>(childSeries);
+                var domainObject = childSeries.ToModelGraph();
                 var race = new SeriesAsRace(
                     domainObject,
                     childResults.GetValueOrDefault(childSeries.Id),
@@ -756,14 +761,12 @@ namespace SailScores.Core.Services
 
                 .ConfigureAwait(false);
 
-            var fullSeries = _mapper.Map<Series>(dbSeries);
+            var fullSeries = dbSeries.ToModelGraph();
             // if a non-default scoring system is specified, use it.
             fullSeries.ScoringSystemId = scoringSystemId != default ? scoringSystemId : fullSeries.ScoringSystemId;
-            var dbScoringSystem = await _scoringService.GetScoringSystemAsync(
+            fullSeries.ScoringSystem = await _scoringService.GetScoringSystemAsync(
                 fullSeries.ScoringSystemId.Value)
                 .ConfigureAwait(false);
-
-            fullSeries.ScoringSystem = _mapper.Map<ScoringSystem>(dbScoringSystem);
 
             var discardsToUse = discards > 0 ? discards : 0;
             // upper bound on discards for safety.
@@ -1095,16 +1098,22 @@ namespace SailScores.Core.Services
                     ScoringCalculatorRegistry.GetColumns(series.ScoringSystem?.CalculatorType),
                     series.ScoringSystem?.EffectiveSettings,
                     scores),
-                TotalHeader = ScoringCalculatorRegistry.Get(series.ScoringSystem?.CalculatorType).TotalHeader,
+                TotalHeader = LinearHighPoint.IsBoatOfTheYear(series.ScoringSystem)
+                    ? "Percentage"
+                    : ScoringCalculatorRegistry.Get(series.ScoringSystem?.CalculatorType).TotalHeader,
                 UnrankedShowsPoints = ScoringCalculatorRegistry.Get(series.ScoringSystem?.CalculatorType).UnrankedShowsPoints,
                 NumberOfDiscards = series.Results.NumberOfDiscards,
                 DiscardMethod = series.Results.DiscardMethod,
                 NumberOfSailedRaces = series.Results.SailedRaces.Count(),
                 IsPercentSystem = series.Results.IsPercentSystem,
                 LowerScoreWins = series.Results.LowerScoreWins,
+                DncCountsWhenNotDiscarded =
+                    ScoringCalculatorRegistry.Get(series.ScoringSystem?.CalculatorType).DncCountsWhenNotDiscarded
+                    && !LinearHighPoint.IsBoatOfTheYear(series.ScoringSystem),
                 PercentRequired = series.Results.PercentRequired,
                 RacesRequired = series.Results.RacesRequired,
                 ScoringSystemName = series.ScoringSystem?.Name,
+                CalculatorType = series.ScoringSystem?.CalculatorType,
                 ScoreCodesUsed = series.Results.ScoreCodesUsed,
                 AppliedScoreCodeGroupSummaries = series.Results.AppliedScoreCodeGroupSummaries,
                 IsPreliminary = series.Races.Any(r => r.State == RaceState.Preliminary),
@@ -1408,14 +1417,14 @@ namespace SailScores.Core.Services
         // not in the list (e.g. outside the series' fleet) are left without one.
         private void AssignCompetitors(Series series, List<dbObj.Competitor> dbCompetitors)
         {
-            series.Competitors = _mapper.Map<IList<Competitor>>(dbCompetitors);
+            series.Competitors = dbCompetitors.ToModelGraph();
             var dbById = dbCompetitors.ToDictionary(c => c.Id);
             foreach (var competitor in series.Competitors)
             {
                 var dbCompetitor = dbById.GetValueOrDefault(competitor.Id);
                 if (dbCompetitor?.CustomFieldValues != null)
                 {
-                    competitor.CustomFieldValues = _mapper.Map<IList<CompetitorFieldValue>>(dbCompetitor.CustomFieldValues);
+                    competitor.CustomFieldValues = dbCompetitor.CustomFieldValues.MapList(v => v.ToModel());
                 }
             }
 
@@ -1471,7 +1480,7 @@ namespace SailScores.Core.Services
             dbSeries.UpdatedDate = DateTime.UtcNow;
             if (dbSeries.Season == null && series.Season.Id != Guid.Empty && series.Season.Start != default)
             {
-                var season = _mapper.Map<dbObj.Season>(series.Season);
+                var season = series.Season.ToDb();
                 _dbContext.Seasons.Add(season);
                 dbSeries.Season = season;
             }
@@ -1479,6 +1488,8 @@ namespace SailScores.Core.Services
             {
                 throw new InvalidOperationException("Could not find or create season for new series.");
             }
+
+            await ValidateChildSeriesLinksAsync(series).ConfigureAwait(false);
 
             if (await _dbContext.Series.AnyAsync(s =>
                 s.Id == series.Id
@@ -1571,6 +1582,10 @@ namespace SailScores.Core.Services
                 .ConfigureAwait(false);
 
             await EnsureUniqueSeriesName(model, existingSeries).ConfigureAwait(false);
+            if (existingSeries.Type == dbObj.SeriesType.Summary)
+            {
+                await ValidateChildSeriesLinksAsync(model).ConfigureAwait(false);
+            }
 
             if (!DoIdentifiersMatch(model, existingSeries))
             {
@@ -1588,10 +1603,15 @@ namespace SailScores.Core.Services
                 UpdateChildSeriesLinks(model, existingSeries);
             }
 
-            // Update parent series links for all series types
-            UpdateParentSeriesLinks(model, existingSeries);
+            // Summary parents are managed from the parent summary's child selector.
+            if (existingSeries.Type != dbObj.SeriesType.Summary || model.ParentSeriesIds != null)
+            {
+                UpdateParentSeriesLinks(model, existingSeries);
+            }
 
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
+            // Recalculate with the scoring system just saved, not one cached before the edit.
+            _cache.Remove(ScoringService.SeriesSystemCacheKey(existingSeries.Id));
 
             if (!(existingSeries.ResultsLocked ?? false))
             {
@@ -1656,6 +1676,52 @@ namespace SailScores.Core.Services
             foreach (var addRace in racesToAdd)
             {
                 existingSeries.RaceSeries.Add(addRace);
+            }
+        }
+
+        private async Task ValidateChildSeriesLinksAsync(Series series)
+        {
+            var childIds = (series.ChildrenSeriesIds ?? []).Distinct().ToList();
+            if (childIds.Count == 0)
+            {
+                return;
+            }
+
+            var selected = await _dbContext.Series
+                .Where(s => s.ClubId == series.ClubId && childIds.Contains(s.Id))
+                .Select(s => new { s.Id, s.Type })
+                .ToListAsync().ConfigureAwait(false);
+            if (selected.Count != childIds.Count)
+            {
+                throw new InvalidOperationException("Every child series must belong to this club.");
+            }
+
+            var links = await _dbContext.SeriesToSeriesLinks
+                .Where(l => l.ParentSeries.ClubId == series.ClubId)
+                .Select(l => new { l.ParentSeriesId, l.ChildSeriesId })
+                .ToListAsync().ConfigureAwait(false);
+            var children = links.ToLookup(l => l.ParentSeriesId, l => l.ChildSeriesId);
+            var pending = new Stack<Guid>(childIds);
+            var visited = new HashSet<Guid>();
+            while (pending.TryPop(out var child))
+            {
+                if (child == series.Id)
+                {
+                    throw new InvalidOperationException("A summary series cannot contain itself, directly or indirectly.");
+                }
+                if (visited.Add(child))
+                {
+                    foreach (var descendant in children[child])
+                    {
+                        pending.Push(descendant);
+                    }
+                }
+            }
+            if (series.SummaryRollupMode == SummaryRollupMode.ChildRaces
+                && selected.Any(s => s.Type == dbObj.SeriesType.Summary))
+            {
+                throw new InvalidOperationException(
+                    "A summary containing other summaries must use their ranks or series scores.");
             }
         }
 
@@ -2069,7 +2135,7 @@ namespace SailScores.Core.Services
                 var seriesItem = series.FirstOrDefault(s => s.Id == item.SeriesId);
                 if (seriesItem != null && item.RecentFleet != null)
                 {
-                    seriesItem.Fleet = _mapper.Map<Model.Fleet>(item.RecentFleet);
+                    seriesItem.Fleet = item.RecentFleet.ToModelGraph();
                 }
             }
         }

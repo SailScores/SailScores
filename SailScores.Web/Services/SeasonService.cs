@@ -8,16 +8,13 @@ public class SeasonService : ISeasonService
 {
     private readonly Core.Services.ISeasonService _coreSeasonService;
     private readonly Core.Services.IScoringService _coreScoringService;
-    private readonly IMapper _mapper;
 
     public SeasonService(
         Core.Services.ISeasonService seasonService,
-        Core.Services.IScoringService scoringService,
-        IMapper mapper)
+        Core.Services.IScoringService scoringService)
     {
         _coreSeasonService = seasonService;
         _coreScoringService = scoringService;
-        _mapper = mapper;
     }
 
     public async Task Delete(Guid seasonId)

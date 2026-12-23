@@ -44,7 +44,7 @@ public class AppendixBWindsurfingCalculatorTests
                 or "DNF" or "RET" or "DSQ" or "DNE" or "NSC"),
             c => Assert.Equal("SER+", c.Formula));
         Assert.Equal(
-            new[] { "BFD", "DNE" },
+            new[] { "DNE" },
             system.ScoreCodes.Where(c => c.Discardable == false).Select(c => c.Name).Order());
     }
 

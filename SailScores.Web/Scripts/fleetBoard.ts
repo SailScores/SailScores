@@ -99,7 +99,7 @@ type WakeLockNavigator = Navigator & { wakeLock?: { request(type: "screen"): Pro
             const shown = Array.from(grid.children).filter(heat => (heat as HTMLElement).offsetParent !== null);
             const heats = Math.max(shown.length, 1);
             const lines = Math.max(1, ...shown.map(heat => heat.querySelectorAll("li").length));
-            const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
+            const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 8;
             const width = grid.clientWidth;
             // Below the grid: notes, the next race's heats; the page's own bottom padding.
             const below = Math.max(0, content.getBoundingClientRect().bottom - grid.getBoundingClientRect().bottom) + 12;

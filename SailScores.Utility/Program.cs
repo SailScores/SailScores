@@ -14,7 +14,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using SailScores.Core.Mapping;
 using System.Reflection;
-using AutoMapper;
 using SailScores.Api.Services;
 using SailScores.Core.Extensions;
 using System.Collections.Generic;
@@ -42,10 +41,6 @@ namespace SailScores.Utility
             services.AddTransient<IRestImporter, RestImporter>();
             services.AddTransient<ISailScoresApiClient, SailScoresApiClient>();
             services.AddSingleton<ISettings, ConsoleSettings>();
-            services.AddAutoMapper(
-                new[] {
-                    typeof(DbToModelMappingProfile).GetTypeInfo().Assembly
-                });
             _serviceProvider = services.BuildServiceProvider();
 
             int option = 0;

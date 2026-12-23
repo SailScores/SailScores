@@ -1,4 +1,4 @@
-using AutoMapper;
+using SailScores.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
@@ -14,23 +14,19 @@ namespace SailScores.Core.Services
     public class SeasonService : ISeasonService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
         public SeasonService(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task<IList<Season>> GetSeasons(Guid clubId)
         {
             var dbSeasons = _dbContext.Seasons.Where(s => s.ClubId == clubId)
                 .OrderByDescending(s => s.Start);
-            return _mapper.Map<List<Season>>(
-                await dbSeasons.ToListAsync()
-                .ConfigureAwait(false));
+            return (await dbSeasons.ToListAsync()
+                .ConfigureAwait(false)).ToModelGraph();
 
         }
 
@@ -44,7 +40,7 @@ namespace SailScores.Core.Services
 
         public async Task SaveNew(Season season)
         {
-            var dbSeason = _mapper.Map<Db.Season>(season);
+            var dbSeason = season.ToDb();
 
             dbSeason.Id = Guid.NewGuid();
             dbSeason.UrlName = UrlUtility.GetUrlName(season.Name);

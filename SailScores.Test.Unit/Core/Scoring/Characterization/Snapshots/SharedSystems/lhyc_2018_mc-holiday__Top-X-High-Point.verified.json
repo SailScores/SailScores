@@ -2,12 +2,11 @@
   "ScoringSystemName": "Top X High Point",
   "TotalHeader": "Total",
   "DiscardMethod": "RaceCountPattern",
-  "NumberOfDiscards": 0,
+  "NumberOfDiscards": 4,
   "NumberOfSailedRaces": 9,
   "IsPreliminary": false,
   "IsPercentSystem": true,
   "LowerScoreWins": false,
-  "PercentRequired": "0",
   "Columns": [
     "preDiscardTotal: Pre-Discard Total (Decimal, Hidden)",
     "participation: Participation (Percent, Hidden)"
@@ -28,436 +27,475 @@
       "Rank": 1,
       "Name": "CompGR",
       "SailNumber": "2169",
-      "Total": "502",
-      "PointsEarned": "502",
+      "Total": "500",
+      "TotalIncludingDiscards": "699",
+      "PointsEarned": "500",
       "Columns": {
-        "preDiscardTotal": "901"
+        "preDiscardTotal": "699"
       },
-      "Scores": "1:100/100 | 1:100/100 | 2:99/100 | 1:100/100 | 1:100/100 | SB 101/100 | 1:100/100 | 1:100/100 | SB 101/100"
+      "Scores": "1:100/100 | 1:100/100 | (2:99/100) | 1:100/100 | 1:100/100 | (SB 0/100) | 1:100/100 | (1:100/100) | (SB 0/100)"
     },
     {
       "Rank": 2,
-      "Name": "CompFJ3",
-      "SailNumber": "2144",
-      "Total": "497",
-      "PointsEarned": "497",
-      "Columns": {
-        "preDiscardTotal": "857"
-      },
-      "Scores": "2:99/100 | 14:88/100 | 8:93/100 | SB 101/100 | SB 101/100 | SB 101/100 | 13:88/100 | 6:95/100 | 10:91/100"
-    },
-    {
-      "Rank": 3,
-      "Name": "CompCB",
-      "SailNumber": "2644",
-      "Total": "497",
-      "PointsEarned": "497",
-      "Columns": {
-        "preDiscardTotal": "497"
-      },
-      "Scores": "RC 101/100 | RC 101/100 | 1:100/100 | DNC null | DNC null | DNC null | 6:95/100 | DNC null | 1:100/100"
-    },
-    {
-      "Rank": 4,
-      "Name": "CompNCRA",
-      "SailNumber": "2604",
-      "Total": "493",
-      "PointsEarned": "493",
-      "Columns": {
-        "preDiscardTotal": "772"
-      },
-      "Scores": "3:98/100 | 5:96/100 | 4:97/100 | 2:99/100 | 9:92/100 | DNC null | 10:91/100 | RC 101/100 | 3:98/100"
-    },
-    {
-      "Rank": 5,
-      "Name": "CompMB",
-      "SailNumber": "1894",
-      "Total": "490",
-      "PointsEarned": "490",
-      "Columns": {
-        "preDiscardTotal": "583"
-      },
-      "Scores": "5:96/100 | 3:98/100 | 7:94/100 | SB 101/100 | SB 101/100 | DNC null | DNC null | DNC null | 8:93/100"
-    },
-    {
-      "Rank": 6,
       "Name": "CompKJ2",
       "SailNumber": "1847",
       "Total": "489",
+      "TotalIncludingDiscards": "866",
       "PointsEarned": "489",
       "Columns": {
         "preDiscardTotal": "866"
       },
-      "Scores": "9:92/100 | 4:97/100 | 6:95/100 | 7:94/100 | 5:96/100 | 1:100/100 | 4:97/100 | 3:98/100 | 4:97/100"
+      "Scores": "(9:92/100) | 4:97/100 | (6:95/100) | (7:94/100) | (5:96/100) | 1:100/100 | 4:97/100 | 3:98/100 | 4:97/100"
     },
     {
-      "Rank": 7,
+      "Rank": 3,
+      "Name": "CompNCRA",
+      "SailNumber": "2604",
+      "Total": "488",
+      "TotalIncludingDiscards": "671",
+      "PointsEarned": "488",
+      "Columns": {
+        "preDiscardTotal": "671"
+      },
+      "Scores": "3:98/100 | 5:96/100 | 4:97/100 | 2:99/100 | (9:92/100) | (DNC 0) | (10:91/100) | (RC 0/100) | 3:98/100"
+    },
+    {
+      "Rank": 4,
       "Name": "CompGC",
       "SailNumber": "2539",
       "Total": "483",
+      "TotalIncludingDiscards": "575",
       "PointsEarned": "483",
       "Columns": {
         "preDiscardTotal": "575"
       },
-      "Scores": "7:94/100 | 8:94/100 | 9:92/100 | 4:97/100 | 2:99/100 | 2:99/100 | DNC null | DNC null | DNC null"
+      "Scores": "7:94/100 | 8:94/100 | (9:92/100) | 4:97/100 | 2:99/100 | 2:99/100 | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 8,
+      "Rank": 5,
       "Name": "CompFJ",
       "SailNumber": "2511",
       "Total": "483",
+      "TotalIncludingDiscards": "483",
       "PointsEarned": "483",
       "Columns": {
         "preDiscardTotal": "483"
       },
-      "Scores": "4:97/100 | 10:92/100 | DNC null | 3:98/100 | 3:98/100 | 3:98/100 | DNC null | DNC null | DNC null"
+      "Scores": "4:97/100 | 10:92/100 | (DNC 0) | 3:98/100 | 3:98/100 | 3:98/100 | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 9,
+      "Rank": 6,
       "Name": "CompMJ",
       "SailNumber": "2161",
       "Total": "477",
+      "TotalIncludingDiscards": "660",
       "PointsEarned": "477",
       "Columns": {
         "preDiscardTotal": "660"
       },
-      "Scores": "6:95/100 | 7:95/100 | DNC null | 6:95/100 | 7:94/100 | DNC null | 3:98/100 | 7:94/100 | 12:89/100"
+      "Scores": "6:95/100 | 7:95/100 | (DNC 0) | 6:95/100 | 7:94/100 | (DNC 0) | 3:98/100 | (7:94/100) | (12:89/100)"
     },
     {
-      "Rank": 10,
+      "Rank": 7,
       "Name": "CompAM",
       "SailNumber": "1935",
       "Total": "473",
+      "TotalIncludingDiscards": "826",
       "PointsEarned": "473",
       "Columns": {
         "preDiscardTotal": "826"
       },
-      "Scores": "13:89/100 | 15:87/100 | 5:96/100 | 9:92/100 | 4:97/100 | 6:95/100 | 11:90/100 | 8:93/100 | 14:87/100"
+      "Scores": "(13:89/100) | (15:87/100) | 5:96/100 | 9:92/100 | 4:97/100 | 6:95/100 | (11:90/100) | 8:93/100 | (14:87/100)"
     },
     {
-      "Rank": 11,
+      "Rank": 8,
+      "Name": "CompFJ3",
+      "SailNumber": "2144",
+      "Total": "466",
+      "TotalIncludingDiscards": "554",
+      "PointsEarned": "466",
+      "Columns": {
+        "preDiscardTotal": "554"
+      },
+      "Scores": "2:99/100 | 14:88/100 | 8:93/100 | (SB 0/100) | (SB 0/100) | (SB 0/100) | (13:88/100) | 6:95/100 | 10:91/100"
+    },
+    {
+      "Rank": 9,
       "Name": "CompWE",
       "SailNumber": "2652",
       "Total": "465",
+      "TotalIncludingDiscards": "465",
       "PointsEarned": "465",
       "Columns": {
         "preDiscardTotal": "465"
       },
-      "Scores": "15:87/100 | 9:93/100 | DNC null | DNC null | DNC null | DNC null | 2:99/100 | 5:96/100 | 11:90/100"
+      "Scores": "15:87/100 | 9:93/100 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0) | 2:99/100 | 5:96/100 | 11:90/100"
     },
     {
-      "Rank": 12,
+      "Rank": 10,
       "Name": "CompOC",
       "SailNumber": "2322",
       "Total": "464",
+      "TotalIncludingDiscards": "641",
       "PointsEarned": "464",
       "Columns": {
         "preDiscardTotal": "641"
       },
-      "Scores": "12:90/100 | 13:89/100 | DNC null | 10:91/100 | 6:95/100 | 7:94/100 | 7:94/100 | DNC null | 13:88/100"
+      "Scores": "12:90/100 | (13:89/100) | (DNC 0) | 10:91/100 | 6:95/100 | 7:94/100 | 7:94/100 | (DNC 0) | (13:88/100)"
     },
     {
-      "Rank": 13,
-      "Name": "CompBP",
-      "SailNumber": "1474",
-      "Total": "460",
-      "PointsEarned": "460",
-      "Columns": {
-        "preDiscardTotal": "460"
-      },
-      "Scores": "10:91/100 | 12:90/100 | DNC null | DNC null | 10:91/100 | DNC null | DNC null | DNE 87/100 | RC 101/100"
-    },
-    {
-      "Rank": 14,
+      "Rank": 11,
       "Name": "CompCC",
       "SailNumber": "TC55",
       "Total": "447",
+      "TotalIncludingDiscards": "447",
       "PointsEarned": "447",
       "Columns": {
         "preDiscardTotal": "447"
       },
-      "Scores": "DNC null | DNC null | DNC null | 13:88/100 | 11:90/100 | 4:97/100 | 12:89/100 | DNC null | 18:83/100"
+      "Scores": "(DNC 0) | (DNC 0) | (DNC 0) | 13:88/100 | 11:90/100 | 4:97/100 | 12:89/100 | (DNC 0) | 18:83/100"
     },
     {
-      "Rank": 15,
+      "Rank": 12,
       "Name": "CompJP",
       "SailNumber": "TC49",
       "Total": "438",
+      "TotalIncludingDiscards": "520",
       "PointsEarned": "438",
       "Columns": {
         "preDiscardTotal": "520"
       },
-      "Scores": "16:86/100 | 16:86/100 | DNC null | DNC null | DNC null | 11:90/100 | 15:86/100 | 11:90/100 | 19:82/100"
+      "Scores": "16:86/100 | 16:86/100 | (DNC 0) | (DNC 0) | (DNC 0) | 11:90/100 | 15:86/100 | 11:90/100 | (19:82/100)"
     },
     {
-      "Rank": 16,
-      "Name": "CompCA2",
-      "SailNumber": "1850",
-      "Total": "404",
-      "PointsEarned": "404",
+      "Rank": 13,
+      "Name": "CompMB",
+      "SailNumber": "1894",
+      "Total": "381",
+      "TotalIncludingDiscards": "381",
+      "PointsEarned": "381",
       "Columns": {
-        "preDiscardTotal": "404"
+        "preDiscardTotal": "381"
       },
-      "Scores": "GST 101/100 | GST 101/100 | DNC null | GST 101/100 | GST 101/100 | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "5:96/100 | 3:98/100 | 7:94/100 | SB 0/100 | (SB 0/100) | (DNC 0) | (DNC 0) | (DNC 0) | 8:93/100"
     },
     {
-      "Rank": 17,
-      "Name": "CompBJ2",
-      "SailNumber": "1687",
-      "Total": "402",
-      "PointsEarned": "402",
-      "Columns": {
-        "preDiscardTotal": "402"
-      },
-      "Scores": "DNC null | DNC null | DNC null | RC 101/100 | RC 101/100 | DNC null | RC 101/100 | DNC null | 2:99/100"
-    },
-    {
-      "Rank": 18,
-      "Name": "CompCJ3",
-      "SailNumber": "1933",
-      "Total": "391",
-      "PointsEarned": "391",
-      "Columns": {
-        "preDiscardTotal": "391"
-      },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | RC 101/100 | 5:96/100 | 2:99/100 | 6:95/100"
-    },
-    {
-      "Rank": 19,
+      "Rank": 14,
       "Name": "CompBJ3",
       "SailNumber": "1850",
       "Total": "376",
+      "TotalIncludingDiscards": "376",
       "PointsEarned": "376",
       "Columns": {
         "preDiscardTotal": "376"
       },
-      "Scores": "DNC null | DNC null | DNC null | 5:96/100 | DNC null | 5:96/100 | 9:92/100 | DNC null | 9:92/100"
+      "Scores": "DNC 0 | (DNC 0) | (DNC 0) | 5:96/100 | (DNC 0) | 5:96/100 | 9:92/100 | (DNC 0) | 9:92/100"
     },
     {
-      "Rank": 20,
-      "Name": "CompAAC",
-      "SailNumber": "1664",
-      "Total": "356",
-      "PointsEarned": "356",
+      "Rank": 15,
+      "Name": "CompBP",
+      "SailNumber": "1474",
+      "Total": "359",
+      "TotalIncludingDiscards": "359",
+      "PointsEarned": "359",
       "Columns": {
-        "preDiscardTotal": "356"
+        "preDiscardTotal": "359"
       },
-      "Scores": "DNC null | DNC null | DNC null | 16:85/100 | 12:89/100 | DNC null | SB 101/100 | DNC null | 20:81/100"
+      "Scores": "10:91/100 | 12:90/100 | DNC 0 | (DNC 0) | 10:91/100 | (DNC 0) | (DNC 0) | DNE 87/100 | (RC 0/100)"
     },
     {
-      "Rank": 21,
+      "Rank": 16,
       "Name": "CompBJ",
       "SailNumber": "TC08",
       "Total": "352",
+      "TotalIncludingDiscards": "352",
       "PointsEarned": "352",
       "Columns": {
         "preDiscardTotal": "352"
       },
-      "Scores": "DNC null | DNC null | 11:90/100 | 12:89/100 | DNC null | DNC null | 14:87/100 | DNC null | 15:86/100"
+      "Scores": "DNC 0 | (DNC 0) | 11:90/100 | 12:89/100 | (DNC 0) | (DNC 0) | 14:87/100 | (DNC 0) | 15:86/100"
     },
     {
-      "Rank": 22,
+      "Rank": 17,
+      "Name": "CompCB",
+      "SailNumber": "2644",
+      "Total": "295",
+      "TotalIncludingDiscards": "295",
+      "PointsEarned": "295",
+      "Columns": {
+        "preDiscardTotal": "295"
+      },
+      "Scores": "RC 0/100 | RC 0/100 | 1:100/100 | (DNC 0) | (DNC 0) | (DNC 0) | 6:95/100 | (DNC 0) | 1:100/100"
+    },
+    {
+      "Rank": 18,
       "Name": "CompND",
       "SailNumber": "TC25",
       "Total": "290",
+      "TotalIncludingDiscards": "290",
       "PointsEarned": "290",
       "Columns": {
         "preDiscardTotal": "290"
       },
-      "Scores": "8:93/100 | 2:99/100 | 3:98/100 | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "8:93/100 | 2:99/100 | 3:98/100 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 23,
+      "Rank": 19,
+      "Name": "CompCJ3",
+      "SailNumber": "1933",
+      "Total": "290",
+      "TotalIncludingDiscards": "290",
+      "PointsEarned": "290",
+      "Columns": {
+        "preDiscardTotal": "290"
+      },
+      "Scores": "DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (RC 0/100) | 5:96/100 | 2:99/100 | 6:95/100"
+    },
+    {
+      "Rank": 20,
       "Name": "CompSC",
       "SailNumber": "2091",
       "Total": "279",
+      "TotalIncludingDiscards": "279",
       "PointsEarned": "279",
       "Columns": {
         "preDiscardTotal": "279"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 8:93/100 | 9:92/100 | 7:94/100"
+      "Scores": "DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0) | 8:93/100 | 9:92/100 | 7:94/100"
     },
     {
-      "Rank": 24,
+      "Rank": 21,
       "Name": "CompTL",
       "SailNumber": "TC18",
       "Total": "261",
+      "TotalIncludingDiscards": "261",
       "PointsEarned": "261",
       "Columns": {
         "preDiscardTotal": "261"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | 8:93/100 | DNC null | 12:89/100 | DNF 79/100"
+      "Scores": "DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | 8:93/100 | (DNC 0) | 12:89/100 | DNF 79/100"
     },
     {
-      "Rank": 25,
+      "Rank": 22,
+      "Name": "CompAAC",
+      "SailNumber": "1664",
+      "Total": "255",
+      "TotalIncludingDiscards": "255",
+      "PointsEarned": "255",
+      "Columns": {
+        "preDiscardTotal": "255"
+      },
+      "Scores": "DNC 0 | DNC 0 | (DNC 0) | 16:85/100 | 12:89/100 | (DNC 0) | (SB 0/100) | (DNC 0) | 20:81/100"
+    },
+    {
+      "Rank": 23,
       "Name": "CompBK",
       "SailNumber": "TC36",
       "Total": "182",
+      "TotalIncludingDiscards": "182",
       "PointsEarned": "182",
       "Columns": {
         "preDiscardTotal": "182"
       },
-      "Scores": "DNC null | DNC null | DNC null | 11:90/100 | DNC null | 9:92/100 | DNC null | DNC null | DNC null"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | 11:90/100 | (DNC 0) | 9:92/100 | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 26,
+      "Rank": 24,
       "Name": "CompNB",
       "SailNumber": "2599",
       "Total": "179",
+      "TotalIncludingDiscards": "179",
       "PointsEarned": "179",
       "Columns": {
         "preDiscardTotal": "179"
       },
-      "Scores": "14:88/100 | 11:91/100 | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "14:88/100 | 11:91/100 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 27,
+      "Rank": 25,
       "Name": "CompNM",
       "SailNumber": "1337",
       "Total": "174",
+      "TotalIncludingDiscards": "174",
       "PointsEarned": "174",
       "Columns": {
         "preDiscardTotal": "174"
       },
-      "Scores": "DNC null | DNC null | DNC null | 15:86/100 | 13:88/100 | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | 15:86/100 | 13:88/100 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 28,
-      "Name": "CompGG",
-      "SailNumber": "TC16",
-      "Total": "101",
-      "PointsEarned": "101",
+      "Rank": 26,
+      "Name": "CompBJ2",
+      "SailNumber": "1687",
+      "Total": "99",
+      "TotalIncludingDiscards": "99",
+      "PointsEarned": "99",
       "Columns": {
-        "preDiscardTotal": "101"
+        "preDiscardTotal": "99"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | SB 101/100 | DNC null | DNC null"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | RC 0/100 | (RC 0/100) | (DNC 0) | (RC 0/100) | (DNC 0) | 2:99/100"
     },
     {
-      "Rank": 29,
+      "Rank": 27,
       "Name": "CompRJ3",
       "SailNumber": "TC10",
       "Total": "97",
+      "TotalIncludingDiscards": "97",
       "PointsEarned": "97",
       "Columns": {
         "preDiscardTotal": "97"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 4:97/100 | DNC null"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | 4:97/100 | (DNC 0)"
     },
     {
-      "Rank": 30,
+      "Rank": 28,
       "Name": "CompKA",
       "SailNumber": "TC67",
       "Total": "96",
+      "TotalIncludingDiscards": "96",
       "PointsEarned": "96",
       "Columns": {
         "preDiscardTotal": "96"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 5:96/100"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0) | 5:96/100"
     },
     {
-      "Rank": 31,
-      "Name": "CompSJ2",
-      "SailNumber": "TC37",
-      "Total": "93",
-      "PointsEarned": "93",
-      "Columns": {
-        "preDiscardTotal": "93"
-      },
-      "Scores": "DNC null | DNC null | DNC null | 8:93/100 | DNC null | DNC null | DNC null | DNC null | DNC null"
-    },
-    {
-      "Rank": 32,
+      "Rank": 29,
       "Name": "CompMKDB",
       "SailNumber": "2121",
       "Total": "93",
+      "TotalIncludingDiscards": "93",
       "PointsEarned": "93",
       "Columns": {
         "preDiscardTotal": "93"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | 8:93/100 | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | 8:93/100 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
+    },
+    {
+      "Rank": 30,
+      "Name": "CompSJ2",
+      "SailNumber": "TC37",
+      "Total": "93",
+      "TotalIncludingDiscards": "93",
+      "PointsEarned": "93",
+      "Columns": {
+        "preDiscardTotal": "93"
+      },
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | 8:93/100 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
+    },
+    {
+      "Rank": 31,
+      "Name": "CompWR",
+      "SailNumber": "TC70",
+      "Total": "91",
+      "TotalIncludingDiscards": "91",
+      "PointsEarned": "91",
+      "Columns": {
+        "preDiscardTotal": "91"
+      },
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | 10:91/100 | (DNC 0)"
+    },
+    {
+      "Rank": 32,
+      "Name": "CompPI",
+      "SailNumber": "TC11",
+      "Total": "91",
+      "TotalIncludingDiscards": "91",
+      "PointsEarned": "91",
+      "Columns": {
+        "preDiscardTotal": "91"
+      },
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | 10:91/100 | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
       "Rank": 33,
       "Name": "CompSX",
       "SailNumber": "TC??",
       "Total": "91",
+      "TotalIncludingDiscards": "91",
       "PointsEarned": "91",
       "Columns": {
         "preDiscardTotal": "91"
       },
-      "Scores": "DNC null | DNC null | 10:91/100 | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "DNC 0 | DNC 0 | 10:91/100 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
       "Rank": 34,
-      "Name": "CompPI",
-      "SailNumber": "TC11",
-      "Total": "91",
-      "PointsEarned": "91",
-      "Columns": {
-        "preDiscardTotal": "91"
-      },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | 10:91/100 | DNC null | DNC null | DNC null"
-    },
-    {
-      "Rank": 35,
-      "Name": "CompWR",
-      "SailNumber": "TC70",
-      "Total": "91",
-      "PointsEarned": "91",
-      "Columns": {
-        "preDiscardTotal": "91"
-      },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 10:91/100 | DNC null"
-    },
-    {
-      "Rank": 36,
       "Name": "CompAB",
       "SailNumber": "TC51",
       "Total": "87",
+      "TotalIncludingDiscards": "87",
       "PointsEarned": "87",
       "Columns": {
         "preDiscardTotal": "87"
       },
-      "Scores": "DNC null | DNC null | DNC null | 14:87/100 | DNC null | DNC null | DNC null | DNC null | DNC null"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | 14:87/100 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
     },
     {
-      "Rank": 37,
-      "Name": "CompAD",
-      "SailNumber": "1262",
-      "Total": "85",
-      "PointsEarned": "85",
-      "Columns": {
-        "preDiscardTotal": "85"
-      },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 16:85/100 | DNC null | DNC null"
-    },
-    {
-      "Rank": 38,
+      "Rank": 35,
       "Name": "CompLMSJ",
       "SailNumber": "1765",
       "Total": "85",
+      "TotalIncludingDiscards": "85",
       "PointsEarned": "85",
       "Columns": {
         "preDiscardTotal": "85"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 16:85/100"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0) | 16:85/100"
     },
     {
-      "Rank": 39,
+      "Rank": 36,
+      "Name": "CompAD",
+      "SailNumber": "1262",
+      "Total": "85",
+      "TotalIncludingDiscards": "85",
+      "PointsEarned": "85",
+      "Columns": {
+        "preDiscardTotal": "85"
+      },
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | 16:85/100 | (DNC 0) | (DNC 0)"
+    },
+    {
+      "Rank": 37,
       "Name": "CompMS",
       "SailNumber": "1280",
       "Total": "84",
+      "TotalIncludingDiscards": "84",
       "PointsEarned": "84",
       "Columns": {
         "preDiscardTotal": "84"
       },
-      "Scores": "DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | DNC null | 17:84/100"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0) | 17:84/100"
+    },
+    {
+      "Rank": 38,
+      "Name": "CompCA2",
+      "SailNumber": "1850",
+      "Total": "0",
+      "TotalIncludingDiscards": "0",
+      "PointsEarned": "0",
+      "Columns": {
+        "preDiscardTotal": "0"
+      },
+      "Scores": "GST 0/100 | GST 0/100 | DNC 0 | GST 0/100 | GST 0/100 | (DNC 0) | (DNC 0) | (DNC 0) | (DNC 0)"
+    },
+    {
+      "Rank": 38,
+      "Name": "CompGG",
+      "SailNumber": "TC16",
+      "Total": "0",
+      "TotalIncludingDiscards": "0",
+      "PointsEarned": "0",
+      "Columns": {
+        "preDiscardTotal": "0"
+      },
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | DNC 0 | DNC 0 | (DNC 0) | (SB 0/100) | (DNC 0) | (DNC 0)"
     }
   ],
   "CodesUsed": {
     "DNC": "No participation, no score.: Did not come to starting area",
-    "DNE": "One greater than # came to start.: Disqualification that is not excludable",
-    "DNF": "One greater than # came to start.: Started but did not finish",
+    "DNE": "1 place behind last place of the boats that came to starting area; not excludable: Disqualification that is not excludable",
+    "DNF": "1 place behind last place of the boats that came to starting area: Started but did not finish",
     "GST": "No participation, no score.: Did not come to starting area",
     "RC": "No participation, no score.: Did not come to starting area",
     "SB": "No participation, no score.: Did not come to starting area"

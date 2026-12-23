@@ -21,21 +21,18 @@ public class WhatIfController : Controller
     private readonly IWhatIfService _whatIfService;
     private readonly Core.Services.IClubService _clubService;
     private readonly IAuthorizationService _authService;
-    private readonly IMapper _mapper;
 
     public WhatIfController(
         ISeriesService seriesService,
         Core.Services.IClubService clubService,
         IAuthorizationService authService,
         IWhatIfService whatIfService,
-        UserManager<ApplicationUser> userManager,
-        IMapper mapper)
+        UserManager<ApplicationUser> userManager)
     {
         _seriesService = seriesService;
         _whatIfService = whatIfService;
         _clubService = clubService;
         _authService = authService;
-        _mapper = mapper;
     }
 
     [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]

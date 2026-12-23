@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Core.Model;
 using SailScores.Core.Services;
 using SailScores.Database;
@@ -13,15 +12,13 @@ namespace SailScores.Test.Unit.Core.Services;
 public class HandicapServiceTests
 {
     private readonly ISailScoresContext _context;
-    private readonly IMapper _mapper;
     private readonly HandicapService _service;
     private readonly Guid _clubId;
 
     public HandicapServiceTests()
     {
         _context = InMemoryContextBuilder.GetContext();
-        _mapper = MapperBuilder.GetSailScoresMapper();
-        _service = new HandicapService(_context, _mapper);
+        _service = new HandicapService(_context);
         _clubId = _context.Clubs.First().Id;
     }
 
@@ -104,6 +101,29 @@ public class HandicapServiceTests
 
         var inDb = _context.HandicapSystems.Single(h => h.Id == created.Id);
         Assert.Equal(baseSystem.Id, inDb.ParentSystemId);
+    }
+
+    [Fact]
+    public async Task SaveHandicapSystemAsync_ClubSystemWithPhrfTotFactors_SavesAndReadsFactors()
+    {
+        var clubSystem = new SailScores.Database.Entities.HandicapSystem
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            Name = "Club ToT",
+            SystemType = SailScores.Database.Entities.HandicapSystemType.PhrfToT
+        };
+        _context.HandicapSystems.Add(clubSystem);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var system = await _service.GetHandicapSystemAsync(clubSystem.Id);
+        system.PhrfTotA = 650m;
+        system.PhrfTotB = 550m;
+
+        await _service.SaveHandicapSystemAsync(system);
+
+        var saved = await _service.GetHandicapSystemAsync(clubSystem.Id);
+        Assert.Equal(650m, saved.PhrfTotA);
+        Assert.Equal(550m, saved.PhrfTotB);
     }
 
     [Fact]

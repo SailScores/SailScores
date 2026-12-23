@@ -1,20 +1,18 @@
 ﻿using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services;
 
 public class BoatClassService : IBoatClassService
 {
     private readonly Core.Services.IBoatClassService _coreBoatClassService;
-    private readonly IMapper _mapper;
 
     public BoatClassService(
-        Core.Services.IBoatClassService coreBoatClassService,
-        IMapper mapper)
+        Core.Services.IBoatClassService coreBoatClassService)
     {
         _coreBoatClassService = coreBoatClassService;
-        _mapper = mapper;
     }
 
     public Task Delete(Guid boatClassId)
@@ -30,7 +28,7 @@ public class BoatClassService : IBoatClassService
     public async Task<BoatClassDeleteViewModel> GetClassDeleteViewModel(Guid id)
     {
         var boatClass = await GetClass(id);
-        var vm = _mapper.Map<BoatClassDeleteViewModel>(boatClass);
+        var vm = boatClass.ToDeleteViewModel();
         var deletableInfo = await _coreBoatClassService.GetDeletableInfo(id);
         vm.IsDeletable = deletableInfo.IsDeletable;
         vm.PreventDeleteReason = deletableInfo.Reason;

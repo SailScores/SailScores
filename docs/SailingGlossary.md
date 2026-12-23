@@ -19,7 +19,11 @@ Understanding these terms prevents wrong data-model assumptions when working on 
 | **ScoringSystem** | The rules used to aggregate per-race scores into a series standing. Assigned at the series or club level; clubs can define custom systems inheriting from the site defaults. |
 | **Regatta** | A multi-fleet, multi-series event with a defined start and end date. Has its own series and fleet associations via `RegattaSeries` and `RegattaFleet` junction tables. Can have documents and announcements attached.|
 | **RaceSet** | *(Planned.)* A group of races that together make one result: one column in a series. Used by event formats such as HMS heats; see [Features-EventFormats.md](Features-EventFormats.md). Races in a standard series have no RaceSet. |
-| **Handicap** | A time or points adjustment applied to a competitor. SailScores does not currently supported automatic handicap application, but features towards this goal are being added. |
+| **Handicap** | A time adjustment applied to a competitor's elapsed time to give a corrected time; boats are then placed by corrected time. Clubs opt in to handicap scoring and pick a handicap system per series (or as a fleet or club default). See [Features-HandicapScoring.md](Features-HandicapScoring.md). |
+| **Handicap system** | The formula and set of ratings used to correct times: PHRF time-on-distance or time-on-time, Portsmouth, and others. Site-wide base systems are never edited; a club creates its own system from a base one. |
+| **Rating** | A boat's number in a handicap system (e.g. PHRF seconds per mile, or a Portsmouth number), with optional effective dates. Stored per competitor or per boat class. |
+| **A factor** | PHRF time-on-time: the numerator in `elapsed × A / (B + rating)`. Scales every corrected time equally, so it never changes the order. Set on the club's handicap system; 600 when blank. |
+| **B factor** | PHRF time-on-time: the number added to the rating in `elapsed × A / (B + rating)`. Changes how much time slower boats get, so it can change the order; race committees vary it with conditions. A default on the club's handicap system, overridden per race; 600 when blank. |
 
 ## Scoring systems
 

@@ -9,6 +9,9 @@ public class ScoreCellViewModel
     public FlatCalculatedScore Result { get; set; } 
     public bool IsPercentSystem { get; set; } 
     public bool LowerScoreWins { get; set; }
+    public bool DncCountsWhenNotDiscarded { get; set; }
+    public bool IsUncountedDnc => IsPercentSystem && !DncCountsWhenNotDiscarded && Result?.Code == "DNC"
+        && (!LowerScoreWins || (Result.ScoreValue ?? 0m) == 0m);
     public bool HighlightTopThree { get; set; } = true;
     public string CssClass { get; set; }
 

@@ -1,4 +1,3 @@
-using AutoMapper;
 using Moq;
 using SailScores.Core.Model;
 using SailScores.Core.Services.Interfaces;
@@ -18,7 +17,6 @@ public class CompetitorServiceTests
     private readonly Mock<SailScores.Core.Services.ICompetitorService> _coreCompetitorServiceMock;
     private readonly Mock<SailScores.Core.Services.IFleetService> _coreFleetServiceMock;
     private readonly Mock<ICompetitorFieldService> _coreCompetitorFieldServiceMock;
-    private readonly IMapper _mapper;
     private readonly CompetitorService _service;
 
     public CompetitorServiceTests()
@@ -27,14 +25,12 @@ public class CompetitorServiceTests
         _coreCompetitorServiceMock = new Mock<SailScores.Core.Services.ICompetitorService>();
         _coreFleetServiceMock = new Mock<SailScores.Core.Services.IFleetService>();
         _coreCompetitorFieldServiceMock = new Mock<ICompetitorFieldService>();
-        _mapper = Utilities.MapperBuilder.GetSailScoresMapper();
 
         _service = new CompetitorService(
             _coreClubServiceMock.Object,
             _coreCompetitorServiceMock.Object,
             _coreFleetServiceMock.Object,
-            _coreCompetitorFieldServiceMock.Object,
-            _mapper);
+            _coreCompetitorFieldServiceMock.Object);
     }
 
     [Fact]

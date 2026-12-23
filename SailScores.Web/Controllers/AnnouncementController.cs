@@ -18,7 +18,6 @@ public class AnnouncementController : Controller
     private readonly IAnnouncementService _announcementService;
     private readonly IAuthorizationService _authService;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly IMapper _mapper;
     private readonly IHtmlSanitizer _sanitizer;
     private readonly IRedirectHelper _redirectHelper;
 
@@ -28,7 +27,6 @@ public class AnnouncementController : Controller
         IAuthorizationService authService,
         UserManager<ApplicationUser> userManager,
         IHtmlSanitizer sanitizer,
-        IMapper mapper,
         IRedirectHelper redirectHelper)
     {
         _redirectHelper = redirectHelper;
@@ -37,7 +35,6 @@ public class AnnouncementController : Controller
         _authService = authService;
         _userManager = userManager;
         _sanitizer = sanitizer;
-        _mapper = mapper;
     }
 
     [Authorize(Policy = AuthorizationPolicies.SeriesScorekeeper)]

@@ -33,7 +33,7 @@ public class ShrsDivisionServiceTests
     public ShrsDivisionServiceTests()
     {
         _context = InMemoryContextBuilder.GetContext();
-        _raceSetService = new RaceSetService(_context, MapperBuilder.GetSailScoresMapper());
+        _raceSetService = new RaceSetService(_context);
         _series = _context.Series.Single(s => s.UrlName == "SeriesOne");
         _fleet = _context.Fleets.First(f => f.ClubId == _series.ClubId);
         _system = new ScoringSystem

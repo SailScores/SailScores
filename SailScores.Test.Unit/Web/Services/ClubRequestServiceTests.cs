@@ -1,4 +1,3 @@
-using AutoMapper;
 using Moq;
 using SailScores.Core.Model;
 using SailScores.Core.Model.Summary;
@@ -22,7 +21,6 @@ namespace SailScores.Test.Unit.Web.Services
         private readonly Mock<IEmailSender> _emailSenderMock;
         private readonly Mock<Microsoft.Extensions.Configuration.IConfiguration> _configurationMock;
         private readonly Mock<Microsoft.Extensions.Caching.Memory.IMemoryCache> _memoryCacheMock;
-        private readonly Mock<IMapper> _mapperMock;
         private readonly ClubRequestService _service;
 
         private readonly Guid _requestId = Guid.NewGuid();
@@ -38,7 +36,6 @@ namespace SailScores.Test.Unit.Web.Services
             _emailSenderMock = new Mock<IEmailSender>();
             _configurationMock = new Mock<Microsoft.Extensions.Configuration.IConfiguration>();
             _memoryCacheMock = new Mock<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
-            _mapperMock = new Mock<IMapper>();
 
             _service = new ClubRequestService(
                 _coreClubServiceMock.Object,
@@ -48,8 +45,7 @@ namespace SailScores.Test.Unit.Web.Services
                 new Mock<SailScores.Core.Services.Interfaces.ISeriesResultsTemplateService>().Object,
                 _emailSenderMock.Object,
                 _configurationMock.Object,
-                _memoryCacheMock.Object,
-                _mapperMock.Object);
+                _memoryCacheMock.Object);
         }
 
         [Theory]

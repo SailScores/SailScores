@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Controllers;
@@ -13,7 +14,6 @@ public class FleetController : Controller
 
     private readonly CoreServices.IClubService _clubService;
     private readonly IFleetService _fleetService;
-    private readonly IMapper _mapper;
     private readonly IAuthorizationService _authService;
     private readonly IRedirectHelper _redirectHelper;
 
@@ -21,14 +21,12 @@ public class FleetController : Controller
         CoreServices.IClubService clubService,
         IFleetService fleetService,
         IAuthorizationService authService,
-        IMapper mapper,
         IRedirectHelper redirectHelper)
     {
         _redirectHelper = redirectHelper;
         _clubService = clubService;
         _fleetService = fleetService;
         _authService = authService;
-        _mapper = mapper;
     }
 
     public async Task<ActionResult> Index(string clubInitials)
@@ -136,7 +134,7 @@ public class FleetController : Controller
             var vmOptions = await _fleetService.GetBlankFleetWithOptionsAsync(
                 clubInitials,
                 null);
-            var vm = _mapper.Map<FleetWithOptionsViewModel>(fleet);
+            var vm = fleet.ToWithOptionsViewModel();
             vm.CopyOptionsFrom(vmOptions);
 
             return View(vm);

@@ -1,4 +1,4 @@
-using AutoMapper;
+using SailScores.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
@@ -20,20 +20,17 @@ namespace SailScores.Core.Services
 
 
         private readonly ILogger _logger;
-        private readonly IMapper _mapper;
 
         public MergeService(
             ISailScoresContext dbContext,
             ICompetitorService competitorService,
             ISeriesService seriesService,
-            ILogger<IMergeService> logger,
-            IMapper mapper)
+            ILogger<IMergeService> logger)
         {
             _dbContext = dbContext;
             _competitorService = competitorService;
             _seriesService = seriesService;
             _logger = logger;
-            _mapper = mapper;
         }
 
         public async Task<int?> GetRaceCountFor(Guid competitorId)
@@ -60,8 +57,8 @@ namespace SailScores.Core.Services
                 .Where(s => raceDates.Any(r => r.HasValue && r.Value > s.Start && r.Value <= s.End))
                 .OrderBy(s => s.Start);
 
-            return _mapper.Map<IList<Season>>(await seasons.ToListAsync()
-                .ConfigureAwait(false));
+            return (await seasons.ToListAsync()
+                .ConfigureAwait(false)).ToModelGraph();
         }
 
         public async Task<IList<Competitor>> GetSourceOptionsFor(Guid targetCompetitorId)
@@ -77,8 +74,8 @@ namespace SailScores.Core.Services
                 && !(c.Scores.Any(s => targetRaceIds.Contains(s.RaceId))))
                 .OrderBy(c => c.Name);
 
-            return _mapper.Map<IList<Competitor>>(await sourceList.ToListAsync()
-                .ConfigureAwait(false));
+            return (await sourceList.ToListAsync()
+                .ConfigureAwait(false)).ToModelGraph();
 
         }
 

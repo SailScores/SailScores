@@ -7,6 +7,8 @@ using SailScores.Core.Services;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
 using System.ComponentModel;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 using IRaceService = SailScores.Web.Services.Interfaces.IRaceService;
 using IWeatherService = SailScores.Web.Services.Interfaces.IWeatherService;
 
@@ -24,7 +26,6 @@ public class RaceService : IRaceService
     private readonly Core.Services.IHandicapService _coreHandicapService;
     private readonly IWeatherService _weatherService;
     private readonly ISpeechService _speechService;
-    private readonly IMapper _mapper;
     private readonly ILogger<RaceService> _logger;
 
     public RaceService(
@@ -39,7 +40,6 @@ public class RaceService : IRaceService
 
         IWeatherService weatherService,
         ISpeechService speechService,
-        IMapper mapper,
         ILogger<RaceService> logger)
     {
         _coreClubService = clubService;
@@ -53,7 +53,6 @@ public class RaceService : IRaceService
 
         _weatherService = weatherService;
         _speechService = speechService;
-        _mapper = mapper;
         _logger = logger;
     }
 
@@ -453,6 +452,7 @@ public class RaceService : IRaceService
             UseAdvancedFeatures = club.UseAdvancedFeatures ?? false,
             EnableHandicapScoring = club.EnableHandicapScoring
         };
+        await AddPhrfTotBOptionsAsync(model);
 
         switch (club.DefaultRaceDateOffset)
         {
@@ -490,7 +490,7 @@ public class RaceService : IRaceService
 
         var regatta = await _coreRegattaService.GetRegattaAsync(regattaId.Value);
 
-        model.Regatta = _mapper.Map<RegattaSummaryViewModel>(regatta);
+        model.Regatta = regatta.ToSummaryViewModel();
         model.FleetOptions = regatta.Fleets;
         model.ScoreCodeOptions = await GetScoreCodeOptionsAsync(model.ClubId, regatta.ScoringSystemId);
         model.CompetitorOptions = regatta.Fleets?.FirstOrDefault()?.Competitors;
@@ -608,6 +608,7 @@ public class RaceService : IRaceService
        {
            var club = await _coreClubService.GetMinimalClub(raceWithOptions.ClubId);
            raceWithOptions.EnableHandicapScoring = club.EnableHandicapScoring;
+           await AddPhrfTotBOptionsAsync(raceWithOptions);
 
            if (raceWithOptions.RegattaId.HasValue)
            {
@@ -666,6 +667,23 @@ public class RaceService : IRaceService
 
        }
 
+    // The form asks for a PHRF Time-on-Time B when the club has a system that uses one. Series
+    // are chosen on the form, so the club's systems stand in for the race's.
+    private async Task AddPhrfTotBOptionsAsync(RaceWithOptionsViewModel model)
+    {
+        if (!model.EnableHandicapScoring)
+        {
+            return;
+        }
+
+        var phrfTotSystems = (await _coreHandicapService.GetHandicapSystemsAsync(model.ClubId)
+            ?? new List<HandicapSystem>())
+            .Where(h => h.SystemType == HandicapSystemType.PhrfToT)
+            .ToList();
+        model.ShowPhrfTotB = phrfTotSystems.Count > 0;
+        model.DefaultPhrfTotB = PhrfTotFactors.CommonDefaultB(phrfTotSystems);
+    }
+
     public async Task<RaceViewModel> GetSingleRaceDetailsAsync(string clubInitials, Guid id)
     {
 
@@ -674,7 +692,7 @@ public class RaceService : IRaceService
         {
             return null;
         }
-        var retRace = _mapper.Map<RaceViewModel>(coreRace);
+        var retRace = coreRace.ToViewModel();
         retRace.Scores = retRace.Scores
             .OrderBy(s => (s.Place == null || s.Place == 0) ? int.MaxValue : s.Place)
             .ThenBy(s => s.Code)
@@ -689,10 +707,12 @@ public class RaceService : IRaceService
         if (retRace.TrackTimes)
         {
             var handicapSystems = await _coreRaceService.GetRaceHandicapSystemsAsync(retRace.Id);
+            retRace.ShownPhrfTotB = PhrfTotFactors.ShownB(retRace.PhrfTotB, handicapSystems);
             if (handicapSystems.Count == 1)
             {
                 retRace.ShowCorrectedTime = true;
                 var handicapSystem = handicapSystems.Single();
+                var phrfTotFactors = PhrfTotFactors.For(handicapSystem, retRace.PhrfTotB);
                 IReadOnlyDictionary<(Guid competitorId, DateTime raceDate), decimal> lookup =
                     new Dictionary<(Guid competitorId, DateTime raceDate), decimal>();
 
@@ -737,7 +757,8 @@ public class RaceService : IRaceService
                             score.ElapsedTime.Value,
                             handicap.Value,
                             handicapSystem.SystemType,
-                            retRace.CourseDistance);
+                            retRace.CourseDistance,
+                            phrfTotFactors);
                     }
                     catch (InvalidOperationException ex)
                     {
@@ -766,7 +787,7 @@ public class RaceService : IRaceService
     {
         var regatta = await _coreRegattaService.GetRegattaForRace(retRace.Id);
 
-        return _mapper.Map<RegattaViewModel>(regatta);
+        return regatta.ToViewModel();
     }
 
     private static void CleanUpRaceTimes(RaceWithOptionsViewModel race)
@@ -841,7 +862,7 @@ public class RaceService : IRaceService
                         {
                             CompetitorId = competitor.Id,
                             Code = "DNC",
-                            Race = _mapper.Map<Race>(race)
+                            Race = race.ToModel()
                         });
                     }
                 }
@@ -877,7 +898,7 @@ public class RaceService : IRaceService
                     );
             }
         }
-        var raceDto = _mapper.Map<RaceDto>(race);
+        var raceDto = race.ToDto();
         if ((raceDto.SeriesIds?.Count ?? 0) != (race?.SeriesIds?.Count ?? 0))
         {
             raceDto.SeriesIds = race.SeriesIds;
@@ -897,7 +918,7 @@ public class RaceService : IRaceService
 
         var weather = _weatherService.GetStandardWeather(race.Weather);
 
-        raceDto.Weather = _mapper.Map<WeatherDto>(weather);
+        raceDto.Weather = weather.ToDto();
 
         var raceId = await _coreRaceService.SaveAsync(raceDto);
 
@@ -905,7 +926,7 @@ public class RaceService : IRaceService
         if (race.RegattaId.HasValue)
         {
             await _coreRegattaService.AddRaceToRegattaAsync(
-                _mapper.Map<Race>(race), race.RegattaId.Value, race.StageSeriesId);
+                race.ToModel(), race.RegattaId.Value, race.StageSeriesId);
         }
     }
 
@@ -1080,6 +1101,8 @@ public class RaceService : IRaceService
         race.WeatherIconOptions = blankRace.WeatherIconOptions;
         race.UseAdvancedFeatures = blankRace.UseAdvancedFeatures;
         race.EnableHandicapScoring = blankRace.EnableHandicapScoring;
+        race.ShowPhrfTotB = blankRace.ShowPhrfTotB;
+        race.DefaultPhrfTotB = blankRace.DefaultPhrfTotB;
         await AddCompetitorsToScoresAsync(race);
         await RestorePreviousRaceAsync(race);
 

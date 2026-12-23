@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Api.Dtos;
 using SailScores.Core.Model;
@@ -9,6 +8,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services;
@@ -17,7 +17,6 @@ public class CompetitorService : ICompetitorService
 {
     private readonly ISailScoresContext _dbContext;
     private readonly IForwarderService _forwarderService;
-    private readonly IMapper _mapper;
     private readonly IClubService _clubService;
     private readonly IConversionService _conversionService;
 
@@ -26,13 +25,11 @@ public class CompetitorService : ICompetitorService
     public CompetitorService(
         ISailScoresContext dbContext,
         IForwarderService forwarderService,
-        IMapper mapper,
         IClubService clubService,
         IConversionService conversionService)
     {
         _dbContext = dbContext;
         _forwarderService = forwarderService;
-        _mapper = mapper;
         _clubService = clubService;
         _conversionService = conversionService;
     }
@@ -76,7 +73,7 @@ public class CompetitorService : ICompetitorService
             .Include(c => c.BoatClass)
             .ToListAsync()
             .ConfigureAwait(false);
-        var modelList = _mapper.Map<List<Model.Competitor>>(list);
+        var modelList = list.ToModelGraph();
         modelList.Sort();
         return modelList;
     }
@@ -93,7 +90,7 @@ public class CompetitorService : ICompetitorService
                 .FirstOrDefaultAsync(c => c.Id == id)
                 .ConfigureAwait(false);
 
-        return _mapper.Map<Model.Competitor>(competitor);
+        return competitor.ToModelGraph();
     }
 
 
@@ -123,7 +120,7 @@ public class CompetitorService : ICompetitorService
                 .ConfigureAwait(false);
         }
 
-        return _mapper.Map<Competitor>(dbCompetitor);
+        return dbCompetitor.ToModelGraph();
     }
 
     public async Task<Competitor> GetCompetitorBySailNumberAsync(Guid clubId, string sailNumber)
@@ -137,7 +134,7 @@ public class CompetitorService : ICompetitorService
                     (c.IsActive ?? true))
                 .ConfigureAwait(false);
 
-        return _mapper.Map<Model.Competitor>(competitor);
+        return competitor.ToModelGraph();
     }
 
     public Task SaveAsync(Model.Competitor comp,
@@ -154,7 +151,7 @@ public class CompetitorService : ICompetitorService
     {
         ArgumentNullException.ThrowIfNull(comp);
 
-        return SaveInternalAsync(_mapper.Map<Model.Competitor>(comp), userName);
+        return SaveInternalAsync(comp.ToModel(), userName);
     }
 
     private async Task SaveInternalAsync(
@@ -179,7 +176,7 @@ public class CompetitorService : ICompetitorService
                 comp.Created = DateTime.UtcNow;
             }
 
-            dbObject = _mapper.Map<Db.Competitor>(comp);
+            dbObject = comp.ToDb();
             dbObject.ChangeHistory = new List<Db.CompetitorChange>();
             dbObject.ChangeHistory.Add(GetCompCreatedChange(userName));
             await _dbContext.Competitors.AddAsync(dbObject)
@@ -541,7 +538,7 @@ public class CompetitorService : ICompetitorService
         var returnList = new List<CompetitorSeasonStats>();
         foreach (var season in seasonSummaries.OrderByDescending(s => s.SeasonStart))
         {
-            returnList.Add(_mapper.Map<CompetitorSeasonStats>(season));
+            returnList.Add(season.ToModel());
         }
         return returnList;
     }
@@ -553,7 +550,7 @@ public class CompetitorService : ICompetitorService
 
         var stats = rawSummaries
             .OrderByDescending(s => s.SeasonStart)
-            .Select(s => _mapper.Map<CompetitorSeasonStats>(s))
+            .Select(s => s.ToModel())
             .ToList();
 
         var result = new CompetitorStatsResult { SeasonStats = stats };
@@ -630,8 +627,9 @@ public class CompetitorService : ICompetitorService
             competitorId,
             seasonUrlName)
             .ConfigureAwait(false);
-        return _mapper.Map<IList<PlaceCount>>(ranks
-            .OrderBy(r => r.Place ?? 100).ThenBy(r => r.Code));
+        return ranks
+            .OrderBy(r => r.Place ?? 100).ThenBy(r => r.Code)
+            .MapList(r => r.ToModel());
     }
 
 #pragma warning disable CA1054 // Uri parameters should not be strings
@@ -644,8 +642,9 @@ public class CompetitorService : ICompetitorService
             competitorId,
             seasonUrlName)
             .ConfigureAwait(false);
-        return _mapper.Map<IList<PlaceCount>>(ranks
-            .OrderBy(r => r.Place ?? 100).ThenBy(r => r.Code));
+        return ranks
+            .OrderBy(r => r.Place ?? 100).ThenBy(r => r.Code)
+            .MapList(r => r.ToModel());
     }
 
     public async Task<IDictionary<Guid, Tuple<DateTime?, DateTime?>>> GetCompetitorActiveDates2(Guid clubId)
@@ -725,7 +724,7 @@ public class CompetitorService : ICompetitorService
 
         }
 
-        var modelList = _mapper.Map<Dictionary<String, IEnumerable<Model.Competitor>>>(fleetCompList);
+        var modelList = fleetCompList;
 
         //sort the competitors in each fleet
         foreach (var key in modelList.Keys)

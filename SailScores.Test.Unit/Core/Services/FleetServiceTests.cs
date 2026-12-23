@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Core.Services;
 using SailScores.Database;
 using SailScores.Test.Unit.Utilities;
@@ -18,16 +17,13 @@ public class FleetServiceTests
 
     private readonly ISailScoresContext _context;
     private readonly Guid _clubId;
-    private readonly IMapper _mapper;
 
     public FleetServiceTests()
     {
         _context = InMemoryContextBuilder.GetContext();
         _clubId = _context.Clubs.First().Id;
-        _mapper = MapperBuilder.GetSailScoresMapper();
         _service = new FleetService(
-            _context,
-            _mapper);
+            _context);
     }
 
     [Fact]

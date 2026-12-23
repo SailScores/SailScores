@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -22,18 +23,15 @@ namespace SailScores.Web.Areas.Api.Controllers
         private readonly Core.Services.ISeriesService _service;
         private readonly Core.Services.ISeasonService _seasonService;
         private readonly IAuthorizationService _authService;
-        private readonly IMapper _mapper;
 
         public SeriesController(
             Core.Services.ISeriesService service,
             Core.Services.ISeasonService seasonService,
-            IAuthorizationService authService,
-            IMapper mapper)
+            IAuthorizationService authService)
         {
             _service = service;
             _seasonService = seasonService;
             _authService = authService;
-            _mapper = mapper;
         }
 
         [HttpGet]
@@ -57,7 +55,7 @@ namespace SailScores.Web.Areas.Api.Controllers
 
             return Ok(new SeriesListResult
             {
-                Series = _mapper.Map<List<SeriesDto>>(series),
+                Series = series.MapList(x => x.ToDto()),
                 NoSeasonForDate = noSeasonForDate,
                 NoSeriesForDate = noSeriesForDate
             });
@@ -68,7 +66,7 @@ namespace SailScores.Web.Areas.Api.Controllers
         {
             var c = await _service.GetOneSeriesAsync(Guid.Parse(identifier));
 
-            return _mapper.Map<SeriesDto>(c);
+            return c.ToDto();
         }
 
         [HttpPost]
@@ -78,7 +76,7 @@ namespace SailScores.Web.Areas.Api.Controllers
             {
                 return Unauthorized();
             }
-            var seriesBizObj = _mapper.Map<Series>(series);
+            var seriesBizObj = series.ToModel();
             await _service.SaveNewSeries(seriesBizObj);
             var savedSeries =
                 (await _service.GetAllSeriesAsync(series.ClubId, null, true, true))

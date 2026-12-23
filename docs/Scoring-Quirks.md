@@ -3,7 +3,9 @@
 Behavior of the current scoring calculators that looks odd, or is wrong, but that saved
 results depend on. Saved results are recalculated, so **changes to the calculators must
 keep the behavior defined here** until the maintainer approves changing it. Fixing one is a separate,
-reviewed change (see `FeaturePlans/Scoring-Calculator-Refactor-Plan.md`, "Follow-up work").
+reviewed change: it needs the maintainer's approval, a reviewed snapshot diff, and a note saying
+which saved results move (the corpus baseline in `Characterization/CorpusParityTests` shows which
+series).
 
 Each entry says where the behavior lives and what pins it in tests.
 
@@ -38,8 +40,8 @@ point). The penalty is a percentage of the DNF score, or of the fleet size, roun
 |---|---|
 | Every calculator not listed below (`PlacePlusPercentFormula`, `Rounding2025`) | to 0.1, away from zero |
 | Appendix A pre-2025 (`PlacePlusPercentFormula`, `RoundingPre2025`) | to a whole number, away from zero |
-| High point percentage (`HighPointPlacePlusPercentFormula`) | percentage of fleet size, to a whole number |
-| Cox-Sprague, Top X | no penalty: see "Coded results score one behind last" below |
+| High point percentage, Top X, Linear High Point (`HighPointPlacePlusPercentFormula`) | percentage of the boats at the start, to a whole number |
+| Cox-Sprague | no penalty: see "Coded results score one behind last" below |
 | VARC 2026 | no penalty: the base system scores SCP, DPI and ZFP as DNC (the club's answer, `docs/ScoringSystems/Varc2026.md`) |
 
 The low point penalty is capped at the DNF score.
@@ -47,18 +49,64 @@ The low point penalty is capped at the DNF score.
 - Pinned by: `AppendixACalculatorTests.CalculateResults_ZFP_*`, `AppendixAPre2025CalculatorTests`,
   `FormulaScenarioTests.PlacePlusPercent_*`, the club fixtures with ZFP/SCP.
 
-### Coded results score one behind last in Cox-Sprague and Top X - Likely bug
+DPI isn't a PLC% code in the shared systems since 2026-12-20: it scores `PLC+`, the place plus
+the penalty points the scorer enters (none: the place), capped at the DNF score; high point
+systems take the points off, no lower than the DNF score. Cox-Sprague never reaches it
+(see below). VARC 2026 keeps DPI as DNC.
 
-Cox-Sprague, Top X and VARC 2026 use `RacePoints/CodedResultsOneBehindLast` in place of the
+### Coded results score one behind last in Cox-Sprague - Likely bug
+
+Cox-Sprague and VARC 2026 use `RacePoints/CodedResultsOneBehindLast` in place of the
 race formulas: every coded result that came to the start, except TIE, scores one place
 behind the last starter (VARC: behind the boats racing). VARC's base system avoids the quirk
 for penalties by scoring them as DNC. So a ZFP or SCP doesn't keep its place or take a
 percentage penalty, and RET and DSQ score the same as each other. Their PLC% formula
 (`HighPointPlacePlusPercentFormula`) is never reached.
 
-- Pinned by: `HighPointScenarioTests.CoxSprague_PlacePlusPercent_ScoresOneBehindLast`,
-  `HighPointScenarioTests.TopX_PlacePlusPercent_ScoresOneBehindLast`.
+- Pinned by: `HighPointScenarioTests.CoxSprague_PlacePlusPercent_ScoresOneBehindLast`.
 - Status: We haven't been able to find an authoritative definition of how to handle coded scores for Cox-Sprague. Will continue to search for how clubs handle this. Current behavior is more likely correct for RET/DSQ-style codes; probably not for penalties that keep the finish (ZFP, SCP, DPI).
+
+### Boat counts give the points for a place in high point systems - INTENTIONAL
+
+In high point percentage, Linear High Point and Top X, FIN+, CTS+, STR+ and SER+ score the points for a
+place Formula Value places behind the last boat counted (`HighPointPlacesBehindFormula`).
+`FIN+ 1` is one place behind the last finisher. They used to score the count itself, as in low
+point, so in high point percentage a RET could beat the winner. Changed 2026-12-21 with approval;
+the only club code using one was VARC's "HPP A" (DNF and RET, `FIN+ 1`), and the Linear High Point
+base systems' RET (`CTS+ 1`) wasn't used by any published series. Their DNF was changed from
+`FIX 0` to `CTS+ 1` at the same time.
+
+- Finishers are the boats with a place whose code doesn't adjust other scores, as finishers'
+  points count them, not the codes marked Finished.
+- When nobody finishes, `FIN+ 1` scores as second place.
+- High point percentage scores no less than 0. Linear High Point has no such floor (nor do its
+  finishers); its small-fleet reduction and minimum score apply afterwards.
+- Linear High Point finishers score by the place entered, gaps included, so the last place is
+  the higher of the count and the last finisher's place.
+- PLC% and PLC+ can't score below DNF, so scoring DNF above 0 raises that floor (RRS 44.3(c)).
+- Cox-Sprague and VARC 2026 don't use race formulas for boats at the start (see "Coded
+  results score one behind last").
+- Pinned by: `HighPointPercentageFormulaTests`, `LinearHighPointFormulaTests`.
+
+### DNF can't be scored with PLC% or PLC+
+
+PLC% and PLC+ need the DNF score, so a DNF using one (itself, or by COD) would need its own.
+The score code pages refuse it (`DnfFormulaCheck`). If a system has one anyway, DNF scores the
+boats that came to the start + 1, or 0 in high point systems (`IDnfLimitedFormula`).
+
+- Pinned by: `DnfFormulaTests`.
+
+### Top X changed without keeping old results
+
+Changed 2026-12-21 with approval to change past results: a code that didn't come to the start
+scores its fixed value or 0 (an entered DNC scored 101, more than a win); the number of
+scores to count is the `ScoresToCount` setting, not `ParticipationPercent`
+(`Sql Utility Scripts/Top X and Linear High Point changes.sql` moves it); the other scores show
+as discards; codes that came to the start score by their formula, not all one place behind the
+last starter, so ZFP and SCP keep the place less a penalty; and the possible score is a win
+in that race.
+
+- Pinned by: `HighPointScenarioTests.TopX_*`.
 
 ### MAN without code points uses the place
 

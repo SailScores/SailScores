@@ -44,6 +44,10 @@ namespace SailScores.Api.Enumerations
         [Display(Name = "Team Racing (Appendix D)")]
         TeamRacingAppendixD = 20,
         [Display(Name = "SHRS 2026")]
-        Shrs2026 = 21
+        Shrs2026 = 21,
+        [Display(Name = "Linear High Point")]
+        LinearHighPoint = 22,
+        [Display(Name = "VARC Linear High Point")]
+        VarcLinearHighPoint = 23
     }
 }

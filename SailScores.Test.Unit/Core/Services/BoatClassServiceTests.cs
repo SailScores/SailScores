@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Mapping;
 using SailScores.Core.Model;
@@ -15,7 +14,6 @@ namespace SailScores.Test.Unit.Core.Services
     {
         private readonly BoatClass _fakeBoatClass;
         private readonly BoatClassService _service;
-        private readonly IMapper _mapper;
         private readonly ISailScoresContext _context;
 
 
@@ -29,12 +27,6 @@ namespace SailScores.Test.Unit.Core.Services
 
             _context = new SailScoresContext(options);
 
-            var config = new MapperConfiguration(opts =>
-            {
-                opts.AddProfile(new DbToModelMappingProfile());
-            });
-
-            _mapper = config.CreateMapper();
 
             _fakeBoatClass = new BoatClass
             {
@@ -42,13 +34,10 @@ namespace SailScores.Test.Unit.Core.Services
                 Name = "Fake BoatClass"
             };
 
-            _context.BoatClasses.Add(_mapper.Map<Database.Entities.BoatClass>(_fakeBoatClass));
+            _context.BoatClasses.Add(_fakeBoatClass.ToDb());
             _context.SaveChanges();
 
-            _service = new SailScores.Core.Services.BoatClassService(
-                _context,
-                _mapper
-                );
+            _service = new SailScores.Core.Services.BoatClassService(_context);
 
 
         }

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
 using SailScores.Core.Mapping;
 using SailScores.Core.Model;
 using SailScores.Core.Services;
@@ -16,18 +15,12 @@ namespace SailScores.Test.Unit.Core.Services;
 public class CompetitorFieldServiceTests
 {
     private readonly ISailScoresContext _context;
-    private readonly IMapper _mapper;
     private readonly ICompetitorFieldService _service;
 
     public CompetitorFieldServiceTests()
     {
         _context = InMemoryContextBuilder.GetContext();
-        var config = new MapperConfiguration(opts =>
-        {
-            opts.AddProfile(new DbToModelMappingProfile());
-        });
-        _mapper = config.CreateMapper();
-        _service = new CompetitorFieldService(_context, _mapper);
+        _service = new CompetitorFieldService(_context);
     }
 
     [Fact]
