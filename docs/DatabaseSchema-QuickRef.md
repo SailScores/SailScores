@@ -8,7 +8,7 @@ A fast lookup guide for the SailScores database schema.
 |-------|---------|-----------|
 | **Club** | Top-level organization | Id, Initials, Name |
 | **Season** | Time period containing series | Id, ClubId, Start, End |
-| **Series** | Collection of races scored together | Id, ClubId, SeasonId, Type, FleetId (regatta only) |
+| **Series** | Collection of races scored together | Id, ClubId, SeasonId, Type, FleetId (optional) |
 | **Races** | Individual race event | Id, ClubId, Date, FleetId, State |
 | **SeriesRace** | Links races to series | SeriesId, RaceId (junction) |
 | **RaceSets** | Starts scored as one result (HMS race of heats) | Id, SeriesId, Number; Races.RaceSetId |

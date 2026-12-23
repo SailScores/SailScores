@@ -42,7 +42,6 @@ namespace SailScores.Core.Model
         public IEnumerable<ScoreCodeGroup> InheritedScoreCodeGroups { get; set; }
 
         // This system's own value; null inherits from the parent.
-        // (Top X High Point uses it as the number of races to count.)
         [DisplayName("Participation Percent")]
         public Decimal? ParticipationPercent { get; set; }
 

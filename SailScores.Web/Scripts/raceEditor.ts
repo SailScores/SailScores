@@ -167,6 +167,7 @@ export function initialize() {
     $('#altSailNumberSaveButton').on('click', saveAlternativeSailNumber);
     $('#deleteConfirmed').click(deleteResult);
     bindDeleteConfirmationKeyboardHandling();
+    $('#clearResultsConfirmed').on('click', clearAllResults);
     $('#closefooter').click(hideScoreButtonFooter);
     $('#compform').submit(compCreateSubmit as any);
     racePicker = createRacePicker();
@@ -451,6 +452,17 @@ export function deleteResult() {
     racePicker?.refresh();
     updateStartNowVisibility();
     (<any>modal).modal("hide");
+}
+
+// Takes every result out of the list; saving stores the race without them.
+export function clearAllResults() {
+    isDirty = true;
+    (document.activeElement as HTMLElement | null)?.blur();
+    $('#results li[data-competitor-id]').remove();
+    calculatePlaces();
+    racePicker?.refresh();
+    updateStartNowVisibility();
+    (<any>$('#clearResultsConfirm')).modal('hide');
 }
 
 function bindDeleteConfirmationKeyboardHandling() {
@@ -824,7 +836,10 @@ export function calculatePlaces() {
         // show manual entry if needed
         let codepointsinput = item.getElementsByClassName("code-points")[0] as HTMLInputElement | undefined;
         if (shouldHaveManualEntry(item)) {
-            if (codepointsinput) codepointsinput.style.display = "";
+            if (codepointsinput) {
+                codepointsinput.style.display = "";
+                codepointsinput.placeholder = codePointsPlaceholder(item);
+            }
         } else {
             if (codepointsinput) {
                 codepointsinput.style.display = "none";
@@ -1106,8 +1121,9 @@ function decorateCompetitorButton(element: HTMLButtonElement, c: competitorDto, 
         button.append($('<span class="visually-hidden"></span>')
             .text(`, tied for a place moving up from ${from}`));
     } else if (expectedInHeat && heatContext) {
-        button.attr('title', `In ${heatContext.expectedFrom}`);
-        button.append($('<span class="visually-hidden"></span>').text(`, in ${heatContext.expectedFrom}`));
+        const hint = heatContext.expectedHint || `In ${heatContext.expectedFrom}`;
+        button.attr('title', hint);
+        button.append($('<span class="visually-hidden"></span>').text(`, ${hint.charAt(0).toLowerCase()}${hint.slice(1)}`));
     } else if (inPreviousRace) {
         const race = sameDayRaceNumber ? `race ${sameDayRaceNumber}` : 'another race today';
         button.attr('title', `In ${race}`);
@@ -1309,7 +1325,8 @@ function readHeatContext(): HeatContext | null {
         })),
         tieCodes: new Set(ids(data.tieCodes).map(c => c.toUpperCase())),
         expectedIds: new Set(ids(data.expectedIds)),
-        expectedFrom: data.expectedFrom ?? ''
+        expectedFrom: data.expectedFrom ?? '',
+        expectedHint: data.expectedHint ?? ''
     };
 }
 
@@ -1384,8 +1401,17 @@ function shouldHaveManualEntry(compListItem: HTMLLIElement): boolean {
     if (codeText === noCodeString) {
         return false;
     }
-    const fullCodeObj = scoreCodes.filter(s => s.name === codeText);
-    return (fullCodeObj[0]?.formula === "MAN");
+    const formula = scoreCodes.filter(s => s.name === codeText)[0]?.formula?.toUpperCase();
+    return formula === "MAN" || formula === penaltyPointsFormula;
+}
+
+// PLC+ (DPI): the place plus penalty points the scorer enters.
+const penaltyPointsFormula = "PLC+";
+
+function codePointsPlaceholder(compListItem: HTMLLIElement): string {
+    const codeText = (compListItem.getElementsByClassName("select-code")[0] as HTMLSelectElement)?.value;
+    const formula = scoreCodes.filter(s => s.name === codeText)[0]?.formula?.toUpperCase();
+    return formula === penaltyPointsFormula ? "penalty" : "place";
 }
 
 function clearWeatherFields() {

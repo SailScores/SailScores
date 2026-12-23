@@ -239,7 +239,9 @@ public class BackupService : IBackupService
             Name = hs.Name,
             SystemType = hs.SystemType,
             Description = hs.Description,
-            ParentSystemId = hs.ParentSystemId
+            ParentSystemId = hs.ParentSystemId,
+            PhrfTotA = hs.PhrfTotA,
+            PhrfTotB = hs.PhrfTotB
         }).ToList();
 
         // Competitor handicaps for this club's competitors
@@ -837,6 +839,7 @@ public class BackupService : IBackupService
                 StartTime = r.StartTime,
                 TrackTimes = r.TrackTimes,
                 CourseDistance = r.CourseDistance,
+                PhrfTotB = r.PhrfTotB,
                 RaceSetId = r.RaceSetId,
                 StartName = r.StartName,
                 StartRank = r.StartRank,
@@ -2118,7 +2121,9 @@ public class BackupService : IBackupService
                 ClubId = targetClubId,
                 Name = hs.Name,
                 SystemType = hs.SystemType,
-                Description = hs.Description
+                Description = hs.Description,
+                PhrfTotA = hs.PhrfTotA,
+                PhrfTotB = hs.PhrfTotB
             };
 
             if (hs.Name == backup.DefaultHandicapSystemName)
@@ -2465,7 +2470,8 @@ public class BackupService : IBackupService
             UpdatedBy = race.UpdatedBy,
             StartTime = race.StartTime,
             TrackTimes = race.TrackTimes,
-            CourseDistance = race.CourseDistance
+            CourseDistance = race.CourseDistance,
+            PhrfTotB = race.PhrfTotB
         };
 
         // A start whose RaceSet isn't in the backup restores as an ordinary race.

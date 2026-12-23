@@ -23,6 +23,7 @@ public sealed class FormulaSet
         // replaces it with twice its boats per team.
         new TeamRacePlusFormula(null),
         new PlacePlusPercentFormula(PlacePlusPercentFormula.Rounding2025),
+        new PlacePlusEnteredFormula(),
         new AverageFormula(AverageFormula.Ave, decimals: 1),
         new AverageFormula(AverageFormula.AveWhole, decimals: 0),
         new AverageNonDiscardedFormula(AverageNonDiscardedFormula.AveNonDiscarded, decimals: 1),
@@ -32,8 +33,21 @@ public sealed class FormulaSet
         new TieFormula(),
         new ScoreLikeFormula());
 
-    // High point systems (high point percentage, Cox-Sprague, Top X): PLC% takes points off.
-    public static readonly FormulaSet HighPoint = Standard.With(new HighPointPlacePlusPercentFormula());
+    // High point systems (high point percentage, Cox-Sprague, Top X): PLC% and PLC+ take points off.
+    public static readonly FormulaSet HighPoint = Standard.With(new HighPointPlacePlusPercentFormula(),
+        new HighPointPlacePlusEnteredFormula());
+
+    // High point percentage: the boat counts (FIN+, CTS+, STR+, SER+) also give the points for a
+    // place, since a count of boats could beat the finishers.
+    public static readonly FormulaSet HighPointPercentage =
+        HighPoint.With(HighPointPlacesBehindFormula.ForPercentage());
+
+    // Linear high point: the same, with the points each place loses.
+    public static FormulaSet LinearHighPoint(decimal pointStep) =>
+        HighPoint.With(HighPointPlacesBehindFormula.ForLinear(pointStep));
+
+    // Top X: the same, with its points for a place.
+    public static readonly FormulaSet TopX = HighPoint.With(HighPointPlacesBehindFormula.ForTopX());
 
     private readonly Dictionary<string, IScoreCodeFormula> _formulas;
 

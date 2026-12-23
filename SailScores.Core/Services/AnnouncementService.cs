@@ -1,11 +1,11 @@
-﻿using AutoMapper;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services
@@ -13,15 +13,12 @@ namespace SailScores.Core.Services
     public class AnnouncementService : IAnnouncementService
     {
         private readonly ISailScoresContext _dbContext;
-        private readonly IMapper _mapper;
 
 
         public AnnouncementService(
-            ISailScoresContext dbContext,
-            IMapper mapper)
+            ISailScoresContext dbContext)
         {
             _dbContext = dbContext;
-            _mapper = mapper;
         }
 
         public async Task Delete(Guid announcementId)
@@ -35,12 +32,12 @@ namespace SailScores.Core.Services
         public async Task<Announcement> Get(Guid announcementId)
         {
             var dbEntity = await _dbContext.Announcements.SingleAsync(a => a.Id == announcementId);
-            return _mapper.Map<Announcement>(dbEntity);
+            return dbEntity.ToModel();
         }
 
         public async Task SaveNew(Announcement announcement)
         {
-            var dbEntity = _mapper.Map<Db.Announcement>(announcement);
+            var dbEntity = announcement.ToDb();
             _dbContext.Announcements.Add(dbEntity);
             await _dbContext.SaveChangesAsync();
         }

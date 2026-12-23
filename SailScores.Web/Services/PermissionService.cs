@@ -14,8 +14,7 @@ public class PermissionService : IPermissionService
     public PermissionService(
         SailScores.Core.Services.IUserService userService,
         IAuthorizationService authService,
-        UserManager<ApplicationUser> userManager,
-        IMapper mapper
+        UserManager<ApplicationUser> userManager
     )
     {
         _userService = userService;

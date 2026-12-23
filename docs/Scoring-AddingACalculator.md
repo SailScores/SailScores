@@ -95,7 +95,7 @@ Until the calculator is registered (step 4), the local site can't score with the
   | RaceSets as columns (optional) | `RaceSets` | `Scoring/RaceSets/` | `RaceSetCombining` (HMS): each RaceSet's heats become one column first |
   | Race points | `RacePoints` | `Scoring/RacePoints/` | `LowPointPlaces.AppendixA`, `CoxSpraguePoints`, `TopXPoints` |
   | Coded results, instead of race formulas | `CodedResults` (optional) | `Scoring/RacePoints/` | `CodedResultsOneBehindLast` |
-  | Score code formulas | `Formulas`, `SeriesFormulas` | `Scoring/Formulas/` | `FormulaSet.Standard`, `FormulaSet.HighPoint` |
+  | Score code formulas | `Formulas`, `SeriesFormulas` | `Scoring/Formulas/` | `FormulaSet.Standard`, `FormulaSet.HighPoint`, `FormulaSet.HighPointPercentage`, `FormulaSet.LinearHighPoint(step)` |
   | Adjust scores after formulas | `Adjustments` (in order) | `Scoring/Adjustments/` | `CapAtDefaultScore`, `RaiseToDefaultScore`, `RacesNeedStartersEachDay` |
   | Discards | `Discards` (in order) | `Scoring/Discards/` | `WorstScoresByPattern`, `KeepBestScores`, `UncountedRacesOnly` |
   | Series totals | `Total` | `Scoring/Totals/` | `SumOfScores`, `LowPointAverage`, `Wawasee2026Totals` |

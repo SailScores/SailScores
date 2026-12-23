@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Moq;
@@ -120,7 +119,6 @@ namespace SailScores.Test.Unit.Core.Services
             return new SailScores.Core.Services.CompetitorService(
                 contextMock.Object,
                 new Mock<IForwarderService>().Object,
-                Utilities.MapperBuilder.GetSailScoresMapper(),
                 clubServiceMock.Object,
                 new Mock<IConversionService>().Object);
         }

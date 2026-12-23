@@ -1,6 +1,7 @@
 @using Microsoft.AspNetCore.Authentication
 @using Microsoft.AspNetCore.Identity
 @using SailScores.Identity.Entities
+@using SailScores.Web.Authorization
 @using SailScores.Web.Services
 @model SailScores.Web.Models.AccountViewModels.LoginViewModel
 @inject SignInManager<ApplicationUser> SignInManager
@@ -18,6 +19,10 @@
     <meta name="robots" content="noindex,nofollow" />
 }
 <h2>@ViewData["Title"]</h2>
+@if (TempData[ExternalLoginFailureHandler.ErrorMessageKey] is string errorMessage)
+{
+    <div class="alert alert-warning" role="alert">@errorMessage</div>
+}
 <div class="row">
     <div class="col-md-6 col-xl-4">
         <section>

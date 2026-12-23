@@ -19,6 +19,8 @@ public class ScoreCodeViewModel
     // SER+ - competitors in this series + FormulaValue
     // CTS+ - competitors who came to start + FormulaValue
     // STR+ - competitors who started (no code, or a code marked Started) + FormulaValue
+    // In high point percentage and linear high point systems, FIN+, SER+, CTS+ and STR+ score the points for a place
+    // FormulaValue places behind the last of those boats (HighPointPlacesBehindFormula)
     // AVE - average of all non-discarded races
     // AVE P - average of prior races only
     // AVE ND - average excluding discards
@@ -26,6 +28,7 @@ public class ScoreCodeViewModel
     // AVE W P - average of prior races only, rounded to whole number
     // AVE W ND - average excluding discards, rounded to whole number
     // PLC% - Place + xx% of DNF score (xx is stored FormulaValue)
+    // PLC+ - Place + the points the scorer entered (DPI), no more than the DNF score
     // MAN - allow scorer to enter score manually
     // TIE - Tied with previous finisher
     public string Formula { get; set; }

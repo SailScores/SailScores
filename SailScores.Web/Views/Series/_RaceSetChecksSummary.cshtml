@@ -1,0 +1,27 @@
+@model RaceSetChecksSummaryViewModel
+
+@* For scorekeepers: Verify's problems by race, and which races have notes. The full list is on
+   Races and heats. *@
+@{
+    var withProblems = Model.Races.Where(r => r.Checks.Any(c => c.IsProblem)).ToList();
+    var withNotes = Model.Races.Where(r => r.Checks.Any(c => !c.IsProblem)).Select(r => r.Title).ToList();
+    string Join(IList<string> names) => names.Count <= 1
+        ? names.FirstOrDefault() ?? ""
+        : $"{String.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+}
+<div class="@(withProblems.Count > 0 ? "alert alert-warning mt-3" : "small text-body-secondary mt-2")" role="@(withProblems.Count > 0 ? "alert" : null)">
+    @foreach (var race in withProblems)
+    {
+        <div class="fw-bold">@race.Title</div>
+        <partial name="_RaceSetChecks" model="@race.Checks.Where(c => c.IsProblem).ToList()" />
+    }
+    <div class="small @(withProblems.Count > 0 ? "mt-1" : "")">
+        @if (withNotes.Count > 0)
+        {
+            <span class="fas fa-info-circle" aria-hidden="true"></span>
+            @:Notes on @Join(withNotes).
+        }
+        <a asp-controller="RaceSet" asp-action="Index" asp-route-seriesId="@Model.SeriesId">Races and heats</a>.
+        Only scorekeepers see this.
+    </div>
+</div>

@@ -17,8 +17,10 @@ software that: 1) has a modern interface, 2) supports mobile devices, 3) is inex
  - Accurate Appendix A results, including proper rounding and tie-breaking.
  - Supports [large series][2] as well as one evening events.
  - Various niceties for scoring, like automatic weather, but not at the expense of ease-of-use.
- - Additional scoring system options. Systems based on [High Point Percentage][4] and
-   [Appendix A][3] are currently supported, with options for custom calculations and score codes.
+ - Additional scoring system options: [Appendix A][3], Appendix B and PWA windsurfing, [High Point
+   Percentage][4], Cox-Sprague, Top X, Linear High Point, Low Point Average and some club systems,
+   with options for custom calculations and score codes. Handicap scoring, heat racing (HMS and
+   SHRS) and team racing (Appendix D).
  - An open REST API: client software can use the public, straightforward API.
  - Stats for competitors and clubs.
 
@@ -32,6 +34,7 @@ software that: 1) has a modern interface, 2) supports mobile devices, 3) is inex
 ### Getting Started with development
 
 [docs/Development.md][5] has instructions for getting started with development with Visual Studio.
+[docs/README.md](docs/README.md) lists the rest of the developer documentation.
 
 ### License
 

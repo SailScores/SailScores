@@ -19,12 +19,15 @@ namespace SailScores.Core.Model
         // SER+ - competitors in this series + FormulaValue
         // CTS+ - competitors who came to start + FormulaValue
         // STR+ - competitors who started (no code, or a code marked Started) + FormulaValue
+        // In high point percentage and linear high point systems, FIN+, SER+, CTS+ and STR+ score the points for a place
+        // FormulaValue places behind the last of those boats (HighPointPlacesBehindFormula)
         // HEAT+, HEAT+ LOW, EVT+ - boat counts from the score's heat in a RaceSet + FormulaValue
         //   (Scoring/Formulas/HeatPlusFormulas.cs)
         // AVE - average of all non-average races
         // AVE ND - average of all non-discarded races
         // AVE P - average of prior races
         // PLC% - Place + xx% of DNF score (xx is stored FormulaValue)
+        // PLC+ - Place + the points the scorer entered (DPI), no more than the DNF score
         // MAN - allow scorer to enter score manually
         // FIX - always use the value supplied in FormulaValue for this result
         // TIE - Tied with previous finisher

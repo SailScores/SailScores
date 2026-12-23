@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using SailScores.Core.Services;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
-using AutoMapper;
 
 namespace SailScores.Web.Services;
 
@@ -13,16 +12,13 @@ public class ReportService : Interfaces.IReportService
     {
         private readonly CoreServices.IReportService _coreReportService;
         private readonly CoreServices.IClubService _clubService;
-        private readonly IMapper _mapper;
 
         public ReportService(
             CoreServices.IReportService coreReportService,
-            CoreServices.IClubService clubService,
-            IMapper mapper)
+            CoreServices.IClubService clubService)
         {
             _coreReportService = coreReportService;
             _clubService = clubService;
-            _mapper = mapper;
         }
 
         public async Task<WindAnalysisViewModel> GetWindAnalysisAsync(

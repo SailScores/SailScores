@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
@@ -6,20 +5,18 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
 using SailScores.Core.Model;
+using SailScores.Core.Mapping;
 
 namespace SailScores.Core.Services;
 
 public class SystemAlertService : ISystemAlertService
 {
     private readonly ISailScoresContext _dbContext;
-    private readonly IMapper _mapper;
 
     public SystemAlertService(
-        ISailScoresContext dbContext,
-        IMapper mapper)
+        ISailScoresContext dbContext)
     {
         _dbContext = dbContext;
-        _mapper = mapper;
     }
 
     public async Task<IEnumerable<SystemAlert>> GetActiveAlertsAsync()
@@ -38,6 +35,6 @@ public class SystemAlertService : ISystemAlertService
             }
         }
 
-        return _mapper.Map<IEnumerable<SystemAlert>>(dbAlerts);
+        return dbAlerts.MapList(a => a.ToModel());
     }
 }

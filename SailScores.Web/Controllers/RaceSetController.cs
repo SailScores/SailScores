@@ -49,7 +49,7 @@ public class RaceSetController : Controller
         {
             model.CanEdit = await _authService.CanUserEdit(User, clubInitials);
         }
-        if (model.CanEdit && model.CanMakeFinal)
+        if (model.CanEdit)
         {
             model.Checks = await _pageService.GetChecksAsync(clubInitials, model.SeriesId, id);
         }

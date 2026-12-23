@@ -403,6 +403,9 @@ public class RaceSetScorerTests
     // Only the race's scores are asked for.
     private sealed class RaceScoresHost(IReadOnlyList<Score> scores) : IFormulaHost
     {
+        public bool PlacesAreAsEntered => throw new NotSupportedException();
+        public bool AdjustsOtherScores(Score score) => throw new NotSupportedException();
+
         public IEnumerable<Score> RaceScores(Race race, SeriesResults series) => scores;
         public IScoreCodeFormula FormulaFor(string codeName) => throw new NotSupportedException();
         public bool CountsAsFinished(Score score) => throw new NotSupportedException();

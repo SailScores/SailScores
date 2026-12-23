@@ -1,4 +1,3 @@
-
 # Development of SailScores
 
 ## Overview
@@ -44,7 +43,7 @@ To use a blank database, click the "Apply Migrations" button to create and updat
 
 ### Starter Database
 
-Microsoft provides a [good example](https://docs.microsoft.com/en-us/sql/linux/tutorial-restore-backup-in-sql-server-container?view=sql-server-ver15) of how to restore a database to a SQL docker container. Based on that article, the [starter.bak file](https://github.com/SailScores/SailScores/main/Sql%20Utility%20Scripts/starter.bak) can be used to create a database with test and real club data.
+Microsoft provides a [good example](https://docs.microsoft.com/en-us/sql/linux/tutorial-restore-backup-in-sql-server-container?view=sql-server-ver15) of how to restore a database to a SQL docker container. Based on that article, the [starter.bak file](https://github.com/SailScores/SailScores/raw/main/Sql%20Utility%20Scripts/starter.bak) can be used to create a database with test and real club data.
 
 1. If you haven't already, create a container running SQL server:
 
@@ -66,7 +65,7 @@ Microsoft provides a [good example](https://docs.microsoft.com/en-us/sql/linux/t
 
 4. Switch to the sql utility directory in the repository or download another copy of the sample data backup.
 
-        curl -OutFile "starter.bak" "https://github.com/SailScores/SailScores/main/Sql%20Utility%20Scripts/starter.bak"
+        curl -OutFile "starter.bak" "https://github.com/SailScores/SailScores/raw/main/Sql%20Utility%20Scripts/starter.bak"
 
 5. Use docker commands to copy this .bak file to the container directory created above:
 

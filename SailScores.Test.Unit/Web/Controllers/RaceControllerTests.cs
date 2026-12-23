@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -56,7 +55,6 @@ public class RaceControllerTests
             Mock.Of<IAdminTipService>(),
             _userManagerMock.Object,
             Mock.Of<ISpeechService>(),
-            Mock.Of<IMapper>(),
             new RedirectHelper(new AppSettingsService(configuration)),
             Mock.Of<ILogger<RaceController>>(),
             _raceSetPageServiceMock.Object,

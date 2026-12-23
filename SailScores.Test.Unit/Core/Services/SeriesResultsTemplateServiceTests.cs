@@ -23,7 +23,7 @@ public class SeriesResultsTemplateServiceTests
     public SeriesResultsTemplateServiceTests()
     {
         _context = InMemoryContextBuilder.GetContext();
-        _service = new SeriesResultsTemplateService(_context, MapperBuilder.GetSailScoresMapper());
+        _service = new SeriesResultsTemplateService(_context);
         _clubId = _context.Clubs.First().Id;
 
         var otherClub = new Db.Club { Id = Guid.NewGuid(), Name = "Other Club", Initials = "OTHER" };

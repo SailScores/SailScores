@@ -1,4 +1,4 @@
-using AutoMapper;
+using SailScores.Core.Mapping;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
 using SailScores.Core.Model;
@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Web.Mapping;
 using Xunit;
 
 namespace SailScores.Test.Unit.Core.Services
@@ -17,7 +18,6 @@ namespace SailScores.Test.Unit.Core.Services
     public class ClubServiceTests
     {
         private readonly ClubService _service;
-        private readonly IMapper _mapper;
         private readonly ISailScoresContext _context;
         private readonly Guid _clubId;
         private readonly string _clubInitials;
@@ -30,7 +30,6 @@ namespace SailScores.Test.Unit.Core.Services
             _clubId = _context.Clubs.First().Id;
             _clubInitials = _context.Clubs.First().Initials;
             _realCache = new MemoryCache(new MemoryCacheOptions());
-            _mapper = MapperBuilder.GetSailScoresMapper();
             
             _mockScoringService = new Mock<IScoringService>();
             _mockScoringService
@@ -46,7 +45,6 @@ namespace SailScores.Test.Unit.Core.Services
                 _context,
                 _realCache,
                 _mockScoringService.Object,
-                _mapper,
                 mockTemplateService.Object
                 );
         }
@@ -486,7 +484,7 @@ namespace SailScores.Test.Unit.Core.Services
         [Fact]
         public async Task UpdateClub_LinkPreviewSettingTurnedOff_SavesIt()
         {
-            var club = _mapper.Map<Club>(_context.Clubs.First(c => c.Id == _clubId));
+            var club = _context.Clubs.First(c => c.Id == _clubId).ToModelGraph();
             Assert.True(club.ShowResultsInLinkPreviews);
             club.ShowResultsInLinkPreviews = false;
 
@@ -498,12 +496,11 @@ namespace SailScores.Test.Unit.Core.Services
         [Fact]
         public void AdminEditMaps_LinkPreviewSettingOff_CarriesItThroughTheForm()
         {
-            var vm = _mapper.Map<SailScores.Web.Models.SailScores.AdminViewModel>(
-                new Club { ShowResultsInLinkPreviews = false });
-            var editVm = _mapper.Map<SailScores.Web.Models.SailScores.AdminEditViewModel>(vm);
+            var vm = new Club { ShowResultsInLinkPreviews = false }.ToAdminViewModel();
+            var editVm = vm.ToEditViewModel();
 
             Assert.False(editVm.ShowResultsInLinkPreviews);
-            Assert.False(_mapper.Map<Club>(editVm).ShowResultsInLinkPreviews);
+            Assert.False(editVm.ToModel().ShowResultsInLinkPreviews);
         }
 
         [Fact]

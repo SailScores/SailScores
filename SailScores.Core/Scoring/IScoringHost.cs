@@ -12,9 +12,6 @@ public interface IScoringHost : IFormulaHost
 
     ScoreCode GetScoreCode(string codeName);
 
-    // A code that moves the boats behind up a place (DSQ, DNF...): not counted as ahead.
-    bool AdjustsOtherScores(Score score);
-
     bool CountsAsParticipation(Score score);
 
     bool IsIncludedInAverage(Score score);

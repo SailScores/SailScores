@@ -7,7 +7,6 @@
   "IsPreliminary": false,
   "IsPercentSystem": true,
   "LowerScoreWins": false,
-  "PercentRequired": "0",
   "Columns": [
     "preDiscardTotal: Pre-Discard Total (Decimal, Hidden)",
     "participation: Participation (Percent, Hidden)"
@@ -25,66 +24,72 @@
       "Name": "CompMS",
       "SailNumber": "1280",
       "Total": "493",
+      "TotalIncludingDiscards": "493",
       "PointsEarned": "493",
       "Columns": {
         "preDiscardTotal": "493"
       },
-      "Scores": "1:98/100 | 2:99/100 | 1:100/100 | 1:98/100 | 1:98/100"
+      "Scores": "1:98/98 | 2:99/100 | 1:100/100 | 1:98/98 | 1:98/98"
     },
     {
       "Rank": 2,
       "Name": "CompJP",
       "SailNumber": "TC49",
       "Total": "483",
+      "TotalIncludingDiscards": "483",
       "PointsEarned": "483",
       "Columns": {
         "preDiscardTotal": "483"
       },
-      "Scores": "3:96/100 | 3:98/100 | 4:97/100 | 3:96/100 | 3:96/100"
+      "Scores": "3:96/98 | 3:98/100 | 4:97/100 | 3:96/98 | 3:96/98"
     },
     {
       "Rank": 3,
-      "Name": "CompAM",
-      "SailNumber": "1935",
-      "Total": "397",
-      "PointsEarned": "397",
-      "Columns": {
-        "preDiscardTotal": "397"
-      },
-      "Scores": "DNC null | 1:100/100 | 2:99/100 | SB 99/100 | SB 99/100"
-    },
-    {
-      "Rank": 4,
       "Name": "CompOC",
       "SailNumber": "2322",
       "Total": "289",
+      "TotalIncludingDiscards": "289",
       "PointsEarned": "289",
       "Columns": {
         "preDiscardTotal": "289"
       },
-      "Scores": "2:97/100 | 5:96/100 | 5:96/100 | DNC null | DNC null"
+      "Scores": "2:97/98 | 5:96/100 | 5:96/100 | DNC 0 | DNC 0"
+    },
+    {
+      "Rank": 4,
+      "Name": "CompAM",
+      "SailNumber": "1935",
+      "Total": "199",
+      "TotalIncludingDiscards": "199",
+      "PointsEarned": "199",
+      "Columns": {
+        "preDiscardTotal": "199"
+      },
+      "Scores": "DNC 0 | 1:100/100 | 2:99/100 | SB 0/98 | SB 0/98"
     },
     {
       "Rank": 5,
       "Name": "CompLMSJ",
       "SailNumber": "1765",
       "Total": "195",
+      "TotalIncludingDiscards": "195",
       "PointsEarned": "195",
       "Columns": {
         "preDiscardTotal": "195"
       },
-      "Scores": "DNC null | 4:97/100 | 3:98/100 | DNC null | DNC null"
+      "Scores": "DNC 0 | 4:97/100 | 3:98/100 | DNC 0 | DNC 0"
     },
     {
       "Rank": 6,
       "Name": "CompGC",
       "SailNumber": "2539",
       "Total": "194",
+      "TotalIncludingDiscards": "194",
       "PointsEarned": "194",
       "Columns": {
         "preDiscardTotal": "194"
       },
-      "Scores": "DNC null | DNC null | DNC null | 2:97/100 | TIE 97/100"
+      "Scores": "DNC 0 | DNC 0 | DNC 0 | 2:97/98 | TIE 97/98"
     }
   ],
   "CodesUsed": {

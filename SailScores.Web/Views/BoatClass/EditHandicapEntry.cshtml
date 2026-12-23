@@ -31,7 +31,7 @@
 
             <div class="mb-3">
                 <label asp-for="Value" class="control-label"></label>
-                <input asp-for="Value" class="form-control" type="number" step="any" />
+                <input asp-for="Value" asp-format="{0:0.######}" class="form-control" type="number" step="any" />
                 <span asp-validation-for="Value" class="text-danger"></span>
             </div>
 

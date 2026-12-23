@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using SailScores.Core.Mapping;
@@ -20,7 +19,6 @@ namespace SailScores.Test.Unit.Core.Services;
 /// </summary>
 public class SeriesServiceFleetFilteringTests
 {
-    private readonly IMapper _mapper;
     private readonly ISailScoresContext _context;
     private readonly SeriesService _service;
     private readonly IScoringCalculatorFactory _scoringCalculatorFactory;
@@ -37,17 +35,12 @@ public class SeriesServiceFleetFilteringTests
         _boatClassId = _context.BoatClasses.First().Id;
         _season = _context.Seasons.First();
 
-        var config = new MapperConfiguration(opts =>
-        {
-            opts.AddProfile(new DbToModelMappingProfile());
-        });
-        _mapper = config.CreateMapper();
 
         // Use real scoring calculator factory and service (not mocked)
         _scoringCalculatorFactory = new ScoringCalculatorFactory(_context, _cache);
-        var scoringService = new ScoringService(_context, _cache, _mapper);
+        var scoringService = new ScoringService(_context, _cache);
 
-        var dbObjectBuilder = new DbObjectBuilder(_context, _mapper);
+        var dbObjectBuilder = new DbObjectBuilder(_context);
         var mockForwarderService = new Moq.Mock<IForwarderService>();
         var mockConversionService = new Moq.Mock<IConversionService>();
         var mockIndexNowService = new Moq.Mock<IIndexNowService>();
@@ -61,7 +54,6 @@ public class SeriesServiceFleetFilteringTests
             dbObjectBuilder,
             _context,
             _cache,
-            _mapper,
             mockIndexNowService.Object
         );
     }

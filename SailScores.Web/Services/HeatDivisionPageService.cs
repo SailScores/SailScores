@@ -93,6 +93,28 @@ public class HeatDivisionPageService : IHeatDivisionPageService
             plan = await _divisionService.ProposeAsync(series.Id, Choices(query, fleetId, plan));
         }
 
+        // Re-dividing opens on the heats as confirmed, with the choices they were made with;
+        // the choices form divides again.
+        var saved = IsFirstOpen(query) ? await SavedDivisionAsync(plan.TargetRaceSetId) : null;
+        if (saved != null)
+        {
+            var inHeats = saved.Heats.SelectMany(h => h).ToHashSet();
+            query = new HeatDivisionQuery
+            {
+                FleetId = query.FleetId,
+                Heats = saved.Heats.Count,
+                Schedule = saved.Settings?.PromoteCount is int promote
+                    ? plan.ScheduleOptions.Cast<HmsSchedule?>().FirstOrDefault(s => HmsSchedules.PromoteCount(s.Value) == promote)
+                    : null,
+                WithdrawChosen = plan.WithdrawalCandidates.Count > 0,
+                Withdraw = saved.Withdrawn.Where(plan.WithdrawalCandidates.Contains).ToList(),
+                Returning = plan.Withdrawn.Where(inHeats.Contains).ToList()
+            };
+            model.Query = query;
+            model.ShowsSaved = true;
+            plan = await _divisionService.ProposeAsync(series.Id, Choices(query, fleetId, plan));
+        }
+
         var boats = new BoatViews(await KnownBoatsAsync(clubId, plan, plan.FleetId ?? fleetId));
 
         model.TargetNumber = plan.TargetNumber;
@@ -131,6 +153,18 @@ public class HeatDivisionPageService : IHeatDivisionPageService
         {
             heats = posted.Heats;
             withdrawn = posted.Withdrawn;
+        }
+        else if (saved != null)
+        {
+            heats = saved.Heats.Select(h => h.Where(boats.Contains).ToList()).ToList();
+            withdrawn = saved.Withdrawn.Where(boats.Contains).ToList();
+            model.HeatCount = heats.Count;
+            if (!model.HeatCountOptions.Contains(heats.Count))
+            {
+                model.HeatCountOptions = model.HeatCountOptions.Append(heats.Count).Order().ToList();
+            }
+            // The proposal's ties were decided when the heats were confirmed.
+            model.Notes = [];
         }
         model.Heats = heats.Select((heat, i) => new HeatDivisionHeatViewModel
         {
@@ -203,6 +237,22 @@ public class HeatDivisionPageService : IHeatDivisionPageService
         model.IsShrs = true;
         var fleetId = query.FleetId ?? series.FleetId ?? (fleets.Count == 1 ? fleets[0].Id : null);
         var plan = await _shrsDivisionService.ProposeAsync(series.Id, ShrsChoices(query, fleetId));
+        // Re-dividing a qualifying race opens on its heats as confirmed.
+        var saved = IsFirstOpen(query) && plan.Kind is ShrsDivisionKind.Seeding or ShrsDivisionKind.Movement
+            ? await SavedDivisionAsync(plan.TargetRaceSetId)
+            : null;
+        if (saved != null)
+        {
+            query = new HeatDivisionQuery
+            {
+                FleetId = query.FleetId,
+                Heats = saved.Heats.Count,
+                Method = saved.Settings?.Movement
+            };
+            model.Query = query;
+            model.ShowsSaved = true;
+            plan = await _shrsDivisionService.ProposeAsync(series.Id, ShrsChoices(query, fleetId));
+        }
         var finals = plan.Kind == ShrsDivisionKind.Finals;
         var known = await KnownBoatsAsync(clubId, plan.Boats, finals ? null : plan.FleetId ?? fleetId);
         var raceWord = model.RaceLabel.ToLowerInvariant();
@@ -227,12 +277,16 @@ public class HeatDivisionPageService : IHeatDivisionPageService
         model.Candidates = plan.WithdrawalCandidates.Select(id => boats.View(id, withdrawnNow.Contains(id))).ToList();
         model.FleetBoats = boats.Sorted();
         model.SeededBoats = (query.Seeded ?? []).Where(boats.Contains).Distinct().Select(id => boats.View(id)).ToList();
-        model.Notes = ShrsNotes(plan, raceWord, boats.Sail);
+        model.Notes = ShrsNotes(plan, raceWord, boats.Sail, saved != null);
 
         var heats = plan.Heats.Select(h => h.ToList()).ToList();
         if (Posted(query, heats.Count, boats.Contains, RaceSetService.MaxStarts) is { } posted)
         {
             heats = posted.Heats;
+        }
+        else if (saved != null)
+        {
+            heats = saved.Heats.Select(h => h.Where(boats.Contains).ToList()).ToList();
         }
         string HeatName(int i) => ShrsHeatName(plan, i, finals);
         model.Heats = heats.Select((heat, i) => new HeatDivisionHeatViewModel
@@ -269,22 +323,19 @@ public class HeatDivisionPageService : IHeatDivisionPageService
             : null;
     }
 
-    private static List<string> ShrsNotes(ShrsDivisionPlan plan, string raceWord, Func<Guid, string> sail)
+    // showsSaved: the heats are as confirmed, so where movement puts new boats doesn't apply.
+    private static List<string> ShrsNotes(ShrsDivisionPlan plan, string raceWord, Func<Guid, string> sail,
+        bool showsSaved)
     {
         var finals = plan.Kind == ShrsDivisionKind.Finals;
         var notes = plan.TiesAcrossFleets.Select(tie =>
             $"{String.Join(" and ", tie.Select(sail))} are tied in the qualifying ranking across a fleet boundary, "
             + "and the tie-break doesn't separate them. Decide which sails in the higher fleet, and move boats if needed.")
             .ToList();
-        if (plan.Kind == ShrsDivisionKind.Movement && plan.NewBoats.Count > 0)
+        var newBoats = showsSaved ? null : NewBoatsNote(plan, raceWord, sail);
+        if (newBoats != null)
         {
-            notes.Add($"{String.Join(", ", plan.NewBoats.Select(sail))} didn't sail {plan.FromTitle}: "
-                + $"{(plan.NewBoats.Count == 1 ? "it joins" : "they join")} the smallest {raceWord}.");
-        }
-        if (plan.Kind == ShrsDivisionKind.Planned && plan.NewBoats.Count > 0)
-        {
-            notes.Add($"{String.Join(", ", plan.NewBoats.Select(sail))} didn't sail {plan.FromTitle}: "
-                + $"{(plan.NewBoats.Count == 1 ? "it fills" : "they fill")} the smallest {raceWord}s.");
+            notes.Add(newBoats);
         }
         if (!finals && plan.LaterPlanned.Count > 0)
         {
@@ -297,6 +348,25 @@ public class HeatDivisionPageService : IHeatDivisionPageService
                 + "complete, so the ranking leaves it out, and it won't count once the finals have results.");
         }
         return notes;
+    }
+
+    // Boats that didn't sail the race moved from: where movement or the plan puts them.
+    private static string NewBoatsNote(ShrsDivisionPlan plan, string raceWord, Func<Guid, string> sail)
+    {
+        if (plan.NewBoats.Count == 0)
+        {
+            return null;
+        }
+        var one = plan.NewBoats.Count == 1;
+        var placed = plan.Kind switch
+        {
+            ShrsDivisionKind.Movement => $"{(one ? "it joins" : "they join")} the smallest {raceWord}",
+            ShrsDivisionKind.Planned => $"{(one ? "it fills" : "they fill")} the smallest {raceWord}s",
+            _ => null
+        };
+        return placed == null
+            ? null
+            : $"{String.Join(", ", plan.NewBoats.Select(sail))} didn't sail {plan.FromTitle}: {placed}.";
     }
 
     // A heat's name: the plan's, or the next finals fleet or heat name past those.
@@ -445,10 +515,6 @@ public class HeatDivisionPageService : IHeatDivisionPageService
             ? boat.SailNumber ?? ""
             : $"{boat.SailNumber}{Separator}{boat.Name}";
 
-    // What a pasted sail number is matched on: the sail number, or the name for a boat without one.
-    private static string Key(HeatDivisionBoat boat) =>
-        (String.IsNullOrWhiteSpace(boat.SailNumber) ? boat.Name : boat.SailNumber)?.Trim() ?? "";
-
     private async Task<DateTime?> LastHeatDateAsync(Guid seriesId) =>
         (await _raceSetService.GetRaceSetsAsync(seriesId) ?? [])
             .SelectMany(rs => rs.Races)
@@ -456,6 +522,56 @@ public class HeatDivisionPageService : IHeatDivisionPageService
             .Where(d => d.HasValue)
             .DefaultIfEmpty()
             .Max();
+
+    // The page as opened from the races page: no choices made and nothing posted.
+    private static bool IsFirstOpen(HeatDivisionQuery query) =>
+        query is not HeatDivisionForm
+        && query.Schedule == null
+        && query.Heats == null
+        && (query.Seeded?.Count ?? 0) == 0
+        && !query.WithdrawChosen
+        && (query.Withdraw?.Count ?? 0) == 0
+        && (query.Returning?.Count ?? 0) == 0
+        && query.Method == null
+        && query.Finals == null
+        && !query.Ahead;
+
+    private sealed record SavedDivision(List<List<Guid>> Heats, List<Guid> Withdrawn, RaceSetSettings Settings);
+
+    // A divided RaceSet's heats as confirmed, top first, and its withdrawn boats; null when it has
+    // no entries (its heats were added by hand).
+    private async Task<SavedDivision> SavedDivisionAsync(Guid? raceSetId)
+    {
+        if (raceSetId == null)
+        {
+            return null;
+        }
+        var raceSet = await _raceSetService.GetRaceSetAsync(raceSetId.Value);
+        var starts = (raceSet?.Races ?? []).OrderBy(r => r.StartRank ?? int.MaxValue).ToList();
+        if (starts.Count == 0)
+        {
+            return null;
+        }
+        var entries = await _raceSetService.GetEntriesAsync(starts.Select(r => r.Id))
+            ?? new Dictionary<Guid, IList<RaceEntry>>();
+        List<RaceEntry> EntriesOf(Race start) =>
+            entries.TryGetValue(start.Id, out var list) ? list.OrderBy(e => e.Order).ToList() : [];
+        var heats = starts.Select(s => EntriesOf(s)
+                .Where(e => e.Reason != Api.Enumerations.RaceEntryReason.Withdrawn)
+                .Select(e => e.CompetitorId)
+                .ToList())
+            .ToList();
+        if (heats.All(h => h.Count == 0))
+        {
+            return null;
+        }
+        var withdrawn = starts.SelectMany(EntriesOf)
+            .Where(e => e.Reason == Api.Enumerations.RaceEntryReason.Withdrawn)
+            .Select(e => e.CompetitorId)
+            .Distinct()
+            .ToList();
+        return new SavedDivision(heats, withdrawn, raceSet.Settings);
+    }
 
     // A refused confirmation's division as the scorer posted it, with at least the proposed
     // number of heats; null when nothing was posted.
@@ -562,6 +678,10 @@ public class HeatDivisionPageService : IHeatDivisionPageService
             .OrderBy(b => Key(b), StringComparer.OrdinalIgnoreCase)
             .Select(b => View(b.Id))
             .ToList();
+
+        // What a pasted sail number is matched on: the sail number, or the name for a boat without one.
+        private static string Key(HeatDivisionBoat boat) =>
+            (String.IsNullOrWhiteSpace(boat.SailNumber) ? boat.Name : boat.SailNumber)?.Trim() ?? "";
     }
 
     private async Task<ScoringCalculatorRegistration> GetRegistrationAsync(Series series)

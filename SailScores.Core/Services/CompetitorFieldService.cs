@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Core.Services.Interfaces;
 using SailScores.Database;
+using SailScores.Core.Mapping;
 using Db = SailScores.Database.Entities;
 
 namespace SailScores.Core.Services;
@@ -14,12 +14,10 @@ namespace SailScores.Core.Services;
 public class CompetitorFieldService : ICompetitorFieldService
 {
     private readonly ISailScoresContext _dbContext;
-    private readonly IMapper _mapper;
 
-    public CompetitorFieldService(ISailScoresContext dbContext, IMapper mapper)
+    public CompetitorFieldService(ISailScoresContext dbContext)
     {
         _dbContext = dbContext;
-        _mapper = mapper;
     }
 
     public async Task<IList<CompetitorFieldDefinition>> GetFieldDefinitionsAsync(Guid clubId)
@@ -31,7 +29,7 @@ public class CompetitorFieldService : ICompetitorFieldService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return _mapper.Map<List<CompetitorFieldDefinition>>(definitions);
+        return definitions.MapList(d => d.ToModel());
     }
 
     public async Task<IList<CompetitorFieldDefinition>> GetAllFieldDefinitionsAsync(Guid clubId)
@@ -43,7 +41,7 @@ public class CompetitorFieldService : ICompetitorFieldService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return _mapper.Map<List<CompetitorFieldDefinition>>(definitions);
+        return definitions.MapList(d => d.ToModel());
     }
 
     public async Task<CompetitorFieldDefinition> GetFieldDefinitionAsync(Guid fieldDefinitionId)
@@ -52,18 +50,18 @@ public class CompetitorFieldService : ICompetitorFieldService
             .FirstOrDefaultAsync(d => d.Id == fieldDefinitionId)
             .ConfigureAwait(false);
 
-        return _mapper.Map<CompetitorFieldDefinition>(definition);
+        return definition.ToModel();
     }
 
     public async Task<CompetitorFieldDefinition> SaveFieldDefinitionAsync(CompetitorFieldDefinition definition)
     {
         if (definition.Id == Guid.Empty)
         {
-            var dbDefinition = _mapper.Map<Db.CompetitorFieldDefinition>(definition);
+            var dbDefinition = definition.ToDb();
             dbDefinition.Id = Guid.NewGuid();
             _dbContext.CompetitorFieldDefinitions.Add(dbDefinition);
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
-            return _mapper.Map<CompetitorFieldDefinition>(dbDefinition);
+            return dbDefinition.ToModel();
         }
 
         var existing = await _dbContext.CompetitorFieldDefinitions
@@ -75,9 +73,9 @@ public class CompetitorFieldService : ICompetitorFieldService
             throw new InvalidOperationException("Custom field definition not found.");
         }
 
-        _mapper.Map(definition, existing);
+        definition.CopyTo(existing);
         await _dbContext.SaveChangesAsync().ConfigureAwait(false);
-        return _mapper.Map<CompetitorFieldDefinition>(existing);
+        return existing.ToModel();
     }
 
     public async Task DeleteFieldDefinitionAsync(Guid fieldDefinitionId)
@@ -134,18 +132,18 @@ public class CompetitorFieldService : ICompetitorFieldService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return _mapper.Map<List<CompetitorFieldValue>>(values);
+        return values.MapList(v => v.ToModel());
     }
 
     public async Task<CompetitorFieldValue> SaveValueAsync(CompetitorFieldValue value)
     {
         if (value.Id == Guid.Empty)
         {
-            var dbValue = _mapper.Map<Db.CompetitorFieldValue>(value);
+            var dbValue = value.ToDb();
             dbValue.Id = Guid.NewGuid();
             _dbContext.CompetitorFieldValues.Add(dbValue);
             await _dbContext.SaveChangesAsync().ConfigureAwait(false);
-            return _mapper.Map<CompetitorFieldValue>(dbValue);
+            return dbValue.ToModel();
         }
 
         var existing = await _dbContext.CompetitorFieldValues
@@ -157,9 +155,9 @@ public class CompetitorFieldService : ICompetitorFieldService
             throw new InvalidOperationException("Custom field value not found.");
         }
 
-        _mapper.Map(value, existing);
+        value.CopyTo(existing);
         await _dbContext.SaveChangesAsync().ConfigureAwait(false);
-        return _mapper.Map<CompetitorFieldValue>(existing);
+        return existing.ToModel();
     }
 
     public async Task DeleteValueAsync(Guid valueId)
@@ -184,7 +182,7 @@ public class CompetitorFieldService : ICompetitorFieldService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return _mapper.Map<List<SeriesResultsTemplateCustomField>>(records);
+        return records.MapList(r => r.ToModel());
     }
 
     public async Task SaveTemplateSelectionsAsync(Guid templateId, IList<SeriesResultsTemplateCustomField> selections)

@@ -1,8 +1,8 @@
+using SailScores.Core.Mapping;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Core.Model;
 using SailScores.Core.Model.Summary;
@@ -13,14 +13,11 @@ namespace SailScores.Core.Services;
 public class SiteAdminService : ISiteAdminService
 {
     private readonly ISailScoresContext _dbContext;
-    private readonly IMapper _mapper;
 
     public SiteAdminService(
-        ISailScoresContext dbContext,
-        IMapper mapper)
+        ISailScoresContext dbContext)
     {
         _dbContext = dbContext;
-        _mapper = mapper;
     }
 
     public async Task<IEnumerable<(ClubSummary club, DateTime? latestSeriesUpdate, DateTime? latestRaceDate)>> GetAllClubsWithDatesAsync()
@@ -71,6 +68,6 @@ public class SiteAdminService : ISiteAdminService
             return null;
         }
 
-        return _mapper.Map<Club>(dbClub);
+        return dbClub.ToModelGraph();
     }
 }

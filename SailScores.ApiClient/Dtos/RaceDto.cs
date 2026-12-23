@@ -46,6 +46,9 @@ namespace SailScores.Api.Dtos
         // Course length in nautical miles; required for PHRF Time-on-Distance scoring
         public decimal? CourseDistance { get; set; }
 
+        // Optional PHRF Time-on-Time B factor; omit to use the handicap system's B (else 600)
+        public decimal? PhrfTotB { get; set; }
+
         public bool Equals(RaceDto other)
         {
             return this.Id == other.Id

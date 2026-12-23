@@ -243,6 +243,116 @@ public class HeatDivisionPageServiceTests
         Assert.Equal(new[] { "44 · Skipper 44" }, Labels(model.WithdrawnBoats));
     }
 
+    // The target RaceSet as confirmed: each heat's boats in order, a withdrawn boat after the
+    // lowest heat's.
+    private Guid SavedDivision(int? promoteCount, string[][] heats, params string[] withdrawn)
+    {
+        var raceSetId = Guid.NewGuid();
+        var starts = heats.Select((_, i) => new Race { Id = Guid.NewGuid(), StartRank = i + 1 }).ToList();
+        _raceSetService.Setup(s => s.GetRaceSetAsync(raceSetId)).ReturnsAsync(new RaceSet
+        {
+            Id = raceSetId,
+            Number = 3,
+            Races = starts,
+            Settings = new RaceSetSettings { PromoteCount = promoteCount }
+        });
+        var entries = starts.ToDictionary(s => s.Id, s => (IList<RaceEntry>)new List<RaceEntry>());
+        for (int i = 0; i < heats.Length; i++)
+        {
+            foreach (var (sail, j) in heats[i].Select((s, j) => (s, j)))
+            {
+                entries[starts[i].Id].Add(new RaceEntry
+                {
+                    RaceId = starts[i].Id, CompetitorId = Id(sail), Order = j + 1, Reason = RaceEntryReason.Divided
+                });
+            }
+        }
+        foreach (var (sail, j) in withdrawn.Select((s, j) => (s, j)))
+        {
+            entries[starts[^1].Id].Add(new RaceEntry
+            {
+                RaceId = starts[^1].Id, CompetitorId = Id(sail), Order = heats[^1].Length + j + 1,
+                Reason = RaceEntryReason.Withdrawn
+            });
+        }
+        _raceSetService.Setup(s => s.GetEntriesAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync(entries);
+        return raceSetId;
+    }
+
+    // Re-dividing opens on the heats as confirmed, hand moves and withdrawals included, not a new
+    // division from the race before.
+    [Fact]
+    public async Task GetAsync_RedivideFirstOpen_ShowsTheConfirmedHeats()
+    {
+        var raceSetId = SavedDivision(4, [["44", "11"], ["22"]], "33");
+        var plan = Plan(HeatDivisionKind.AfterRunOn, raceSetId, ["11", "22"], ["33", "44"]);
+        plan = new HeatDivisionPlan
+        {
+            SeriesId = plan.SeriesId, TargetRaceSetId = plan.TargetRaceSetId, TargetNumber = plan.TargetNumber,
+            FromNumber = plan.FromNumber, FromRaceSetId = plan.FromRaceSetId, Kind = plan.Kind,
+            Schedule = plan.Schedule, ScheduleOptions = plan.ScheduleOptions, FleetId = plan.FleetId,
+            Boats = plan.Boats, Proposal = plan.Proposal, WithdrawalCandidates = [Id("33")]
+        };
+        var choices = new List<HeatDivisionChoices>();
+        _divisionService.Setup(d => d.ProposeAsync(_series.Id, Capture.In(choices))).ReturnsAsync(plan);
+
+        var model = await _service.GetAsync(ClubInitials, _series.Id, new HeatDivisionQuery());
+
+        Assert.True(model.ShowsSaved);
+        Assert.Equal(new[] { "44 · Skipper 44", "11 · Skipper 11" }, Labels(model.Heats[0].Boats));
+        Assert.Equal(new[] { "22 · Skipper 22" }, Labels(model.Heats[1].Boats));
+        Assert.Equal(new[] { "33 · Skipper 33" }, Labels(model.WithdrawnBoats));
+        Assert.Empty(model.UnplacedBoats);
+        Assert.Equal(new[] { Id("33") }, model.Query.Withdraw);
+        Assert.True(model.Query.WithdrawChosen);
+        Assert.Equal(2, choices[^1].Heats);
+        Assert.Equal(HmsSchedule.B4, choices[^1].Schedule);
+        Assert.Equal(new[] { Id("33") }, choices[^1].Withdraw);
+    }
+
+    // Race 1's seeding list isn't stored: re-dividing shows the heats as dealt, not dealt again.
+    [Fact]
+    public async Task GetAsync_RedivideRace1_ShowsTheConfirmedHeats()
+    {
+        var raceSetId = SavedDivision(null, [["33", "11"], ["44", "22"]]);
+        _divisionService.Setup(d => d.ProposeAsync(_series.Id, It.IsAny<HeatDivisionChoices>()))
+            .ReturnsAsync(Plan(HeatDivisionKind.Seeding, raceSetId, ["11", "33"], ["22", "44"]));
+
+        var model = await _service.GetAsync(ClubInitials, _series.Id, new HeatDivisionQuery());
+
+        Assert.True(model.ShowsSaved);
+        Assert.Equal(new[] { "33 · Skipper 33", "11 · Skipper 11" }, Labels(model.Heats[0].Boats));
+        Assert.Equal(new[] { "44 · Skipper 44", "22 · Skipper 22" }, Labels(model.Heats[1].Boats));
+    }
+
+    // The choices form divides again from the race before.
+    [Fact]
+    public async Task GetAsync_RedivideWithChoices_ShowsTheNewDivision()
+    {
+        var raceSetId = SavedDivision(4, [["44", "11"], ["22", "33"]]);
+        _divisionService.Setup(d => d.ProposeAsync(_series.Id, It.IsAny<HeatDivisionChoices>()))
+            .ReturnsAsync(Plan(HeatDivisionKind.AfterRunOn, raceSetId, ["11", "22"], ["33", "44"]));
+
+        var model = await _service.GetAsync(ClubInitials, _series.Id, new HeatDivisionQuery { Heats = 2 });
+
+        Assert.False(model.ShowsSaved);
+        Assert.Equal(new[] { "11 · Skipper 11", "22 · Skipper 22" }, Labels(model.Heats[0].Boats));
+    }
+
+    // Heats added by hand have no entries: the page proposes a division.
+    [Fact]
+    public async Task GetAsync_RedivideHeatsWithoutEntries_ShowsTheProposal()
+    {
+        var raceSetId = SavedDivision(null, [[], []]);
+        _divisionService.Setup(d => d.ProposeAsync(_series.Id, It.IsAny<HeatDivisionChoices>()))
+            .ReturnsAsync(Plan(HeatDivisionKind.AfterRunOn, raceSetId, ["11", "22"], ["33", "44"]));
+
+        var model = await _service.GetAsync(ClubInitials, _series.Id, new HeatDivisionQuery());
+
+        Assert.False(model.ShowsSaved);
+        Assert.Equal(new[] { "11 · Skipper 11", "22 · Skipper 22" }, Labels(model.Heats[0].Boats));
+    }
+
     [Fact]
     public async Task GetAsync_NotHms_Problem()
     {

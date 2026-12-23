@@ -255,6 +255,32 @@ public class BackupServiceTests
         Assert.Equal(2.5m, (await _context.Races.SingleAsync(r => r.ClubId == _clubId && r.Name == race.Name, ct)).CourseDistance);
     }
 
+    [Fact]
+    public async Task RestoreBackupAsync_PhrfTotFactors_Restored()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _context.HandicapSystems.Add(new Db.HandicapSystem
+        {
+            Id = Guid.NewGuid(),
+            ClubId = _clubId,
+            Name = "Club ToT factors",
+            SystemType = Db.HandicapSystemType.PhrfToT,
+            PhrfTotA = 650m,
+            PhrfTotB = 550m
+        });
+        var race = await _context.Races.FirstAsync(r => r.ClubId == _clubId, ct);
+        race.PhrfTotB = 480m;
+        await _context.SaveChangesAsync(ct);
+        var backup = await _service.CreateBackupAsync(_clubId, "testuser", ct);
+
+        await _service.RestoreBackupAsync(_clubId, backup, cancellationToken: ct);
+
+        var system = await _context.HandicapSystems.SingleAsync(h => h.ClubId == _clubId && h.Name == "Club ToT factors", ct);
+        Assert.Equal(650m, system.PhrfTotA);
+        Assert.Equal(550m, system.PhrfTotB);
+        Assert.Equal(480m, (await _context.Races.SingleAsync(r => r.ClubId == _clubId && r.Name == race.Name, ct)).PhrfTotB);
+    }
+
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, true, true)]

@@ -21,6 +21,7 @@ public class RaceBackup
     public DateTime? StartTime { get; set; }
     public bool TrackTimes { get; set; }
     public decimal? CourseDistance { get; set; }
+    public decimal? PhrfTotB { get; set; }
 
     /// <summary>
     /// RaceSet this race is a start of, with the start's name and rank in it (1 = top).

@@ -41,10 +41,12 @@ SailScores follows an ASP.NET Core MVC pattern with layered architecture:
 - **Web services** contain logic specific to web views and UI concerns
 - **Views** should focus on data presentation, not business logic
 - Users with `UserClubPermission.CanEditAllClubs` are treated as super-admins (full admin) who bypass normal club-specific permission checks.
-- **Administrative features** must always use restrictive authorization policies (e.g., `[Authorize(Policy = AuthorizationPolicies.ClubAdmin)]`).
+- **Administrative features** must always use restrictive authorization policies (e.g., `[Authorize(Policy = AuthorizationPolicies.ClubAdmin)]`), and check permissions at both levels:
+  - **Controller/action:** `AuthorizationPolicies.ClubAdmin` (`ClubAdministrator`: club settings, scorekeeper management, deleting major entities), `SeriesScorekeeper` (also creating and editing series) or `RaceScorekeeper` (races and competitors only). Prefer these attributes over manual checks.
+  - **View:** hide buttons, links and sections the user can't use, with properties such as `Model.IsClubAdmin` or `Model.CanEditSeries`.
 - **UI Changes**: Support dark mode; avoid forcing light-only styling and prefer theme-aware options like auto/adaptive themes.
 - **Line Length**: Keep line length at 120 characters or less in all files and honor all .editorconfig settings.
-- **Model-to-ViewModel Mappings**: Migrate away from AutoMapper for new mappings. Implement model-to-ViewModel mappings using constructor-based manual mapping. Ensure both parameterless and parameterized constructors exist on mapped types to support various initialization patterns.
+- **Mappings**: Convert between database, Core, API and view model types with static extension methods in `<Type>Mappings` classes (`SailScores.Core/Mapping`, `SailScores.Web/Mapping`): `ToModel()`, `ToDb()`, `ToDto()`, `ToViewModel()`, `CopyTo(target)`. Don't add AutoMapper or another mapping library. Add each new conversion to `MappingCoverageTests`; see `CLAUDE.md` under "Converting between layers".
 
 ## Development Setup
 
@@ -227,17 +229,7 @@ The project uses libman for client-side libraries (Bootstrap, jQuery). Build err
 
 ## CI/CD
 
-The project uses Azure Pipelines for continuous integration and deployment:
-
-- **Production Pipeline**: `azure-pipeline-prod-deploy.yml` - Deploys to production on main branch
-- **Test Pipeline**: `azure-pipeline-test-deploy.yml` - Deploys to test environment
-- **SonarQube Analysis**: `azure-pipeline-SQAnalysis.yml` - Code quality and security analysis
-
-Pipelines automatically:
-- Build the solution in Release configuration
-- Run npm install for client dependencies
-- Publish the web application
-- Deploy to Azure App Service Linux
+This repository has no CI or deployment pipeline definitions. The site runs on Azure App Service (Linux), and SonarCloud analyzes the code.
 
 ## Troubleshooting
 

@@ -1,0 +1,13 @@
+@model IList<RaceSetCheckViewModel>
+
+@* Verify's findings for one race (HMS, SHRS): problems in red, notes muted. *@
+<ul class="list-unstyled small mb-0 race-set-checks">
+    @foreach (var check in Model ?? [])
+    {
+        <li class="@(check.IsProblem ? "text-danger" : "text-body-secondary")">
+            <span class="fas @(check.IsProblem ? "fa-exclamation-circle" : "fa-info-circle")" aria-hidden="true"></span>
+            <span class="visually-hidden">@(check.IsProblem ? "Problem:" : "Note:")</span>
+            @check.Message
+        </li>
+    }
+</ul>

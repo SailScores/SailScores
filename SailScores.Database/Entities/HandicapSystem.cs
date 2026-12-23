@@ -21,6 +21,11 @@ public class HandicapSystem
     [StringLength(2000)]
     public string Description { get; set; }
 
+    // PHRF Time-on-Time factors: corrected = elapsed × A / (B + rating). Null = 600.
+    // B is the default for races that don't set their own. Shared systems leave both null.
+    public decimal? PhrfTotA { get; set; }
+    public decimal? PhrfTotB { get; set; }
+
     public IList<CompetitorHandicap> CompetitorHandicaps { get; set; }
     public IList<Club> DefaultForClubs { get; set; }
     public IList<Fleet> DefaultForFleets { get; set; }
@@ -31,7 +36,7 @@ public enum HandicapSystemType
 {
     // PHRF Time-on-Distance: corrected = elapsed_sec - (rating × distance_nm)
     PhrfToD = 1,
-    // PHRF Time-on-Time: corrected = elapsed_sec × 600 / (600 + rating)
+    // PHRF Time-on-Time: corrected = elapsed_sec × A / (B + rating); A and B default to 600
     PhrfToT = 2,
     // Portsmouth Yardstick: corrected = elapsed_sec / PY × 1000
     Portsmouth = 3,

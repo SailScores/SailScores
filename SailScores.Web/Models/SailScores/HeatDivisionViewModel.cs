@@ -50,6 +50,9 @@ public class HeatDivisionViewModel
 
     public int TargetNumber { get; set; }
     public bool ReplacesExisting { get; set; }
+
+    // Re-dividing: the heats shown are the ones confirmed, not a new division.
+    public bool ShowsSaved { get; set; }
     public int? FromNumber { get; set; }
     public HeatDivisionKind Kind { get; set; }
 

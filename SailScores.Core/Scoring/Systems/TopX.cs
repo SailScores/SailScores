@@ -14,21 +14,20 @@ public static class TopX
 {
     // Top X High Point.
     //   - First scores 100, second 99..., less one per starter short of five.
-    //   - Coded results that came to the start score one behind the last starter; codes that
-    //     didn't, and missing results, score 0.
-    //   - No discards: the total is the boat's best X scores, X being stored in the system's
-    //     participation percent field (5 if blank).
+    //   - Codes that came to the start score by their formula: PLC% takes a percentage of the
+    //     boats at the start off the points, CTS+ 1 is one place behind those boats. Codes that
+    //     didn't score their fixed value or 0, and missing results score 0.
+    //   - The total is the boat's best ScoresToCount scores; the others show as discards.
     //   - High total wins; ties go to more races sailed, then A8.1, then A8.2.
     public static ScoringRecipe Create(ScoringSystem system) => new()
     {
         Name = "Top X High Point",
         RacePoints = new TopXPoints(),
-        Formulas = FormulaSet.HighPoint,
-        CodedResults = new CodedResultsOneBehindLast(TopXPoints.ForPlace),
+        Formulas = FormulaSet.TopX,
         FixedDefaultScore = 0m,
-        Adjustments = [new RaiseToDefaultScore()],
-        Discards = [new NoDiscards()],
-        Total = new TopXBestScores(),
+        Adjustments = [new RaiseToDefaultScore(), new NotAtStartScoresFixedOrZero()],
+        Discards = [new KeepBestScores()],
+        Total = new HighPointSum(),
         Eligibility = [],
         Ranking = Rankings.HighPoint,
         Glossary = new TopXGlossary()
@@ -60,7 +59,7 @@ public static class TopX
             Total = new HighPointSum(),
             Eligibility = [],
             Ranking = tiesStandAfterA81 ? ranking : ranking.Then(new LastRaceSkippingUncounted()),
-            Glossary = new TopXGlossary()
+            Glossary = new TopXGlossary(fixedAtZeroIsOneBehindLast: true)
         };
     }
 }

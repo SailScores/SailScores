@@ -754,6 +754,18 @@ public class SailScoresContext : DbContext, ISailScoresContext
             .Property(sc => sc.FormulaValueDecimal)
             .HasColumnType("decimal(6, 3)");
 
+        modelBuilder.Entity<HandicapSystem>()
+            .Property(h => h.PhrfTotA)
+            .HasColumnType("decimal(7, 2)");
+
+        modelBuilder.Entity<HandicapSystem>()
+            .Property(h => h.PhrfTotB)
+            .HasColumnType("decimal(7, 2)");
+
+        modelBuilder.Entity<Race>()
+            .Property(r => r.PhrfTotB)
+            .HasColumnType("decimal(7, 2)");
+
         modelBuilder.Entity<CompetitorHandicap>()
             .Property(ch => ch.Value)
             .HasColumnType("decimal(18, 6)");
@@ -824,7 +836,7 @@ public class SailScoresContext : DbContext, ISailScoresContext
                 ClubId = null,
                 Name = "PHRF Time-on-Time",
                 SystemType = HandicapSystemType.PhrfToT,
-                Description = "corrected = elapsed_sec × 600 / (600 + rating). " +
+                Description = "corrected = elapsed_sec × A / (B + rating). A and B default to 600. " +
                     "Uses the same PHRF rating as ToD but requires no course distance."
             },
             new HandicapSystem

@@ -54,7 +54,7 @@ public partial class RaceSetPageService : IRaceSetPageService
         var boatName = await GetBoatNamesAsync(clubId, raceSets);
         var entries = await _raceSetService.GetEntriesAsync(raceSets.SelectMany(rs => rs.Races).Select(r => r.Id))
             ?? new Dictionary<Guid, IList<RaceEntry>>();
-        var eventBoatIds = EventBoatIds(raceSets, entries);
+        var eventBoatIds = BoatIdsInEvent(raceSets, entries);
         var isShrs = registration?.ShrsHeatDivision ?? false;
         var (divideNumber, divideReplaces) = NextDivision(raceSets, isShrs);
         var promotions = isShrs
@@ -113,7 +113,7 @@ public partial class RaceSetPageService : IRaceSetPageService
     private static string SailNumberOrName(Competitor c) =>
         String.IsNullOrWhiteSpace(c.SailNumber) ? c.Name : c.SailNumber;
 
-    private static List<Guid> EventBoatIds(IEnumerable<RaceSet> raceSets, IDictionary<Guid, IList<RaceEntry>> entries) =>
+    private static List<Guid> BoatIdsInEvent(IEnumerable<RaceSet> raceSets, IDictionary<Guid, IList<RaceEntry>> entries) =>
         raceSets
             .SelectMany(rs => rs.Races)
             .SelectMany(r => r.Scores ?? [])
@@ -407,6 +407,16 @@ public partial class RaceSetPageService : IRaceSetPageService
         return index?.RaceSets.FirstOrDefault(rs => rs.Id == raceSetId)?.Checks ?? [];
     }
 
+    public async Task<RaceSetChecksSummaryViewModel> GetSeriesChecksAsync(string clubInitials, Guid seriesId)
+    {
+        var index = await GetIndexAsync(clubInitials, seriesId);
+        var races = (index?.RaceSets ?? [])
+            .Where(rs => rs.Checks.Count > 0)
+            .Select(rs => new RaceSetChecksItem { Number = rs.Number, Title = rs.Title, Checks = rs.Checks })
+            .ToList();
+        return races.Count == 0 ? null : new RaceSetChecksSummaryViewModel { SeriesId = seriesId, Races = races };
+    }
+
     public async Task<Guid> MakeFinalAsync(string clubInitials, Guid raceSetId, string updatedBy)
     {
         var (raceSet, _) = await GetClubRaceSetAsync(clubInitials, raceSetId);
@@ -470,6 +480,18 @@ public partial class RaceSetPageService : IRaceSetPageService
             displayTitle = ShrsEvent.Title(await _raceSetService.GetRaceSetsAsync(series.Id), raceSet,
                 registration.RaceSetLabel ?? DefaultRaceSetLabel);
         }
+        // A boat with no result in any heat is scored DNC in the lowest heat (HMS 3.4, SHRS):
+        // shown there, once a heat has results.
+        var recorded = heats.SelectMany(h => h.Scores ?? []).Select(s => s.CompetitorId).ToHashSet();
+        var lowestHeat = heats.Any(h => h.Scores?.Count > 0)
+            ? heats.LastOrDefault(h => h.State != Api.Enumerations.RaceState.Abandoned)
+            : null;
+        var unrecorded = lowestHeat == null
+            ? []
+            : scored.Where(kv => !recorded.Contains(kv.Key))
+                .Select(kv => Unrecorded(kv.Key, kv.Value, competitors))
+                .OrderBy(r => r.SailNumber, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         return new RaceSetDetailsViewModel
         {
             DisplayTitle = displayTitle,
@@ -502,9 +524,27 @@ public partial class RaceSetPageService : IRaceSetPageService
                         .ThenBy(s => s.Place ?? int.MaxValue)
                         .Select(s => ToResult(s, heat.StartName, inHigherHeats.Contains(s.CompetitorId),
                             competitors, scored))
+                        .Concat(heat == lowestHeat ? unrecorded : [])
                         .ToList()
                 };
             }).ToList()
+        };
+    }
+
+    // A boat with no result in the race, as scored: DNC (or the system's default code).
+    private static RaceSetDetailsResultViewModel Unrecorded(Guid competitorId,
+        Core.FlatModel.FlatCalculatedScore result, IDictionary<Guid, Competitor> competitors)
+    {
+        competitors.TryGetValue(competitorId, out var competitor);
+        return new RaceSetDetailsResultViewModel
+        {
+            CompetitorId = competitorId,
+            SailNumber = competitor?.SailNumber,
+            Name = competitor?.Name,
+            CompetitorUrlName = competitor?.UrlName,
+            Code = String.IsNullOrWhiteSpace(result.Code) ? "DNC" : result.Code,
+            NotRecorded = true,
+            Points = result.ScoreValue
         };
     }
 
@@ -577,7 +617,7 @@ public partial class RaceSetPageService : IRaceSetPageService
         var labels = (RaceSet: raceSetLabel, Race: raceLabel);
         var (expected, expectedFrom) = isShrs
             ? await ShrsExpectedAsync(series, raceSets, raceSet, heats.Count, heat, labels.RaceSet)
-            : HmsExpected(raceSets, raceSet, heat, labels);
+            : await HmsExpectedAsync(series, raceSet, heat, heatScoring, labels);
 
         // An SHRS finals race's heats are its fleets: "Final 2 · Gold".
         var heatTitle = isShrs && ShrsEvent.IsFinal(raceSet) ? heat.StartName : $"{raceLabel} {heat.StartName}";
@@ -614,6 +654,9 @@ public partial class RaceSetPageService : IRaceSetPageService
             ExpectedBoatIds = scheduled.Count > 0 ? scheduled : expected,
             ExpectedAreScheduled = scheduled.Count > 0,
             ExpectedFrom = scheduled.Count > 0 ? null : expectedFrom,
+            ExpectedHint = scheduled.Count > 0 || isShrs || expected.Count == 0
+                ? null
+                : $"No result in {raceSetLabel} {raceSet.Number} yet",
             WithdrawnSailNumbers = withdrawnSailNumbers,
             HeatBelowName = runOn ? below?.StartName : null,
             MovingUpIds = promotedFromBelow.MovingUp.ToList(),
@@ -651,31 +694,26 @@ public partial class RaceSetPageService : IRaceSetPageService
             .ToList();
     }
 
-    // HMS, without a division: the previous RaceSet's heat of the same name, its boats less
-    // those promoted from it.
-    private static (List<Guid> Expected, string From) HmsExpected(IList<RaceSet> raceSets, RaceSet raceSet, Race heat,
-        (string RaceSet, string Race) labels)
+    // HMS, without a division. Heats scored separately (Race 1): the fleet's boats with no result
+    // yet in any of this RaceSet's heats, so the last heats show who's still to place. Heats run
+    // on: none. They're re-formed from each race's results, so the heat of the same name in the
+    // race before is a poor guess; the boats moving up from the heat below are marked instead.
+    private async Task<(List<Guid> Expected, string From)> HmsExpectedAsync(Series series, RaceSet raceSet,
+        Race heat, HeatScoring heatScoring, (string RaceSet, string Race) labels)
     {
-        var previous = raceSets
-            .Where(rs => rs.Number < raceSet.Number)
-            .OrderByDescending(rs => rs.Number)
-            .FirstOrDefault();
-        var previousHeat = previous?.Races.FirstOrDefault(r => r.StartName == heat.StartName);
-        if (previousHeat == null)
+        if (heatScoring != HeatScoring.Separately)
         {
             return ([], null);
         }
-        var inHigherHeats = previous.Races
-            .Where(r => r.StartRank < previousHeat.StartRank)
+        var placed = raceSet.Races
+            .Where(r => r.Id != heat.Id)
             .SelectMany(r => r.Scores ?? [])
             .Select(s => s.CompetitorId)
             .ToHashSet();
-        var expected = (previousHeat.Scores ?? [])
-            .Select(s => s.CompetitorId)
-            .Where(id => !inHigherHeats.Contains(id))
-            .Distinct()
-            .ToList();
-        return (expected, $"{labels.Race} {previousHeat.StartName} in {labels.RaceSet} {previous.Number}");
+        var fleetId = heat.Fleet?.Id ?? series.FleetId;
+        var boats = await _competitorService.GetCompetitorsAsync(series.ClubId, fleetId, false) ?? [];
+        var expected = boats.Select(c => c.Id).Where(id => !placed.Contains(id)).ToList();
+        return (expected, $"no result in {labels.RaceSet} {raceSet.Number} yet");
     }
 
     // SHRS, without a division: a qualifying heat's boats by the movement table from the race

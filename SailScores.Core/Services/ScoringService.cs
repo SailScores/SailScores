@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Api.Enumerations;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
@@ -9,6 +8,7 @@ using System.Linq;
 using SailScores.Core.Model;
 using Db = SailScores.Database.Entities;
 using Microsoft.Extensions.Caching.Memory;
+using SailScores.Core.Mapping;
 
 namespace SailScores.Core.Services
 {
@@ -16,25 +16,22 @@ namespace SailScores.Core.Services
     {
         private readonly ISailScoresContext _dbContext;
         private readonly IMemoryCache _cache;
-        private readonly IMapper _mapper;
 
         private const string BaseRegattaSystemName = "Appendix A For Regatta";
 
         public ScoringService(
             ISailScoresContext dbContext,
-            IMemoryCache cache,
-            IMapper mapper)
+            IMemoryCache cache)
         {
             _dbContext = dbContext;
             _cache = cache;
-            _mapper = mapper;
         }
 
         // Codes the club can score with; see ClubScoreCodes.
         public async Task<IEnumerable<Model.ScoreCode>> GetScoreCodesAsync(Guid clubId)
         {
             var codes = await ClubScoreCodes.GetAsync(_dbContext, clubId).ConfigureAwait(false);
-            return _mapper.Map<List<Model.ScoreCode>>(codes);
+            return codes.MapList(c => c.ToModel());
         }
 
         public async Task<IList<Model.ScoringSystem>> GetScoringSystemsAsync(
@@ -55,7 +52,7 @@ namespace SailScores.Core.Services
             var models = new List<Model.ScoringSystem>();
             foreach (var dbObject in dbObjects)
             {
-                var model = _mapper.Map<Model.ScoringSystem>(dbObject);
+                var model = dbObject.ToModelGraph();
                 var ancestors = await GetAncestorSystemsAsync(dbObject.ParentSystemId, known)
                     .ConfigureAwait(false);
                 ApplyInheritedValues(model, dbObject, ancestors);
@@ -185,7 +182,7 @@ namespace SailScores.Core.Services
             {
                 return null;
             }
-            var model = _mapper.Map<Model.ScoringSystem>(dbObject);
+            var model = dbObject.ToModelGraph();
             var ancestors = await GetAncestorSystemsAsync(dbObject.ParentSystemId)
                 .ConfigureAwait(false);
             ApplyInheritedValues(model, dbObject, ancestors);
@@ -256,7 +253,7 @@ namespace SailScores.Core.Services
                 .SingleAsync(s => s.Id == scoringSystemId)
                 .ConfigureAwait(false);
 
-            var requestedSystem = _mapper.Map<Model.ScoringSystem>(requestedDbSystem);
+            var requestedSystem = requestedDbSystem.ToModelGraph();
 
             var ancestors = await GetAncestorSystemsAsync(requestedDbSystem.ParentSystemId)
                 .ConfigureAwait(false);
@@ -296,6 +293,9 @@ namespace SailScores.Core.Services
         // season default, else the club default. A regatta fleet's series can so be scored
         // differently from the regatta's other fleets. Series with none are left out. Uses a fixed
         // number of queries however many series are passed.
+        // The scoring system a series resolves to: its own, its regatta's, its season's or its club's.
+        public static string SeriesSystemCacheKey(Guid seriesId) => $"ScoringSystem-{seriesId}";
+
         public async Task<IDictionary<Guid, ScoringSystem>> GetScoringSystemsFromCacheAsync(
             IList<Series> seriesList)
         {
@@ -303,7 +303,7 @@ namespace SailScores.Core.Services
             var misses = new List<Series>();
             foreach (var series in seriesList)
             {
-                if (_cache.TryGetValue($"ScoringSystem-{series.Id}", out ScoringSystem cachedSystem))
+                if (_cache.TryGetValue(SeriesSystemCacheKey(series.Id), out ScoringSystem cachedSystem))
                 {
                     result[series.Id] = cachedSystem;
                 }
@@ -331,7 +331,7 @@ namespace SailScores.Core.Services
                 // Cached by system id, so series sharing a system load it once.
                 var system = await GetScoringSystemAsync(systemId.Value, false)
                     .ConfigureAwait(false);
-                _cache.Set($"ScoringSystem-{series.Id}", system, TimeSpan.FromMinutes(1));
+                _cache.Set(SeriesSystemCacheKey(series.Id), system, TimeSpan.FromMinutes(1));
                 result[series.Id] = system;
             }
             return result;
@@ -445,7 +445,7 @@ namespace SailScores.Core.Services
             var dbObj = await _dbContext.ScoreCodes
                 .Where(sc => sc.Id == id).FirstOrDefaultAsync()
                 .ConfigureAwait(false);
-            return _mapper.Map<ScoreCode>(dbObj);
+            return dbObj.ToModel();
         }
 
         public async Task SaveScoreCodeAsync(ScoreCode scoreCode)
@@ -459,11 +459,11 @@ namespace SailScores.Core.Services
                     .SingleAsync()
                     .ConfigureAwait(false);
                 scoringSystemId = dbObject.ScoringSystemId;
-                _mapper.Map(scoreCode, dbObject);
+                scoreCode.CopyTo(dbObject);
             }
             else
             {
-                Db.ScoreCode dbObject = _mapper.Map<Db.ScoreCode>(scoreCode);
+                Db.ScoreCode dbObject = scoreCode.ToDb();
                 dbObject.Id = Guid.NewGuid();
                 scoringSystemId = dbObject.ScoringSystemId;
                 _dbContext.ScoreCodes.Add(dbObject);
@@ -542,7 +542,7 @@ namespace SailScores.Core.Services
                 .Include(s => s.ScoreCodes)
                 .SingleAsync(s => s.Id == systemId)
                 .ConfigureAwait(false);
-            var thisSystemCodes = _mapper.Map<IList<ScoreCode>>(requestedDbSystem.ScoreCodes);
+            var thisSystemCodes = requestedDbSystem.ScoreCodes.MapList(c => c.ToModel());
 
             var parentCodes = await GetAllCodesAsync(requestedDbSystem.ParentSystemId)
                 .ConfigureAwait(false);

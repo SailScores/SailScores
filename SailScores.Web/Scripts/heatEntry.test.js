@@ -18,6 +18,7 @@ function context(overrides = {}) {
         tieCodes: new Set(['TIE']),
         expectedIds: new Set(),
         expectedFrom: '',
+        expectedHint: '',
         ...overrides
     };
 }

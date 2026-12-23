@@ -91,7 +91,7 @@ public static ScoringRecipe Windsurfing(ScoringSystem system) => new()
 | Other `[...]` changes in Appendix B | They affect which code a board is given, not how that code scores (decision 3). | Nothing | Nothing |
 | B8 A1: number of races, overall scores | Set in the NOR/SIs. SailScores doesn't enforce a minimum number of races. Overall scores for several disciplines can use a summary series. | Nothing (out of scope) | Nothing |
 | B8 A2.1: exclude the worst score from 5 to 11 races, the two worst from 12 | Discard pattern by number of races scored. The last value in the pattern repeats, so it covers 12 races and more. | Data: base `DiscardPattern` = `0,0,0,0,1,1,1,1,1,1,1,2`. Rule: `Discards/WorstScoresByPattern` (reused) | `CalculateResults_RaceCount_ExcludesByAppendixBSchedule` (4, 5, 11, 12 and 15 races) |
-| B8 A2.1: "subject to rule 90.3(b)" | Some scores can't be excluded. | Data: score codes with `Discardable = false` (`DNE`, `BFD`), copied from Appendix A. Rule: `WorstScoresByPattern` skips them. | `CalculateResults_DneIsWorstScore_NextWorstDiscarded`, `BaseSystem_AppendixBWindsurfing_ScoresA52WithoutZfp` |
+| B8 A2.1: "subject to rule 90.3(b)" | Some scores can't be excluded. | Data: score codes with `Discardable = false` (`DNE`), copied from Appendix A. `BFD` can be excluded; a board that sails the restart after one is scored `DNE` (rule 30.4). Rule: `WorstScoresByPattern` skips them. | `CalculateResults_DneIsWorstScore_NextWorstDiscarded`, `BaseSystem_AppendixBWindsurfing_ScoresA52WithoutZfp` |
 | B8 A2.1: "the NOR or SIs may make a different arrangement" | A club changes the discards on its own child system. | Club child systems override `DiscardPattern` and `DiscardMethod`. The registration keeps the default `PatternDiscardMethods`. | `CalculateResults_ChildSystemDiscardPattern_Overrides` |
 | B8 A2.1: equal worst scores, so the earliest race is excluded | Decides which race shows as the discard. It can't change totals, and it can't change ranks because B A8.1 compares values, not races. | `WorstScoresByPattern` (reused): it orders equal scores by `Race.Date`, then `Race.Order`. | `WorkedExample1_EqualWorstScores_EarliestRaceDiscarded` |
 | B8 A2.1: lowest series score wins | Sum of the scores not excluded; lowest total ranks first. | `Totals/SumOfScores`, `Tiebreaks/LowestTotal(zeroTotalRanksLast: true)` (reused). The zero-total quirk can't occur because first place scores 1. | Worked examples 1 to 3 |
@@ -110,8 +110,10 @@ public static ScoringRecipe Windsurfing(ScoringSystem system) => new()
   | Code | Formula | Discardable | Note |
   |---|---|---|---|
   | DNC, DNS, OCS, UFD, DNF, RET, DSQ, NSC | `SER+ 1` | yes | |
-  | BFD, DNE | `SER+ 1` | **no** | 90.3(b) |
-  | SCP, DPI | `PLC% 20` | yes | |
+  | BFD | `SER+ 1` | yes | DNE for a board that sails the restart (30.4) |
+  | DNE | `SER+ 1` | **no** | 90.3(b) |
+  | SCP | `PLC% 20` | yes | |
+  | DPI | `PLC+` | yes | the place + the penalty points entered |
   | TIE, RDG (`MAN`), RDGAve (`AVE`) | as Appendix A | yes | |
   | ZFP | not created | | Rule 30.2 is deleted |
 
@@ -119,14 +121,14 @@ public static ScoringRecipe Windsurfing(ScoringSystem system) => new()
 
 Under A5.3, a board that came to the starting area but didn't start, didn't finish, retired or was disqualified scores one more than the number of boards that came to the starting area. A board that didn't come to the starting area still scores one more than the boards in the series.
 
-A club's child system can have its own copy of a parent's score code, and that copy replaces the parent's code of the same name (`ScoringService` leaves out inherited codes whose name the child already uses). To apply A5.3, the club creates a child system of "Appendix B Windsurfing" and adds these codes, each with formula **`CTS+`** and value **1**. Every other field stays as in the parent, including **Discardable: no** for `BFD` and `DNE`:
+A club's child system can have its own copy of a parent's score code, and that copy replaces the parent's code of the same name (`ScoringService` leaves out inherited codes whose name the child already uses). To apply A5.3, the club creates a child system of "Appendix B Windsurfing" and adds these codes, each with formula **`CTS+`** and value **1**. Every other field stays as in the parent, including **Discardable: no** for `DNE`:
 
 | Code | Came to start | Started | Finished | Discardable |
 |---|---|---|---|---|
 | DNS | yes | no | no | yes |
 | OCS | yes | no | no | yes |
 | UFD | yes | no | no | yes |
-| BFD | yes | no | no | **no** |
+| BFD | yes | no | no | yes |
 | DNF | yes | yes | no | yes |
 | RET | yes | yes | yes | yes |
 | DSQ | yes | yes | yes | yes |

@@ -5,6 +5,7 @@ using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Controllers;
@@ -16,18 +17,15 @@ public class AdminController : Controller
     private readonly IAdminService _adminService;
     private readonly IAuthorizationService _authService;
     private readonly IAdminTipService _tipService;
-    private readonly IMapper _mapper;
 
     public AdminController(
         IAdminService adminService,
         IAuthorizationService authService,
-        IAdminTipService tipService,
-        IMapper mapper)
+        IAdminTipService tipService)
     {
         _adminService = adminService;
         _authService = authService;
         _tipService = tipService;
-        _mapper = mapper;
     }
 
     // GET: Admin
@@ -55,9 +53,7 @@ public class AdminController : Controller
     {
         ViewData[ClubInitialsVarName] = clubInitials;
         var vm = await _adminService.GetClubForEdit(clubInitials);
-        var editVm = _mapper.Map<AdminEditViewModel>(vm);
-        // The mapping rebuilds these lists without the delete flags GetClubForEdit set.
-        CopySettingsLists(editVm, vm);
+        var editVm = vm.ToEditViewModel();
         editVm.RaceCount = await _adminService.GetRaceCountAsync(vm.Id);
         return View(editVm);
     }
@@ -108,7 +104,7 @@ public class AdminController : Controller
                 return View(clubAdmin);
             }
 
-            var clubObject = _mapper.Map<Club>(clubAdmin);
+            var clubObject = clubAdmin.ToModel();
             clubObject.DefaultScoringSystemId =
                 clubAdmin.DefaultScoringSystemId;
             clubObject.DefaultHandicapSystemId = clubAdmin.DefaultHandicapSystemId;
@@ -155,7 +151,7 @@ public class AdminController : Controller
         try
         {
             var club = await _adminService.GetClubForEdit(clubInitials);
-            var clubObject = _mapper.Map<Club>(club);
+            var clubObject = club.ToModel();
             clubObject.Initials = clubInitials;
             clubObject.EnableCustomCompetitorFields = isEnabled;
             // UpdateClub saves the weather settings too, and the mapping leaves them empty.

@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using AutoMapper;
 using Ganss.Xss;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -55,7 +54,6 @@ public class AnnouncementControllerTests
             new Mock<IAuthorizationService>().Object,
             userManagerMock.Object,
             new Mock<IHtmlSanitizer>().Object,
-            new Mock<IMapper>().Object,
             ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock

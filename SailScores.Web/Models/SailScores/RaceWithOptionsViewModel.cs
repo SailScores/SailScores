@@ -12,6 +12,14 @@ public class RaceWithOptionsViewModel : RaceViewModel
     public string ClubInitials { get; set; }
     public bool UseAdvancedFeatures { get; set; }
     public bool EnableHandicapScoring { get; set; }
+
+    // Set when the club has a PHRF Time-on-Time system: the form then asks for a B factor.
+    [BindNever]
+    public bool ShowPhrfTotB { get; set; }
+
+    // The B a race gets when it sets none, if the club's PHRF Time-on-Time systems share one.
+    [BindNever]
+    public decimal? DefaultPhrfTotB { get; set; }
     public bool EnableAlternativeSailNumbers { get; set; }
     public IList<Fleet> FleetOptions { get; set; }
     public IList<Series> SeriesOptions { get; set; }
@@ -66,5 +74,22 @@ public class RaceWithOptionsViewModel : RaceViewModel
     public Guid? StageSeriesId { get; set; }
 
     // Inherits StartTime and TrackTimes from RaceViewModel
+
+    // The fields in the race form's collapsed Optional Fields section. Weather covers all of
+    // its sub-fields.
+    private static readonly string[] OptionalFieldNames =
+    {
+        nameof(State), nameof(Name), nameof(Description), nameof(TrackingUrl), nameof(StartTime),
+        nameof(TrackTimes), nameof(CourseDistance), nameof(PhrfTotB), nameof(Weather)
+    };
+
+    // The form opens Optional Fields when one of its fields failed validation, so the
+    // message can be seen.
+    public static bool HasOptionalFieldErrors(ModelStateDictionary modelState) =>
+        modelState != null
+        && modelState
+            .Where(entry => entry.Value?.Errors.Count > 0)
+            .Any(entry => OptionalFieldNames.Any(name =>
+                entry.Key == name || entry.Key.StartsWith(name + ".", StringComparison.Ordinal)));
 }
 #pragma warning restore CA2227 // Collection properties should be read only

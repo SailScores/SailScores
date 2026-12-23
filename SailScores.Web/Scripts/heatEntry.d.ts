@@ -21,6 +21,7 @@ export interface HeatContext {
     tieCodes: Set<string>;
     expectedIds: Set<string>;
     expectedFrom: string;
+    expectedHint: string;
 }
 
 export interface HeatResultRow {

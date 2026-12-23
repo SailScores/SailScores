@@ -44,13 +44,15 @@ public class ScenarioTests
     public void Score_CodeWithPlaceAndCodePoints_ParsesEachForm()
     {
         var results = Scenario.With(ScoringCalculatorType.AppendixA)
-            .Race("A:1 B:ZFP@2 C:MAN=7.5 D:=4")
+            .Race("A:1 B:ZFP@2 C:MAN=7.5 D:=4 E:DPI@5=2")
             .Score();
 
         Assert.Equal(2, results.Score("B", 1).RawScore.Place);
         Assert.Equal("ZFP", results.Score("B", 1).RawScore.Code);
         Assert.Equal(7.5m, results.Score("C", 1).RawScore.CodePoints);
         Assert.Equal(4m, results.Score("D", 1).RawScore.PresetScoreValue);
+        Assert.Equal(5, results.Score("E", 1).RawScore.Place);
+        Assert.Equal(2m, results.Score("E", 1).RawScore.CodePoints);
     }
 
     [Fact]

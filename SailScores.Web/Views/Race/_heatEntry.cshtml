@@ -21,7 +21,8 @@
      data-tie-break-ranks="@String.Join(",", Model.TieBreakRanks.Select(kv => $"{kv.Key}:{kv.Value}"))"
      data-tie-codes="@String.Join(",", Model.TieCodes)"
      data-expected-ids="@Csv(Model.ExpectedBoatIds)"
-     data-expected-from="@Model.ExpectedFrom">
+     data-expected-from="@Model.ExpectedFrom"
+     data-expected-hint="@Model.ExpectedHint">
     <div class="card-body py-2">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <h1 class="h4 mb-0">@(Model.Title ?? $"{Model.RaceSetLabel} {Model.RaceSetNumber} · {heatWord} {Model.StartName}")</h1>
@@ -69,6 +70,10 @@
             @if (Model.ExpectedAreScheduled)
             {
                 <li>Outlined buttons are the @Model.ExpectedBoatIds.Count boats scheduled to sail in this @heatWord.ToLowerInvariant().</li>
+            }
+            else if (Model.ExpectedHint != null)
+            {
+                <li>Outlined buttons are the boats with @Model.ExpectedFrom.</li>
             }
             else if (Model.ExpectedFrom != null && Model.ExpectedBoatIds.Count > 0)
             {

@@ -34,7 +34,7 @@ function finishGroups(context, rows) {
             continue;
         }
         if (isTie && groups.length > 0) {
-            groups[groups.length - 1].push(id);
+            groups.at(-1).push(id);
         } else {
             groups.push([id]);
         }

@@ -2,6 +2,8 @@ using Microsoft.Extensions.Caching.Memory;
 using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Core.Mapping;
+using SailScores.Web.Mapping;
 
 namespace SailScores.Web.Services;
 
@@ -13,7 +15,6 @@ public class RegattaService : IRegattaService
     private readonly Core.Services.ISeasonService _coreSeasonService;
     private readonly ITeamPageService _teamPageService;
     private readonly IMemoryCache _cache;
-    private readonly IMapper _mapper;
 
     public RegattaService(
         Core.Services.IClubService clubService,
@@ -21,8 +22,7 @@ public class RegattaService : IRegattaService
         Core.Services.IScoringService coreScoringService,
         Core.Services.ISeasonService coreSeasonService,
         ITeamPageService teamPageService,
-        IMemoryCache cache,
-        IMapper mapper)
+        IMemoryCache cache)
     {
         _clubService = clubService;
         _coreRegattaService = coreRegattaService;
@@ -30,7 +30,6 @@ public class RegattaService : IRegattaService
         _coreSeasonService = coreSeasonService;
         _teamPageService = teamPageService;
         _cache = cache;
-        _mapper = mapper;
     }
 
     public async Task<IEnumerable<RegattaSummaryViewModel>> GetAllRegattaSummaryAsync(string clubInitials)
@@ -41,7 +40,7 @@ public class RegattaService : IRegattaService
             .OrderByDescending(s => s.Season.Start)
             .ThenBy(s => s.StartDate)
             .ThenBy(s => s.Name);
-        return _mapper.Map<IList<RegattaSummaryViewModel>>(orderedRegattas);
+        return orderedRegattas.MapList(x => x.ToSummaryViewModel());
     }
 
     public async Task<IEnumerable<RegattaSummaryViewModel>> GetCurrentRegattas()
@@ -64,7 +63,7 @@ public class RegattaService : IRegattaService
                 r.EndDate.Value < r.StartDate.Value.AddDays(8)))
             .OrderBy(s => s.StartDate)
             .ThenBy(s => s.Name);
-        var vm = _mapper.Map<IList<RegattaSummaryViewModel>>(filteredRegattas);
+        var vm = filteredRegattas.MapList(x => x.ToSummaryViewModel());
         var regattasToRemove = new List<RegattaSummaryViewModel>();
         foreach (var regatta in vm)
         {

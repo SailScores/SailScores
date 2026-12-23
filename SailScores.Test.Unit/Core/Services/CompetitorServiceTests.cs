@@ -1,6 +1,6 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using SailScores.Core.Mapping;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring;
 using SailScores.Core.Services;
@@ -23,7 +23,6 @@ namespace SailScores.Test.Unit.Core.Services
             private readonly Mock<IForwarderService> _mockForwarder;
             private readonly Mock<IClubService> _mockClubService;
             private readonly Mock<IConversionService> _mockConversionService;
-            private readonly IMapper _mapper;
             private readonly ISailScoresContext _context;
             private readonly Guid _clubId;
 
@@ -40,12 +39,10 @@ namespace SailScores.Test.Unit.Core.Services
 
                 _context = Utilities.InMemoryContextBuilder.GetContext();
                 _clubId = _context.Clubs.First().Id;
-                _mapper = MapperBuilder.GetSailScoresMapper();
 
                 _service = new SailScores.Core.Services.CompetitorService(
                     _context,
                     _mockForwarder.Object,
-                    _mapper,
                     _mockClubService.Object,
                     _mockConversionService.Object
                     );
@@ -139,7 +136,7 @@ namespace SailScores.Test.Unit.Core.Services
 
             var existingCompCount = await _context.Competitors.CountAsync(TestContext.Current.CancellationToken);
 
-            var coreObject = _mapper.Map<Competitor>(existingComp);
+            var coreObject = existingComp.ToModelGraph();
             coreObject.Name = newName;
 
             // act

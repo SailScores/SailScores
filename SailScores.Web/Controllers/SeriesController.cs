@@ -14,6 +14,7 @@ using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 using ISeriesService = SailScores.Web.Services.Interfaces.ISeriesService;
 
@@ -28,7 +29,6 @@ public class SeriesController : Controller
     private readonly IAdminTipService _adminTipService;
     private readonly ICsvService _csvService;
     private readonly UserManager<ApplicationUser> _userManager;
-    private readonly IMapper _mapper;
     private readonly IForwarderService _forwarderService;
     private readonly Core.Services.IFleetService _fleetService;
     private readonly Core.Services.Interfaces.ISeriesResultsTemplateService _templateService;
@@ -50,7 +50,6 @@ public class SeriesController : Controller
         Core.Services.Interfaces.ISeriesResultsTemplateService templateService,
         Core.Services.Interfaces.ICompetitorFieldService competitorFieldService,
         UserManager<ApplicationUser> userManager,
-        IMapper mapper,
         IRedirectHelper redirectHelper,
         ISeriesShareService seriesShareService,
         IRaceSetPageService raceSetPageService,
@@ -67,7 +66,6 @@ public class SeriesController : Controller
         _templateService = templateService;
         _competitorFieldService = competitorFieldService;
         _userManager = userManager;
-        _mapper = mapper;
         _redirectHelper = redirectHelper;
         _seriesShareService = seriesShareService;
         _raceSetPageService = raceSetPageService;
@@ -157,7 +155,12 @@ public class SeriesController : Controller
         // Heats series (HMS) add races on the RaceSet page.
         if (canEdit)
         {
-            ViewData["UsesHeats"] = await _raceSetPageService.UsesHeatsAsync(series);
+            var usesHeats = await _raceSetPageService.UsesHeatsAsync(series);
+            ViewData["UsesHeats"] = usesHeats;
+            if (usesHeats)
+            {
+                ViewData["HeatChecks"] = await _raceSetPageService.GetSeriesChecksAsync(clubInitials, series.Id);
+            }
         }
         ViewData["FleetBoard"] = await _raceSetPageService.GetFleetBoardLinkAsync(clubInitials, series);
         // A regatta's series links back to the regatta page.
@@ -387,7 +390,7 @@ public class SeriesController : Controller
             return NotFound();
         }
 
-        var seriesWithOptions = _mapper.Map<SeriesWithOptionsViewModel>(series);
+        var seriesWithOptions = series.ToWithOptionsViewModel();
         ViewData["CantTryScoring"] = !await _whatIfService.CanTryAsync(series);
 
         var blankVm = await _seriesService.GetBlankVmForCreate(clubInitials);
@@ -402,7 +405,9 @@ public class SeriesController : Controller
             seriesWithOptions.SeriesOptions =
                 (await _seriesService.GetChildSeriesSummariesAsync(
                     clubId,
-                    seriesWithOptions.SeasonId)).ToList();
+                    seriesWithOptions.SeasonId,
+                    seriesWithOptions.ScoringSystemId,
+                    seriesWithOptions.Id)).ToList();
             ViewData["SummaryRollupWarning"] = await _seriesService.GetSummaryRollupErrorAsync(
                 clubId,
                 seriesWithOptions.SeasonId,
@@ -455,6 +460,12 @@ public class SeriesController : Controller
 
             return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
+        catch (InvalidOperationException ex)
+        {
+            ModelState.AddModelError(String.Empty, ex.Message);
+            var clubId = await _clubService.GetClubId(clubInitials);
+            return await RedisplayEditAsync(clubInitials, clubId, model);
+        }
         catch
         {
             return View(model);
@@ -506,7 +517,9 @@ public class SeriesController : Controller
             model.SeriesOptions =
                 (await _seriesService.GetChildSeriesSummariesAsync(
                     clubId,
-                    model.SeasonId)).ToList();
+                    model.SeasonId,
+                    model.ScoringSystemId,
+                    model.Id)).ToList();
             return View("EditSummarySeries", model);
         }
 

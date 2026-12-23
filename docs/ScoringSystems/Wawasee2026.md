@@ -153,11 +153,12 @@ public static ScoringRecipe Create(ScoringSystem system) => new()
   | TLE | `FIN+ 2` | yes | yes | yes | | Finishers within the limit plus two (SI 15.1) | implemented |
   | DNS | `AVE` | yes | no | no | no | Scored as DNP: average finish; doesn't count for 51% or 70% (Club 4, 5) | implemented (C) |
   | OCS, UFD | `SER+ 1` | yes | yes | no | | Not stated: RRS A5.2 | assumed (4) |
-  | BFD | `SER+ 1` | **no** | yes | no | | Not stated: RRS A5.2 | assumed (4) |
+  | BFD | `SER+ 1` | yes | yes | no | | Not stated: RRS A5.2; excludable (30.4), DNE for a boat that sails the restart | assumed (4) |
   | DNF, RET, DSQ | `STR+ 1` | yes | yes | yes | | Starters + 1 (Club 4); RET is also BKD's overage | implemented |
   | NSC | `SER+ 1` | yes | yes | yes | | Not stated: RRS A5.2 | assumed (4) |
   | DNE | `SER+ 1` | **no** | yes | yes | | Not stated: RRS A5.2 | assumed (4) |
-  | SCP, DPI, ZFP | `PLC% 20` | yes | yes | yes | | 20% and 30% penalties, worked out by hand (Club 4): the scorer enters the points with RDG (`MAN`) | implemented (F) |
+  | SCP, ZFP | `PLC% 20` | yes | yes | yes | | 20% and 30% penalties, worked out by hand (Club 4): the scorer enters the points with RDG (`MAN`) | implemented (F) |
+  | DPI | `PLC+` | yes | yes | yes | | The place + the penalty points entered, as in every shared system (2026-12-20) | implemented |
   | TIE, RDG (`MAN`), RDGAve (`AVE`) | as Appendix A | yes | yes | yes | | Not stated: RRS | assumed (4) |
 
 ### Changes the club's answers need
@@ -180,7 +181,8 @@ Decided by the maintainer, 2026-10-19. Wawasee 2026 isn't on prod yet, so no sav
 - **E. Show average finish and points to 2 decimal places** (Club R, S, W). Not changing: the
   total and average columns keep showing 3 places. Display only; scoring isn't affected.
 - **F. Percentage penalties** (Club 4). Left as manual entry: the scorer works out the 20% or 30%
-  penalty and enters the points with RDG (`MAN`). SCP, DPI and ZFP stay as copied (`PLC% 20`).
+  penalty and enters the points with RDG (`MAN`). SCP and ZFP stay as copied (`PLC% 20`); DPI
+  scores the place + the penalty points entered (`PLC+`), as in every shared system.
 - **G. Races needed for 70% round to the nearest race** (club spreadsheet, 2026-10-20). Done:
   the sheet works out races needed as `TRUNC(0.7 * (races completed + races remaining) + 0.5)`,
   so 11.2 is 11 and 3.5 is 4. SailScores had rounded up (11.2 to 12). At the end of the season
@@ -195,7 +197,7 @@ are still assumptions.
 1. **The cap on scores.** No score is worse than the boats in the series + 1, as in the RRS. DNC scores an average, so its Formula Value of 1 is what sets the cap there. A time limit score (TLE) is capped too; it can't reach the cap, since the boat outside the limit is one of the boats in the series. *Club: the series + 1 isn't used; a race not sailed is a DNP. The cap stays as a safety net, set by DNP's Formula Value; see A and B.*
 2. **Average rounding.** The average finish isn't rounded. DNC, EXC and BKD scores, the series points and the "lowest average placement" tiebreak all use the unrounded value. (Other `AVE` codes, such as RDGAve, still round to one decimal, as in the RRS.) *Club: the average is worked out to 4 decimal places and rounded to 2 only for display. SailScores keeps it unrounded (D) and shows 3 places (E).*
 3. **What the average finish includes.** Every score in the races that count except the averaged ones (DNC, EXC, BKD): finishes and coded scores such as DNF, RET or TLE. *Club: the finishes in the races actually sailed, so DNP is left out. Read as confirmed: DNF, RET and DSQ have finish points in the club's sheet.*
-4. **Codes the documents don't cover** (DNS, DNF, RET, DSQ and the rest) score as the RRS says: one more than the boats in the series (A5.2), and the 20% penalties for SCP, DPI and ZFP. *Club: DNS doesn't apply (it's a DNP); DNF, RET and DSQ score the starters + 1; the 20% and 30% penalties are worked out by hand. See A, C and F. The other codes (OCS, UFD, BFD, DNE, NSC, TIE, RDG) are still assumed.*
+4. **Codes the documents don't cover** (DNS, DNF, RET, DSQ and the rest) score as the RRS says: one more than the boats in the series (A5.2), and the 20% penalties for SCP and ZFP (DPI: the place + the points entered). *Club: DNS doesn't apply (it's a DNP); DNF, RET and DSQ score the starters + 1; the 20% and 30% penalties are worked out by hand. See A, C and F. The other codes (OCS, UFD, BFD, DNE, NSC, TIE, RDG) are still assumed.*
 5. **"Compete in" (SI 18.4)** means came to the start, so a DNS counts toward the 51%. *Club: a DNS doesn't count; it's a DNP. Changed: see C.*
 6. **A breakdown beyond the limit** of one per series scores as RET.
 7. **Alternate skipper (SI 18.6).** A boat that isn't scored gets no result, so it gets DNP: average finish, and the race counts against its 51% and 70%.

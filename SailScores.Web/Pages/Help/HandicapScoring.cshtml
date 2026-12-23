@@ -1,0 +1,248 @@
+@page
+@model SailScores.Web.Pages.Help.HandicapScoringModel
+@{
+    Layout = "/Pages/Help/_HelpLayout.cshtml";
+    ViewData["Title"] = "Handicap Scoring";
+}
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <h1>@ViewData["Title"]</h1>
+
+            <p class="lead">
+                Score boats of different speeds together: record finish times, and SailScores corrects
+                them with each boat's rating and ranks the fleet on corrected time.
+            </p>
+            <p>
+                Handicap support is newer than the rest of SailScores. If something doesn't look right,
+                <a href="mailto:info@sailscores.com">let us know</a>. That includes
+                asking for a formula that isn't listed below, such as IRC or ORC.
+            </p>
+
+            <section class="mt-3" id="setup">
+                <h2>Setting up</h2>
+                <ol>
+                    <li>
+                        In <strong>Club Settings</strong>, tick <strong>Enable Handicap Scoring</strong>.
+                        The <strong>Handicap Systems</strong> list and the
+                        <strong>Default Handicap System</strong> choice appear below it.
+                    </li>
+                    <li>
+                        Click <strong>New Handicap System</strong>. Give it a name, such as
+                        &ldquo;Spinnaker PHRF&rdquo;, and choose the base system whose formula it uses (see
+                        <a asp-page="/Help/HandicapScoring" asp-fragment="systems">Handicap systems</a> below).
+                        A club can have several, for example one for keelboats and one for dinghies.
+                    </li>
+                    <li>
+                        Give boats their ratings in that system, on the boat class, the competitor or both
+                        (see <a asp-page="/Help/HandicapScoring" asp-fragment="ratings">Ratings</a>).
+                    </li>
+                    <li>
+                        Choose which series are scored on handicap (see
+                        <a asp-page="/Help/HandicapScoring" asp-fragment="series">Which series use handicaps</a>).
+                    </li>
+                </ol>
+            </section>
+
+            <section class="mt-3" id="systems">
+                <h2>Handicap systems</h2>
+                <p>
+                    Each club handicap system is based on one of these. The lowest corrected time wins.
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th scope="col">Formula</th>
+                                <th scope="col">Corrected time</th>
+                                <th scope="col">Rating</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>PHRF Time-on-Distance</td>
+                                <td>elapsed seconds &minus; rating &times; course distance</td>
+                                <td>
+                                    Seconds per nautical mile; 0 is scratch, lower is faster.
+                                    Each race needs a course distance.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>PHRF Time-on-Time</td>
+                                <td>elapsed &times; A &divide; (B + rating)</td>
+                                <td>
+                                    The same PHRF rating; no course distance needed. A and B are 600 unless
+                                    you change them (see <a asp-page="/Help/HandicapScoring" asp-fragment="phrf-factors">A and B</a>).
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Portsmouth Yardstick</td>
+                                <td>elapsed &times; 1000 &divide; PY</td>
+                                <td>RYA-style numbers around 1000; lower is faster.</td>
+                            </tr>
+                            <tr>
+                                <td>D-PY (North American Portsmouth Yardstick)</td>
+                                <td>elapsed &times; 100 &divide; D-PY</td>
+                                <td>US Sailing-style numbers around 100; lower is faster.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3 id="phrf-factors">PHRF Time-on-Time A and B</h3>
+                <p>
+                    Clubs differ on the two numbers in the time-on-time formula. Both are 600 unless you
+                    change them.
+                </p>
+                <ul>
+                    <li>
+                        <strong>A</strong> scales every corrected time by the same amount, so it never changes
+                        the order. Set it to match your club's own corrected times, commonly 600 or 650.
+                        It is set on the club handicap system: in Club Settings, edit the system from the
+                        <strong>Handicap Systems</strong> list.
+                    </li>
+                    <li>
+                        <strong>B</strong> sets how much time slower boats get, so it can change the order,
+                        and race committees often choose it for the conditions. Set the usual value on the
+                        club handicap system, and change it for one race with <strong>B factor</strong> on
+                        the race.
+                    </li>
+                </ul>
+                <p>
+                    A race's B factor isn't copied to the next race you create: a race without its own uses
+                    the handicap system's B.
+                </p>
+            </section>
+
+            <section class="mt-3" id="ratings">
+                <h2>Ratings</h2>
+                <p>
+                    Ratings belong to a handicap system, so a boat can hold a PHRF rating and a Portsmouth
+                    number at the same time.
+                </p>
+                <ul>
+                    <li>
+                        <strong>Boat class:</strong> open the class from Club Settings and click
+                        <strong>Add Handicap Rating</strong>. Every competitor in that class uses it.
+                        This suits classes with a published number, such as most Portsmouth fleets.
+                    </li>
+                    <li>
+                        <strong>Competitor:</strong> edit the competitor and click
+                        <strong>Add Handicap Rating</strong>. A competitor rating replaces the class
+                        rating for that boat. This suits PHRF, where each boat has its own certificate.
+                    </li>
+                </ul>
+                <p>
+                    <strong>Changing a rating during the season:</strong> leave the start date blank on
+                    the first rating. When the rating changes, add a new one with the date it takes effect.
+                    SailScores ends the earlier rating the day before, so races before that date keep the
+                    old rating and later races use the new one. Results are recalculated, so a correction
+                    entered late still applies to the races it should.
+                </p>
+                <p>
+                    Editing a competitor shows the class ratings that apply to the boat. The competitor's
+                    page warns scorekeepers when the boat has no rating in the club's default system.
+                </p>
+            </section>
+
+            <section class="mt-3" id="series">
+                <h2>Which series use handicaps</h2>
+                <p>
+                    Each series has a <strong>Handicap system</strong> setting. A series with no handicap
+                    system of its own uses the club's <strong>Default Handicap System</strong>. A series that
+                    ends up with no handicap system is scored on finishing places, as usual.
+                </p>
+                <ul>
+                    <li>
+                        If every series at your club is handicap racing, set the club default and leave
+                        the series setting alone.
+                    </li>
+                    <li>
+                        If some series are one-design, leave the club default empty and choose the handicap
+                        system on each handicap series.
+                    </li>
+                </ul>
+                <p>
+                    The series' scoring system works as usual: handicap scoring only decides the order
+                    boats finished in each race, and the scoring system turns that order into points.
+                </p>
+                <p>
+                    For a summary series, the handicap system setting is only used with
+                    <strong>Use child series races</strong>. Otherwise each child series is scored with its
+                    own handicap system and the summary combines those results.
+                </p>
+            </section>
+
+            <section class="mt-3" id="entering">
+                <h2>Entering handicap results</h2>
+                <ol>
+                    <li>
+                        Create the race as usual (see <a asp-page="/Help/EnteringRaceResults">Entering Race
+                        Results</a>) and tick <strong>Track Finish Times</strong>.
+                    </li>
+                    <li>
+                        Enter the <strong>Start Time</strong>. For PHRF Time-on-Distance, also enter the
+                        <strong>Course Distance</strong> in nautical miles. For PHRF Time-on-Time, enter a
+                        <strong>B factor</strong> only if this race uses a different B from usual (see
+                        <a asp-page="/Help/HandicapScoring" asp-fragment="phrf-factors">A and B</a>).
+                    </li>
+                    <li>
+                        Add each finisher and enter either the finish time (clock time) or the elapsed time.
+                        Whichever you enter, SailScores fills in the other from the start time.
+                    </li>
+                    <li>
+                        Use score codes for boats that didn't finish, as usual.
+                    </li>
+                </ol>
+                <p>
+                    The order you add boats in doesn't decide the result: the series ranks them by corrected
+                    time. Give every boat a time or a score code, because a boat with neither isn't placed.
+                </p>
+            </section>
+
+            <section class="mt-3" id="results">
+                <h2>Results</h2>
+                <ul>
+                    <li>
+                        <strong>Series results</strong> look the same as one-design results, with places and
+                        points ranked on corrected time.
+                    </li>
+                    <li>
+                        <strong>The race page</strong> shows finish, elapsed and corrected times. Corrected
+                        times appear when the race is in series that use one handicap system. If the race is
+                        in series with different handicap systems, the page says so and leaves corrected
+                        times out, since each series corrects them differently.
+                        For PHRF Time-on-Time it also shows the B factor, when the race sets its own or its
+                        series all use the same one. Series results don't show A or B.
+                    </li>
+                    <li>
+                        <strong>NHC</strong> (no handicap) is given to a boat with no rating in the series'
+                        handicap system on the race date. It is scored like the scoring system's default
+                        code, usually DNC. Add the missing rating and the series is rescored.
+                    </li>
+                </ul>
+            </section>
+
+            <section class="mt-3" id="troubleshooting">
+                <h2>Troubleshooting</h2>
+                <ul>
+                    <li>
+                        <strong>No corrected times on the race page:</strong> check that
+                        <strong>Track Finish Times</strong> is ticked on the race and that the race is in a
+                        series with a handicap system.
+                    </li>
+                    <li>
+                        <strong>A boat scored NHC:</strong> it has no rating in that handicap system for the
+                        race date. Check the competitor's and the class's ratings, and their start dates.
+                    </li>
+                    <li>
+                        <strong>A series is scored on handicap but shouldn't be:</strong> it is using the
+                        club default. Clear the club default and set the handicap system on the series that
+                        need it.
+                    </li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</div>

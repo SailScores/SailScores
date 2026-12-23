@@ -48,6 +48,10 @@ namespace SailScores.Core.Model
         // Course length in nautical miles; required for PHRF Time-on-Distance scoring
         public decimal? CourseDistance { get; set; }
 
+        // PHRF Time-on-Time B factor for this race; null = the handicap system's B, else 600.
+        // Not carried to the next race.
+        public decimal? PhrfTotB { get; set; }
+
         // Set when this race is one start of a RaceSet (an HMS heat). StartName is how the
         // start is shown ("A"). StartRank ranks the starts in the set, 1 = top (HMS: heat A);
         // it is not the sailing order (HMS heats sail lowest first), which is Order and StartTime.

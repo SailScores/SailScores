@@ -7,14 +7,11 @@ public class MergeService : IMergeService
 {
     private readonly Core.Services.IMergeService _coreMergeService;
 
-    private readonly IMapper _mapper;
 
     public MergeService(
-        Core.Services.IMergeService mergeService,
-        IMapper mapper)
+        Core.Services.IMergeService mergeService)
     {
         _coreMergeService = mergeService;
-        _mapper = mapper;
     }
 
     public async Task<int?> GetNumberOfRaces(Guid? competitorId)

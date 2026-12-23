@@ -1,8 +1,6 @@
-using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using SailScores.Core.Mapping;
 using SailScores.Web.Controllers;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
@@ -19,7 +17,6 @@ public class FleetControllerTests
     private readonly Mock<SailScores.Core.Services.IClubService> _clubServiceMock;
     private readonly Mock<IFleetService> _fleetServiceMock;
     private readonly Mock<IAuthorizationService> _authServiceMock;
-    private readonly IMapper _mapper;
 
     private const string ClubInitials = "LHYC";
     private readonly Guid _clubId;
@@ -27,12 +24,6 @@ public class FleetControllerTests
 
     public FleetControllerTests()
     {
-        var config = new MapperConfiguration(opts =>
-        {
-            opts.AddProfile(new DbToModelMappingProfile());
-        });
-        _mapper = config.CreateMapper();
-
         _clubServiceMock = ControllerTestUtilities.MakeCoreClubServiceMock();
         _clubId = Guid.NewGuid();
         _clubServiceMock
@@ -48,7 +39,6 @@ public class FleetControllerTests
             _clubServiceMock.Object,
             _fleetServiceMock.Object,
             _authServiceMock.Object,
-            _mapper,
             ControllerTestUtilities.MakeRedirectHelper());
         var urlHelperMock = new Mock<IUrlHelper>();
         urlHelperMock

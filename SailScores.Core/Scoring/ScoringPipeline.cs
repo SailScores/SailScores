@@ -191,7 +191,8 @@ namespace SailScores.Core.Scoring
                 Competitor = comp,
                 CalculatedScores = new Dictionary<Race, CalculatedScore>()
             };
-            foreach (var score in scores.Where(s => s.Competitor == comp))
+            foreach (var score in scores.Where(s => s.Competitor == comp
+                || (s.Competitor == null && s.CompetitorId == comp.Id)))
             {
                 if ((score.Race?.State ?? RaceState.Raced) != RaceState.Raced
                     && score.Race?.State != RaceState.Preliminary)
@@ -602,6 +603,11 @@ namespace SailScores.Core.Scoring
         {
             var dnfCode = FormulaCode(GetScoreCode(DNF_SCORENAME));
             var formula = Formulas.Find(dnfCode);
+            // PLC% and PLC+ need the DNF score themselves.
+            if (formula is IDnfLimitedFormula limited)
+            {
+                return limited.DnfScoreWhenDnfUsesThis(this, race, seriesResults);
+            }
             // A race or series formula (SER+: boats in the series) gives the DNF score directly
             // (RRS 44.3(c)). An average formula would depend on the scores being worked out, so
             // it falls back to the boats that started + 1.
@@ -629,6 +635,10 @@ namespace SailScores.Core.Scoring
             }
             if (IsSeriesBasedScore(defaultCode))
             {
+                if (formula?.Step == FormulaStep.Series)
+                {
+                    return EvaluateFormula(formula, CodeOnlyScore(defaultCode), defaultCode, race, resultsWorkInProgress);
+                }
                 //Assume it's competitors plus for now. I suppose the default could be
                 // the competitors average, but that would create all sort of problems, I think.
                 return GetNumberOfCompetitors(resultsWorkInProgress) + (defaultCode?.FormulaValue ?? 0m);
@@ -1240,6 +1250,15 @@ namespace SailScores.Core.Scoring
             SeriesResults seriesResults,
             SeriesCompetitorResults compResults = null)
         {
+            // DNF with a formula limited by the DNF score scores that limit.
+            if (formula is IDnfLimitedFormula)
+            {
+                var dnfCode = GetScoreCode(DNF_SCORENAME);
+                if (ReferenceEquals(scoreCode, dnfCode) || ReferenceEquals(GetScoreCode(score?.RawScore), dnfCode))
+                {
+                    return GetDnfScore(race, seriesResults);
+                }
+            }
             return formula.Evaluate(new FormulaContext
             {
                 Host = this,
@@ -1286,7 +1305,9 @@ namespace SailScores.Core.Scoring
 
         bool IFormulaHost.CountsAsStarted(Score score) => CountsAsStarted(score);
 
-        bool IScoringHost.AdjustsOtherScores(Score score) => ShouldAdjustOtherScores(score);
+        bool IFormulaHost.PlacesAreAsEntered => UseOriginalPlace;
+
+        bool IFormulaHost.AdjustsOtherScores(Score score) => ShouldAdjustOtherScores(score);
 
         bool IScoringHost.CountsAsParticipation(Score score) => CountsAsParticipation(score);
 

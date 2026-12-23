@@ -51,17 +51,15 @@ public static class FixtureScorer
             .RestoreBackupAsync(clubId, fixture.Backup);
 
         var cache = new MemoryCache(new MemoryCacheOptions());
-        var mapper = MapperBuilder.GetSailScoresMapper();
         var seriesService = new SeriesService(
             new ScoringCalculatorFactory(context, cache),
-            new ScoringService(context, cache, mapper),
+            new ScoringService(context, cache),
             new Mock<IHandicapService>().Object,
             new Mock<IForwarderService>().Object,
             new Mock<IConversionService>().Object,
-            new DbObjectBuilder(context, mapper),
+            new DbObjectBuilder(context),
             context,
             cache,
-            mapper,
             new Mock<IIndexNowService>().Object);
 
         var series = await context.Series

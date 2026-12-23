@@ -64,6 +64,7 @@ namespace SailScores.Core.Scoring
                 if (!racedStates.Contains(state)) return;
 
                 var raceDate = race.Date ?? DateTime.MinValue;
+                var phrfTotFactors = PhrfTotFactors.For(handicapSystem, race.PhrfTotB);
 
                 foreach (var score in scores)
                 {
@@ -90,7 +91,7 @@ namespace SailScores.Core.Scoring
 
                     score.HandicapValue = handicap;
                     score.CorrectedTime = ComputeCorrectedTime(
-                        score.ElapsedTime.Value, handicap.Value, handicapSystem.SystemType, race.CourseDistance);
+                        score.ElapsedTime.Value, handicap.Value, handicapSystem.SystemType, race.CourseDistance, phrfTotFactors);
                 }
 
                 // Re-rank by corrected time; boats without a corrected time keep Place = null
@@ -117,12 +118,13 @@ namespace SailScores.Core.Scoring
             TimeSpan elapsed,
             decimal handicapValue,
             HandicapSystemType systemType,
-            decimal? courseDistance)
+            decimal? courseDistance,
+            PhrfTotFactors phrfTotFactors = null)
         {
             return systemType switch
             {
                 HandicapSystemType.PhrfToD => PhrfToD(elapsed, handicapValue, courseDistance),
-                HandicapSystemType.PhrfToT => PhrfToT(elapsed, handicapValue),
+                HandicapSystemType.PhrfToT => PhrfToT(elapsed, handicapValue, phrfTotFactors ?? PhrfTotFactors.Default),
                 HandicapSystemType.Portsmouth => Portsmouth(elapsed, handicapValue),
                 HandicapSystemType.TimeOnTime => TimeOnTime(elapsed, handicapValue),
                 HandicapSystemType.PortsmouthDpy => PortsmouthDpy(elapsed, handicapValue),
@@ -142,10 +144,21 @@ namespace SailScores.Core.Scoring
             return TimeSpan.FromSeconds(correctedSeconds);
         }
 
-        // corrected = elapsed_sec × 600 / (600 + rating)
-        private static TimeSpan PhrfToT(TimeSpan elapsed, decimal rating)
+        // corrected = elapsed_sec × A / (B + rating). A and B default to 600. The arithmetic
+        // stays in double, in this order, so the defaults give exactly the times scored before
+        // A and B could be set.
+        private static TimeSpan PhrfToT(TimeSpan elapsed, decimal rating, PhrfTotFactors factors)
         {
-            var factor = 600.0 / (600.0 + (double)rating);
+            if (factors.A <= 0m)
+                throw new InvalidOperationException(
+                    "The PHRF Time-on-Time A factor must be greater than zero.");
+
+            var divisor = (double)factors.B + (double)rating;
+            if (divisor <= 0.0)
+                throw new InvalidOperationException(
+                    $"The PHRF Time-on-Time B factor ({factors.B}) plus the rating ({rating}) must be greater than zero.");
+
+            var factor = (double)factors.A / divisor;
             return TimeSpan.FromSeconds(elapsed.TotalSeconds * factor);
         }
 

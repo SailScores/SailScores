@@ -188,10 +188,13 @@ public class HeatEntryViewModel
     public IList<RaceSetHeatViewModel> Heats { get; set; } = [];
 
     // Boats likely in this heat, outlined on the quick-add buttons: those a confirmed heat
-    // division scheduled in it (ExpectedAreScheduled), else those scored in it in the previous
-    // RaceSet (a hint only).
+    // division scheduled in it (ExpectedAreScheduled); else for HMS heats scored separately the
+    // fleet's boats with no result yet in the race, and for SHRS its hint.
     public IList<Guid> ExpectedBoatIds { get; set; } = [];
     public string ExpectedFrom { get; set; }
+    // The outlined buttons' tooltip when it isn't "In {ExpectedFrom}" (HMS Race 1 without a
+    // division: "No result in Race 1 yet").
+    public string ExpectedHint { get; set; }
     public bool ExpectedAreScheduled { get; set; }
 
     // The division's withdrawn boats, to enter as WDN (in the lowest heat).
@@ -286,6 +289,9 @@ public class RaceSetDetailsResultViewModel
 
     // The boat sailed a higher heat too, so this finish isn't scored (HMS: UP).
     public bool MovedUp { get; set; }
+
+    // No result entered in any heat: scored DNC in the lowest heat.
+    public bool NotRecorded { get; set; }
 
     // The boat's points for the race, on the heat it was scored in.
     public decimal? Points { get; set; }

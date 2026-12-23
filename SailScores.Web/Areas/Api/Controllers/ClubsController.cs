@@ -16,16 +16,13 @@ namespace SailScores.Web.Areas.Api.Controllers
     {
         private readonly Core.Services.IClubService _clubService;
         private readonly IAuthorizationService _authService;
-        private readonly IMapper _mapper;
 
         public ClubsController(
             Core.Services.IClubService clubService,
-            IAuthorizationService authService,
-            IMapper mapper)
+            IAuthorizationService authService)
         {
             _clubService = clubService;
             _authService = authService;
-            _mapper = mapper;
         }
 
         /// <summary>
@@ -61,7 +58,7 @@ namespace SailScores.Web.Areas.Api.Controllers
         {
             var club = await _clubService.GetFullClubExceptScores(identifier);
 
-            return _mapper.Map<ClubDto>(club);
+            return club.ToDto();
         }
 
         // POST: api/Club
@@ -88,7 +85,7 @@ namespace SailScores.Web.Areas.Api.Controllers
                 return Unauthorized();
             }
 
-            var clubBizObj = _mapper.Map<Club>(club);
+            var clubBizObj = club.ToModel();
             await _clubService.SaveNewClub(clubBizObj);
             var savedClub = (await _clubService.GetClubs(false)).First(c => c.Initials == club.Initials);
             return Ok(savedClub.Id);

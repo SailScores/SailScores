@@ -43,6 +43,53 @@ For each series, effective handicap resolution is:
 This mirrors scoring-system inheritance and supports feature discovery by making
 available options explicit in club admin.
 
+## PHRF Time-on-Time A and B Factors
+
+PHRF ToT corrects with `corrected = elapsed_sec × A / (B + rating)`. Clubs use different
+values, so both can be set:
+
+- **A** scales every corrected time equally and never changes the order. Clubs set it so
+  corrected times match their own sheets (600 and 650 are common). Set on the handicap
+  system only: `HandicapSystem.PhrfTotA`.
+- **B** changes the order, and race committees vary it with conditions. A default on the
+  handicap system (`HandicapSystem.PhrfTotB`), overridden per race (`Race.PhrfTotB`).
+
+All three fields are nullable `decimal(7,2)`. Null means 600, and the all-null path computes
+exactly as before the fields existed, so saved results don't move.
+
+Resolution (`PhrfTotFactors.For`), used by series scoring and the race page alike:
+
+1. A = system A ?? 600
+2. B = race B ?? system B ?? 600
+
+The system is the series' effective one (see the resolution chain above). Shared base
+systems (`ClubId = null`) keep A and B null and are never edited, so there is no parent
+chain to walk: a club sets A and B on its own system.
+
+Rules:
+
+- **Where they're set:** A and B on the handicap system Edit page, shown only for PHRF ToT
+  systems. B on the race Create/Edit form under Optional Fields, beside Course Distance,
+  shown when the club has handicap scoring and owns a PHRF ToT system. Its placeholder is
+  the B the club's PHRF ToT systems share (`PhrfTotFactors.CommonDefaultB`); blank when they
+  differ. When the input isn't shown, a hidden field keeps the race's B.
+- **Validation:** A 100–2000, B 300–1000 on both forms. The calculator throws if A ≤ 0 or
+  B + rating ≤ 0, like a ToD race with no distance; the race page logs and skips it.
+- **Not copied:** a new race (including Create & Add Another) doesn't take B from the
+  previous race, the same as Course Distance.
+- **Recalculation:** saving a handicap system doesn't recalculate its series, the same as
+  rating edits. Stored series results pick up a new A or system B the next time a race in
+  the series is saved (or on a site-admin recalculation). The race page calculates corrected
+  times when shown, so it reflects a change at once. Saving a race with a new B recalculates
+  its series as usual.
+- **Display:** series results never show A or B. When the race tracks times, the race page
+  shows "B factor: N" (`PhrfTotFactors.ShownB`): the race's own B when one of its series uses
+  PHRF ToT, else the default B when all of its series use PHRF ToT systems that share one.
+  A is never shown.
+- **API and backup:** `RaceDto.PhrfTotB` is optional; omitted means null (use the system's
+  B). Race and handicap system backups carry the fields both ways.
+- **Out of scope:** PHRF time-on-distance has no equivalent settings.
+
 ## Executive Summary
 
 This is a significant architectural addition. Handicap scoring differs fundamentally from the existing
@@ -64,7 +111,7 @@ scoring.
 | System | Formula | Notes |
 |--------|---------|-------|
 | **PHRF Time-on-Distance (ToD)** | `corrected = elapsed_sec - (rating × distance_nm)` | Most common in North America for keelboats. Rating = seconds/mile advantage over scratch boat (rating 0). |
-| **PHRF Time-on-Time (ToT)** | `corrected = elapsed_sec × 600 / (600 + rating)` | Same PHRF rating, no distance required; preferred when courses vary in length. |
+| **PHRF Time-on-Time (ToT)** | `corrected = elapsed_sec × A / (B + rating)` | Same PHRF rating, no distance required; preferred when courses vary in length. A and B default to 600; see [A and B factors](#phrf-time-on-time-a-and-b-factors). |
 | **Portsmouth Yardstick (PY)** | `corrected = elapsed_sec / PY × 1000` | Standard for UK club dinghy racing; ratings published annually by RYA (baseline = 1000). |
 
 ### Tier 2 (Later)

@@ -26,10 +26,9 @@ public sealed class TopXPoints : IRacePointsRule
         return ForPlace(place, starters);
     }
 
-    // Quirk: "starters" here is every score in the series, so the perfect score is 100 in
-    // any series with five or more scores in total. Only used for display.
+    // A win in this race. Only used for display.
     public decimal? PerfectScore(ScoringWorkspace workspace, IEnumerable<Score> allScores, Score score) =>
-        ForPlace(1, allScores.Count());
+        ForPlace(1, allScores.Count(s => s.Race == score.Race && workspace.Host.CountsAsStarted(s)));
 
     public static decimal? ForPlace(int place, int starters) =>
         starters < 5

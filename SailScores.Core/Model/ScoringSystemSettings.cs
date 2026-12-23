@@ -36,6 +36,21 @@ namespace SailScores.Core.Model
         // Number of each competitor's best scores that count toward the series total.
         public int? ScoresToCount { get; set; }
 
+        // Linear High Point: points lost per place after first (defaults to 1).
+        public int? LinearPointStep { get; set; }
+
+        // Linear High Point: when true, subtract one point for each starter below five.
+        public bool? ReduceForSmallFleets { get; set; }
+
+        // Linear High Point: a race needs this many starters to count.
+        public int? MinimumStarters { get; set; }
+
+        // Linear High Point: floor for coded and uncoded scores other than DNC/DNS.
+        public int? MinimumScore { get; set; }
+
+        // VARC Linear High Point: compare division championships by percentage for BOTY.
+        public bool? NormalizeDivisionChampionships { get; set; }
+
         // A race counts only when at least this many boats came to the start.
         public int? MinimumCompetitors { get; set; }
 

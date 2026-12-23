@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace SailScores.Core.Scoring.Discards;
 
-// VARC 2026: of the races that count, the competitor's best ScoresToCount scores count and
+// Top X, VARC 2026 and Linear High Point: of the races that count, the competitor's best ScoresToCount scores count and
 // the rest are discards (high point: the lowest scores go; among equal scores, the later
 // races). Codes that can't be discarded always count. No ScoresToCount: every score in a
 // counted race counts.

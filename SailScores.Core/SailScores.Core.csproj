@@ -32,7 +32,6 @@
   <!-- EF Core comes from NuGet packages, not hard-coded references -->
 
   <ItemGroup>
-    <PackageReference Include="AutoMapper" Version="13.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
   </ItemGroup>

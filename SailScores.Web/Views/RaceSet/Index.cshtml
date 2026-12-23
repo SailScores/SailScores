@@ -175,9 +175,17 @@
         var title = raceSet.Title;
         var seeded = raceSet.HeatScoring == HeatScoring.Separately;
         var numberedHeats = Int32.TryParse(raceSet.Heats.FirstOrDefault()?.StartName, out _);
-        <section class="card mb-3" id="raceset-@raceSet.Number" aria-labelledby="raceset-@raceSet.Number-title">
+        var problems = raceSet.Checks.Count(c => c.IsProblem);
+        <section class="card mb-3 @(problems > 0 ? "border-danger" : "")" id="raceset-@raceSet.Number" aria-labelledby="raceset-@raceSet.Number-title">
             <div class="card-header d-flex flex-wrap align-items-center gap-2 py-2">
                 <h2 class="h5 mb-0" id="raceset-@raceSet.Number-title">@title</h2>
+                @if (problems > 0)
+                {
+                    <span class="badge text-bg-danger">
+                        <span class="fas fa-exclamation-circle" aria-hidden="true"></span>
+                        @problems @(problems == 1 ? "problem" : "problems")
+                    </span>
+                }
                 @if (!Model.IsShrs)
                 {
                     <span class="badge text-bg-info">@(seeded ? "Seeded, heats scored separately" : "Promotion, places run on")</span>
@@ -220,18 +228,9 @@
             </ul>
             @if (raceSet.Checks.Count > 0)
             {
-                <div class="card-body py-2 border-top">
+                <div class="card-body py-2 border-top @(problems > 0 ? "bg-danger-subtle" : "bg-body-tertiary")">
                     <h3 class="h6 mb-1">Verify</h3>
-                    <ul class="list-unstyled small mb-0 race-set-checks">
-                        @foreach (var check in raceSet.Checks)
-                        {
-                            <li class="@(check.IsProblem ? "text-danger" : "text-body-secondary")">
-                                <span class="fas @(check.IsProblem ? "fa-exclamation-circle" : "fa-info-circle")" aria-hidden="true"></span>
-                                <span class="visually-hidden">@(check.IsProblem ? "Problem:" : "Note:")</span>
-                                @check.Message
-                            </li>
-                        }
-                    </ul>
+                    <partial name="_RaceSetChecks" model="raceSet.Checks" />
                 </div>
             }
             else if (raceSet.HasResults)

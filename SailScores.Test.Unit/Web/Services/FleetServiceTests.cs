@@ -1,4 +1,3 @@
-using AutoMapper;
 using Moq;
 using SailScores.Core.Model;
 using SailScores.Web.Models.SailScores;
@@ -19,7 +18,6 @@ public class FleetServiceTests
     private readonly Mock<SailScores.Core.Services.ICompetitorService> _coreCompetitorServiceMock;
     private readonly Mock<IRegattaService> _regattaServiceMock;
     private readonly Mock<SailScores.Core.Services.IScoringService> _scoringServiceMock = new();
-    private readonly IMapper _mapper;
     private readonly FleetService _service;
 
     private readonly Guid _clubId = Guid.NewGuid();
@@ -31,7 +29,6 @@ public class FleetServiceTests
         _coreFleetServiceMock = new Mock<SailScores.Core.Services.IFleetService>();
         _coreCompetitorServiceMock = new Mock<SailScores.Core.Services.ICompetitorService>();
         _regattaServiceMock = new Mock<IRegattaService>();
-        _mapper = Utilities.MapperBuilder.GetSailScoresMapper();
 
         _coreClubServiceMock.Setup(s => s.GetClubId(ClubInitials)).ReturnsAsync(_clubId);
         _coreClubServiceMock.Setup(s => s.GetMinimalForSelectedBoatsFleets(_clubId)).ReturnsAsync(new List<Fleet>());
@@ -47,8 +44,7 @@ public class FleetServiceTests
             _coreCompetitorServiceMock.Object,
             _regattaServiceMock.Object,
             new Mock<ITeamPageService>().Object,
-            _scoringServiceMock.Object,
-            _mapper);
+            _scoringServiceMock.Object);
     }
 
     [Fact]

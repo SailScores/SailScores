@@ -6,6 +6,7 @@ using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
+using SailScores.Web.Mapping;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 using ICompetitorFieldService = SailScores.Core.Services.Interfaces.ICompetitorFieldService;
 using IForwarderService = SailScores.Core.Services.IForwarderService;
@@ -20,7 +21,6 @@ public class RegattaController : Controller
     private readonly IRegattaService _regattaService;
     private readonly Core.Services.IClubService _clubService;
     private readonly IAuthorizationService _authService;
-    private readonly IMapper _mapper;
     private readonly IForwarderService _forwarderService;
     private readonly ICustomViewService _customViewService;
     private readonly ICompetitorFieldService _competitorFieldService;
@@ -34,7 +34,6 @@ public class RegattaController : Controller
         Core.Services.IClubService clubService,
         Core.Services.IForwarderService forwarderService,
         IAuthorizationService authService,
-        IMapper mapper,
         ICustomViewService customViewService,
         ICompetitorFieldService competitorFieldService,
         IRegattaShareService shareService,
@@ -46,7 +45,6 @@ public class RegattaController : Controller
         _clubService = clubService;
         _forwarderService = forwarderService;
         _authService = authService;
-        _mapper = mapper;
         _customViewService = customViewService;
         _competitorFieldService = competitorFieldService;
         _shareService = shareService;
@@ -122,7 +120,7 @@ public class RegattaController : Controller
         // The flag button's QR code dialog shows the address it opens.
         ViewData["PublicUrl"] = canEdit ? PublicUrl(clubInitials, regatta) : null;
 
-        var regattaVm = _mapper.Map<RegattaViewModel>(regatta);
+        var regattaVm = regatta.ToViewModel();
 
         // Load the regatta's default view template for displaying custom fields
         var template = await _customViewService.GetRegattaResultsViewTemplateAsync(regatta.ClubId);
@@ -324,7 +322,7 @@ public class RegattaController : Controller
         }
 
         var blankVm = await _regattaService.GetBlankRegattaWithOptions(clubId);
-        var vm = _mapper.Map<RegattaWithOptionsViewModel>(regatta);
+        var vm = regatta.ToWithOptionsViewModel();
         vm.SeasonOptions = blankVm.SeasonOptions;
         vm.ScoringSystemOptions = blankVm.ScoringSystemOptions;
         vm.FleetOptions = regatta.Fleets;

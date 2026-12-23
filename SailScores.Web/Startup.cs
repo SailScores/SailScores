@@ -208,12 +208,6 @@ public class Startup
 
         services.AddSingleton<IEmailConfiguration>(Configuration.GetSection("EmailConfiguration").Get<EmailConfiguration>());
         services.AddTransient<IEmailSender, EmailSender>();
-        services.AddAutoMapper(
-            new[] {
-                typeof(DbToModelMappingProfile).GetTypeInfo().Assembly,
-                typeof(ToViewModelMappingProfile).GetTypeInfo().Assembly
-            });
-
         services.AddHttpClient();
 
         services.AddWebMarkupMin(
@@ -589,6 +583,8 @@ public class Startup
         {
             authBuilder.AddGoogle(options =>
             {
+                // A failed or cancelled sign-in goes back to the login page, not an error page.
+                ExternalLoginFailureHandler.Attach(options);
                 options.ClientId = googleClientId;
                 options.ClientSecret = Configuration["Authentication:Google:ClientSecret"]!;
                 // Request profile scope so given_name / family_name claims arrive
@@ -610,6 +606,8 @@ public class Startup
         {
             authBuilder.AddMicrosoftAccount(options =>
             {
+                // A failed or cancelled sign-in goes back to the login page, not an error page.
+                ExternalLoginFailureHandler.Attach(options);
                 options.ClientId = msClientId;
                 options.ClientSecret = Configuration["Authentication:Microsoft:ClientSecret"]!;
                 // Map profile claims to standard ClaimTypes
@@ -629,6 +627,8 @@ public class Startup
         {
             authBuilder.AddApple(options =>
             {
+                // A failed or cancelled sign-in goes back to the login page, not an error page.
+                ExternalLoginFailureHandler.Attach(options);
                 options.ClientId = appleClientId;
                 options.KeyId  = Configuration["Authentication:Apple:KeyId"]!;
                 options.TeamId = Configuration["Authentication:Apple:TeamId"]!;
@@ -654,6 +654,8 @@ public class Startup
         {
             authBuilder.AddFacebook(options =>
             {
+                // A failed or cancelled sign-in goes back to the login page, not an error page.
+                ExternalLoginFailureHandler.Attach(options);
                 options.AppId     = fbAppId;
                 options.AppSecret = Configuration["Authentication:Facebook:AppSecret"]!;
                 // Request first_name and last_name fields from the Graph API

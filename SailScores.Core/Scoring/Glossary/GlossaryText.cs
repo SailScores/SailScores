@@ -29,7 +29,7 @@ public static class GlossaryText
     public static bool CountsAsParticipation(ScoreCode code) =>
         code != null && ((code.CameToStart ?? false) || (code.CountAsParticipation ?? false));
 
-    // Cox-Sprague and Top X: a code fixed at 0 is scored one behind the last starter.
+    // Cox-Sprague and VARC 2026: a code fixed at 0 is scored one behind the last starter.
     public static string FixedAtZeroAsOneBehindLast(string formula) =>
         formula.Contains("Fixed") && formula.Contains("0") ? "One greater than # came to start." : formula;
 }

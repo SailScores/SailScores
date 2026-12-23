@@ -16,9 +16,10 @@
 -- largest heat + 1 (5.2):
 --   DNF, RET, NSC, OCS, DNS, DNC, UFD, BFD, DSQ, DNE   HEAT+ 1
 --   RDG (MAN), RDGAve (AVE), RDGAveP (AVE P), TIE: redress and ties at the line.
+--   DPI (PLC+): discretionary penalty, the place + the points entered.
 -- Withdrawn boats are recorded RET or DNC (decision 2 in the doc), so there's no WTH code.
--- DNE and BFD aren't discardable, as in the Appendix A base system. Penalty codes (ZFP, SCP,
--- DPI) aren't copied, as for HMS.
+-- DNE isn't discardable, as in the Appendix A base system; BFD is. The scoring penalties ZFP
+-- and SCP aren't copied, as for HMS.
 
 SET XACT_ABORT ON;
 
@@ -65,7 +66,7 @@ BEGIN
         ('DNF', 'HEAT+', 1), ('RET', 'HEAT+', 1), ('NSC', 'HEAT+', 1), ('OCS', 'HEAT+', 1),
         ('DNS', 'HEAT+', 1), ('DNC', 'HEAT+', 1), ('UFD', 'HEAT+', 1), ('BFD', 'HEAT+', 1),
         ('DSQ', 'HEAT+', 1), ('DNE', 'HEAT+', 1),
-        ('RDG', NULL, NULL), ('RDGAve', NULL, NULL), ('TIE', NULL, NULL);
+        ('RDG', NULL, NULL), ('RDGAve', NULL, NULL), ('TIE', NULL, NULL), ('DPI', 'PLC+', NULL);
 
     INSERT INTO [ScoreCodes]
         ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],
@@ -92,8 +93,8 @@ BEGIN
     FROM [ScoreCodes] sc
     WHERE sc.[ScoringSystemId] = @SourceSystemId AND sc.[Name] = 'RDGAve';
 
-    IF (SELECT COUNT(*) FROM [ScoreCodes] WHERE [ScoringSystemId] = @SystemId) <> 14
-        THROW 50001, 'Expected 14 SHRS 2026 score codes; the Appendix A source system is missing some.', 1;
+    IF (SELECT COUNT(*) FROM [ScoreCodes] WHERE [ScoringSystemId] = @SystemId) <> 15
+        THROW 50001, 'Expected 15 SHRS 2026 score codes; the Appendix A source system is missing some.', 1;
 END
 
 COMMIT;

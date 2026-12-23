@@ -5,8 +5,6 @@ using SailScores.Web.Controllers;
 using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using AutoMapper;
-using SailScores.Core.Mapping;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
 using Xunit;
@@ -21,7 +19,6 @@ namespace SailScores.Test.Unit.Web.Controllers
     {
         private readonly CompetitorController _controller;
 
-        private readonly IMapper _mapper;
         private readonly Mock<SailScores.Core.Services.IClubService> _clubServiceMock;
         private readonly Mock<IAuthorizationService> _authServiceMock;
         private readonly Mock<UserManager<ApplicationUser>> _userManagerMock;
@@ -35,13 +32,6 @@ namespace SailScores.Test.Unit.Web.Controllers
 
         public CompetitorControllerTests()
         {
-            var config = new MapperConfiguration(opts =>
-            {
-                opts.AddProfile(new DbToModelMappingProfile());
-            });
-
-            _mapper = config.CreateMapper();
-
             _clubServiceMock = ControllerTestUtilities.MakeCoreClubServiceMock();
             _competitorServiceMock = ControllerTestUtilities.MakeWebCompetitorServiceMock();
             _forwarderServiceMock = ControllerTestUtilities.MakeForwarderServiceMock();
@@ -65,7 +55,6 @@ namespace SailScores.Test.Unit.Web.Controllers
                 _adminTipServiceMock.Object,
                 ControllerTestUtilities.MakeRedirectHelper(),
                 _userManagerMock.Object,
-                _mapper,
                 new Mock<SailScores.Web.Services.Interfaces.IRegattaService>().Object,
                 new Mock<ICustomViewService>().Object);
         }

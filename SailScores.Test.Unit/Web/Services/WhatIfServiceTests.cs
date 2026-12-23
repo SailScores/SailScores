@@ -1,4 +1,3 @@
-using AutoMapper;
 using Moq;
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
@@ -37,7 +36,7 @@ public class WhatIfServiceTests
         {
             _scoringService.Setup(s => s.GetScoringSystemAsync(system.Id)).ReturnsAsync(system);
         }
-        _service = new WhatIfService(_scoringService.Object, _seriesService.Object, Mock.Of<IMapper>());
+        _service = new WhatIfService(_scoringService.Object, _seriesService.Object);
     }
 
     private static ScoringSystem System(string name, ScoringCalculatorType type) =>

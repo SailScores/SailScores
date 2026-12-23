@@ -13,17 +13,7 @@
     <File Path=".github/copilot-instructions.md" />
     <File Path=".gitignore" />
     <File Path="AGENTS.md" />
-    <File Path="azure-pipeline-prod-deploy.yml" />
-    <File Path="azure-pipeline-SQAnalysis.yml" />
-    <File Path="azure-pipeline-test-deploy.yml" />
-    <File Path="ef.json" />
     <File Path="README.md" />
-    <File Path="SonarQube.Analysis.xml" />
-  </Folder>
-  <Folder Name="/Solution Items/.github/" />
-  <Folder Name="/Solution Items/.github/workflows/">
-    <File Path=".github/workflows/SailScores.yml" />
-    <File Path=".github/workflows/sailscorestest.yml" />
   </Folder>
   <Folder Name="/Solution Items/docs/">
     <File Path="docs/BackupSchema.md" />
@@ -31,11 +21,6 @@
     <File Path="docs/DatabaseSchema.md" />
     <File Path="docs/Features-HandicapScoring.md" />
     <File Path="docs/Features-SeriesFleetOption.md" />
-    <File Path="docs/README-SCHEMA.md" />
-    <File Path="docs/SCHEMA_ENHANCEMENTS.md" />
-  </Folder>
-  <Folder Name="/Solution Items/FeaturePlans/">
-    <File Path="FeaturePlans/TRMNL-PublicApi-Phased-Implementation-Plan.md" />
   </Folder>
   <Project Path="SailScores.ApiClient/SailScores.Api.csproj" />
   <Project Path="SailScores.Core/SailScores.Core.csproj" />

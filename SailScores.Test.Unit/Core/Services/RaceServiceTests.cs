@@ -1,4 +1,3 @@
-using AutoMapper;
 using SailScores.Core.Services;
 using SailScores.Database;
 using SailScores.Test.Unit.Utilities;
@@ -6,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SailScores.Core.Mapping;
 using Xunit;
 using Moq;
 using SailScores.Core.JobQueue;
@@ -28,7 +28,6 @@ namespace SailScores.Test.Unit.Core.Services
         private readonly Mock<ILogger<IRaceService>> _mockLogger;
         private readonly Mock<IServiceScopeFactory> _mockServiceScopeFactory;
 
-        private readonly IMapper _mapper;
 
         public RaceServiceTests()
         {
@@ -37,14 +36,12 @@ namespace SailScores.Test.Unit.Core.Services
             _mockBackgroundTaskQueue = new Mock<IBackgroundTaskQueue>();
             _mockLogger = new Mock<ILogger<IRaceService>>();
             _mockServiceScopeFactory = new Mock<IServiceScopeFactory>();
-            _mapper = MapperBuilder.GetSailScoresMapper();
             _service = new RaceService(
                 _context,
                 _mockSeriesService.Object,
                 _mockBackgroundTaskQueue.Object,
                 _mockLogger.Object,
-                _mockServiceScopeFactory.Object,
-                _mapper);
+                _mockServiceScopeFactory.Object);
 
             _clubId = _context.Clubs.First().Id;
         }
@@ -198,7 +195,7 @@ namespace SailScores.Test.Unit.Core.Services
                 _clubId
             );
 
-            var dto = _mapper.Map<RaceDto>(racesBefore.First());
+            var dto = racesBefore.First().ToDto();
             await _service.SaveAsync(dto);
 
             var racesAfter = await _service.GetRacesAsync(
@@ -247,6 +244,53 @@ namespace SailScores.Test.Unit.Core.Services
             var savedRace = await _context.Races.SingleAsync(r => r.Id == raceId);
 
             Assert.Equal(raceDate.Date, savedRace.Date);
+        }
+
+        [Fact]
+        public async Task Save_NewWithPhrfTotB_PersistsB()
+        {
+            var raceId = await _service.SaveAsync(new RaceDto
+            {
+                ClubId = _clubId,
+                Date = DateTime.Today,
+                Order = 1,
+                SeriesIds = new List<Guid>(),
+                PhrfTotB = 550m
+            });
+
+            var savedRace = await _context.Races.SingleAsync(r => r.Id == raceId);
+
+            Assert.Equal(550m, savedRace.PhrfTotB);
+        }
+
+        [Fact]
+        public async Task Save_NewWithoutPhrfTotB_LeavesBEmpty()
+        {
+            var raceId = await _service.SaveAsync(new RaceDto
+            {
+                ClubId = _clubId,
+                Date = DateTime.Today,
+                Order = 1,
+                SeriesIds = new List<Guid>()
+            });
+
+            var savedRace = await _context.Races.SingleAsync(r => r.Id == raceId);
+
+            Assert.Null(savedRace.PhrfTotB);
+        }
+
+        [Fact]
+        public async Task Save_ExistingRaceClearsPhrfTotB_LeavesBEmpty()
+        {
+            var race = await _context.Races.FirstAsync(r => r.ClubId == _clubId);
+            race.PhrfTotB = 480m;
+            await _context.SaveChangesAsync();
+            var dto = (await _service.GetRaceAsync(race.Id)).ToDto();
+            dto.PhrfTotB = null;
+
+            await _service.SaveAsync(dto);
+
+            Assert.Null((await _context.Races.SingleAsync(r => r.Id == race.Id)).PhrfTotB);
         }
 
         [Fact]

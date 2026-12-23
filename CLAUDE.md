@@ -26,15 +26,16 @@ See **`docs/SailingGlossary.md`** for a glossary of sailing terms as they apply 
 
 To add a scoring calculator or base scoring system, follow **`docs/Scoring-AddingACalculator.md`**. Never change how an existing calculator scores: saved results are recalculated.
 
-## Converting between layers (AutoMapper is being removed)
+## Converting between layers
 
-AutoMapper is being replaced, a group of types at a time, by hand-written conversions. The work is on the `remove-automapper` branch until it merges. A branch has the replacements if `SailScores.Core/Mapping/MappingHelpers.cs` exists.
+Conversions between the database, Core, API and view model types are hand-written static extension methods. SailScores doesn't use AutoMapper or another mapping library: don't add one.
 
-- **Don't add AutoMapper maps** (`CreateMap`) or new `IMapper` calls. Calls that already exist for a type with no replacement yet can stay; the migration converts them.
 - **Write static extension methods** in a `<Type>Mappings` class: `SailScores.Core/Mapping/` for database ↔ Core model and DTOs, `SailScores.Web/Mapping/` for view models. Name them by target: `ToModel()`, `ToDb()`, `ToDto()`, `ToViewModel()`, and `CopyTo(target)` to update an existing object such as a tracked EF entity. Null in gives null out. If the class already exists, add to it.
-- **Lists:** `source.MapList(x => x.ToModel())`. A null list, such as an EF navigation that wasn't loaded, gives an empty list, as AutoMapper did. On a branch without `MapList`, write `source?.Select(x => x.ToModel()).ToList() ?? new List<T>()`.
-- **`ToDb()` sets foreign-key ids, not navigation properties:** a filled-in navigation makes EF insert a duplicate row.
-- **Replacing an AutoMapper map:** add a parity test in `SailScores.Test.Unit/Mapping/` with `MappingParity.AssertSame` (`Mapping/Parity/`), which maps an object filled by `ParityObjectFactory` both ways and compares the results. Leave the profile entry: the parity tests need it until AutoMapper is removed.
+- **Lists:** `source.MapList(x => x.ToModel())`. A null list, such as an EF navigation that wasn't loaded, gives an empty list.
+- **Linked types have two database → Core conversions.** For Club, Competitor, Fleet, Race, Score, Regatta, ScoringSystem, Season and Series, `ToModel()` copies the object's own fields and simple children (boat class, weather, score codes) and leaves the links to other linked types null. `ToModelGraph()` copies everything that was loaded and keeps shared objects shared: each score's `Race` is the race that holds it, which scoring relies on (it compares races by reference). Use `ToModelGraph()` only when the caller reads those links. For a list, call `list.ToModelGraph()`: `MapList(x => x.ToModelGraph())` gives each item its own copies of shared objects.
+- **`ToDb()` sets foreign-key ids, not navigation properties:** a filled-in navigation makes EF insert a duplicate row. Where the id is a shadow property (a race's fleet, a series' or regatta's season), the caller sets the navigation to the tracked entity.
+- **View models that inherit a Core model** call the Core type's `CopyTo(target)` (in `SailScores.Core/Mapping`), then set their own fields.
+- **Add each new conversion to `MappingCoverageTests`** (`SailScores.Test.Unit/Mapping/Coverage/`), listing the target properties it leaves empty on purpose. The test fills every source property and fails when a target property is left empty and not listed, so a property added to a model later must be converted or listed. It also fails when a public `To…` or `CopyTo` method has no case. Test other behavior (parsing, shared objects in a graph) in `MappingBehaviorTests`.
 
 ---
 
@@ -53,7 +54,7 @@ AutoMapper is being replaced, a group of types at a time, by hand-written conver
 ### Key test utilities
 
 - **`SailScores.Test.Unit/Utilities/InMemoryContextBuilder.cs`** — Creates a pre-seeded EF in-memory database with a club, fleet, competitor, season, scoring system, series, race, and regatta. Use this as the starting point for core service tests; add extra entities in the test constructor as needed.
-- **`SailScores.Test.Unit/Utilities/MapperBuilder.cs`** — Creates a configured `IMapper` (AutoMapper) with all four mapping profiles, for services that still take one. Reuse this rather than building a new `MapperConfiguration` in each test. Services whose conversions have been replaced no longer take an `IMapper`; it goes away with AutoMapper.
+- **`SailScores.Test.Unit/Mapping/Coverage/FilledObjectFactory.cs`** — Builds an object of any type with every property filled with a distinct value (collections get one item), for mapping tests.
 - **`SailScores.Test.Unit/Web/Controllers/ControllerTestUtilities.cs`** — Factory methods for common web-layer mocks (`MakeCoreClubServiceMock()`, `MakeWebCompetitorServiceMock()`, etc.).
 
 ### Test naming convention

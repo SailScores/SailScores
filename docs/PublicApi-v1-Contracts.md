@@ -164,3 +164,20 @@ Example 404:
   "traceId": "00-9b5...",
   "errorCode": "series_not_found"
 }
+```
+
+## Access and versioning
+
+- The public API (`/api/public/v1/*`) is anonymous and read-only. The private API (other
+  `/api/*` controllers) keeps JWT and policy authorization.
+- Hidden clubs are left out of the clubs index, but a known route to their content still
+  answers, as the HTML pages do.
+- Within v1, fields are only added. A breaking contract change goes in `/api/public/v2`.
+
+## Not built yet
+
+- Rate limiting for `/api/public/v1/*`, and an optional API key for a higher quota if abuse
+  appears. Basic reads stay anonymous.
+- Cache-header tuning for list and detail endpoints.
+- `.json` aliases for public pages (`/{clubInitials}/{seasonName}/{seriesName}.json`) and
+  `rel="alternate"` JSON links on the matching HTML pages.

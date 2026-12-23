@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -51,7 +50,6 @@ public class SeriesControllerTests
             new Mock<UserManager<ApplicationUser>>(
                 Mock.Of<IUserStore<ApplicationUser>>(),
                 null, null, null, null, null, null, null, null).Object,
-            Mock.Of<IMapper>(),
             Mock.Of<IRedirectHelper>(),
             _shareService.Object,
             _raceSetPageService.Object,

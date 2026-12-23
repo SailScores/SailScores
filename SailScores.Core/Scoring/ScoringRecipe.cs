@@ -37,7 +37,7 @@ public sealed class ScoringRecipe
 
     public FormulaSet Formulas { get; init; } = FormulaSet.Standard;
 
-    // Replaces the race step of the formulas (Cox-Sprague, Top X). Null: formulas as usual.
+    // Replaces the race step of the formulas (Cox-Sprague, VARC 2026). Null: formulas as usual.
     public ICodedResultsRule CodedResults { get; init; }
 
     // False: series-based and average formulas (SER+, AVE...) aren't evaluated, and the

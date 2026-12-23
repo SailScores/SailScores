@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using SailScores.Database;
 using System;
@@ -13,6 +12,7 @@ using SailScores.Api.Enumerations;
 using Microsoft.Extensions.DependencyInjection;
 using SailScores.Core.JobQueue;
 using Microsoft.Extensions.Logging;
+using SailScores.Core.Mapping;
 
 namespace SailScores.Core.Services
 {
@@ -20,7 +20,6 @@ namespace SailScores.Core.Services
     {
         private readonly ISailScoresContext _dbContext;
         private readonly ISeriesService _seriesService;
-        private readonly IMapper _mapper;
 
 
         private readonly ILogger _logger;
@@ -33,8 +32,7 @@ namespace SailScores.Core.Services
             ISeriesService seriesService,
             IBackgroundTaskQueue queue,
             ILogger<IRaceService> logger,
-            IServiceScopeFactory serviceScopeFactory,
-            IMapper mapper)
+            IServiceScopeFactory serviceScopeFactory)
         {
             _dbContext = dbContext;
             _seriesService = seriesService;
@@ -42,7 +40,6 @@ namespace SailScores.Core.Services
             Queue = queue;
 
             _serviceScopeFactory = serviceScopeFactory;
-            _mapper = mapper;
         }
 
         public async Task<bool> HasRacesAsync(Guid clubId)
@@ -64,7 +61,7 @@ namespace SailScores.Core.Services
                 .Include(r => r.Fleet)
                 .ToListAsync()
                 .ConfigureAwait(false);
-            return _mapper.Map<List<Model.Race>>(dbObjects);
+            return dbObjects.ToModelGraph();
         }
 
 
@@ -84,7 +81,7 @@ namespace SailScores.Core.Services
                 .ThenInclude(sr => sr.Series)
                 .ToListAsync()
                 .ConfigureAwait(false);
-            return _mapper.Map<List<Model.Race>>(dbObjects);
+            return dbObjects.ToModelGraph();
         }
 
         public async Task<IList<RaceSummary>> GetRaceSummariesAsync(
@@ -203,7 +200,7 @@ namespace SailScores.Core.Services
                     .FirstOrDefaultAsync()
                     .ConfigureAwait(false);
             }
-            return _mapper.Map<Season>(dbSeason);
+            return dbSeason.ToModelGraph();
         }
 
         public async Task<Model.Race> GetRaceAsync(Guid raceId)
@@ -220,7 +217,7 @@ namespace SailScores.Core.Services
             {
                 return null;
             }
-            var modelRace = _mapper.Map<Model.Race>(race);
+            var modelRace = race.ToModelGraph();
 
             await PopulateCompetitors(modelRace)
                 .ConfigureAwait(false);
@@ -232,13 +229,13 @@ namespace SailScores.Core.Services
                 .SingleOrDefault(s => race.Date.HasValue
                        && s.Start <= race.Date
                        && s.End >= race.Date);
-            modelRace.Season = _mapper.Map<Model.Season>(dbSeason);
+            modelRace.Season = dbSeason.ToModelGraph();
 
             var dbSeries = _dbContext.Clubs
                 .Where(c => c.Id == race.ClubId)
                 .SelectMany(c => c.Series)
                 .Where(s => s.RaceSeries.Any(rs => rs.RaceId == race.Id));
-            var modelSeries = _mapper.Map<List<Model.Series>>(dbSeries);
+            var modelSeries = dbSeries.ToModelGraph();
             modelRace.Series = modelSeries;
 
             return modelRace;
@@ -281,7 +278,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            return _mapper.Map<IList<HandicapSystem>>(handicapSystems);
+            return handicapSystems.MapList(h => h.ToModel());
         }
 
         private async Task PopulateCompetitors(Race race)
@@ -297,7 +294,7 @@ namespace SailScores.Core.Services
                 .ToListAsync()
                 .ConfigureAwait(false);
 
-            var dtoComps = _mapper.Map<IList<Competitor>>(dbCompetitors);
+            var dtoComps = dbCompetitors.ToModelGraph();
 
             foreach (var score in race.Scores)
             {
@@ -347,6 +344,7 @@ namespace SailScores.Core.Services
             dbRace.StartTime = race.StartTime;
             dbRace.TrackTimes = race.TrackTimes;
             dbRace.CourseDistance = race.CourseDistance;
+            dbRace.PhrfTotB = race.PhrfTotB;
 
             PopulateWeather(race, dbRace);
 
@@ -415,14 +413,14 @@ namespace SailScores.Core.Services
         {
             if (dbRace.Weather == null)
             {
-                var dbObj = _mapper.Map<Database.Entities.Weather>(race.Weather);
+                var dbObj = race.Weather.ToDb();
                 dbRace.Weather = dbObj;
             }
             else
             {
                 var id = dbRace.Weather.Id;
                 var createdDate = dbRace.Weather.CreatedDate;
-                _mapper.Map<WeatherDto, Database.Entities.Weather>(race.Weather, dbRace.Weather);
+                race.Weather.CopyTo(dbRace.Weather);
                 dbRace.Weather.CreatedDate = createdDate;
                 dbRace.Weather.Id = id;
             }

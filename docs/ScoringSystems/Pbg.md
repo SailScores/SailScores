@@ -4,7 +4,7 @@
 
 - **Club:** PBGMYS
 - **Document:** Emails
-- **Specs provided by:** BH, scorekeeper for PBGMYS, October 2026
+- **Specs provided by:** the club's scorekeeper, October 2026
 - **Link:** none (sent by email)
 - **File:** none: the specification below is the club's text
 
@@ -62,7 +62,7 @@ public static ScoringRecipe Pbg(ScoringSystem system) => new()
 | 1, 13 | A daily series holds the day's races; the season summary is a summary series over the daily series, using their races ("child races" rollup). | Series setup: summary series, `SummaryRollupMode.ChildRaces` | `Pbg_SummaryWithChildDiscards_KeepsChildDiscardsAndIgnoresPattern` | implemented |
 | 2 | Each class is its own fleet and series; places are finishing places in that fleet, ties averaged. | Series setup (one fleet per series); `RacePoints/LowPointPlaces.LowPointAverage` | Covered by the low point average tests | implemented |
 | 3 | Daily series: a boat that sailed 6 or more races discards its worst. "Sailed" counts every race the boat came to the start for (the races in its average). | `Discards/WorstPercentagesByPattern`, with the base system's discard pattern `0,0,0,0,0,1` (the last value repeats) | `Pbg_DailySeries_SixRacesSailedDiscardsWorst`, `Pbg_NonSummarySeries_UsesDiscardPattern` | implemented |
-| 3 | Non-excludable penalties (BFD, DNE) are never discarded. If one is a boat's worst score, its next worst is discarded instead. | `WorstPercentagesByPattern` counts the non-excludable race toward the 6, then skips codes with `Discardable = false` when choosing the discard (decision 6) | `Pbg_DailySeries_NonExcludableWorstScore_DiscardsNextWorst` | implemented |
+| 3 | Non-excludable penalties (DNE) are never discarded. If one is a boat's worst score, its next worst is discarded instead. | `WorstPercentagesByPattern` counts the non-excludable race toward the 6, then skips codes with `Discardable = false` when choosing the discard (decision 6) | `Pbg_DailySeries_NonExcludableWorstScore_DiscardsNextWorst` | implemented |
 | 4 | The summary discards the same races the daily series did, and applies no pattern of its own. | Discard method `ChildSeriesDiscardsOrPattern` (the only one allowed) | `Pbg_SummaryWithChildDiscards_KeepsChildDiscardsAndIgnoresPattern` | implemented |
 | 5 | To rank, a boat must have participated (any code that came to the start, including DNS, RET and DSQ, but not DNC) in 50% of the series' races. | `Eligibility/ParticipationPercent` 50, after discards (decision 1): the races a boat participated in, less its discards, over the series' races less the maximum discards (what a boat sailing every race would discard). Participation is a result, or a code with "Came to start" or "Count as participation". | `Pbg_SummaryParticipation_IsAfterTheMaximumDiscards`, `Pbg_DailySeries_SixRacesSailedDiscardsWorst`, `Pbg_DailySeries_HalfTheRacesWithADiscard_IsShortAfterDiscards` | implemented |
 | 6 | The summary includes every race a boat participated in, ranked that day or not. | The summary scores the child series' races directly, so a boat's daily rank doesn't matter. Daily discards are made for every boat, ranked or not. | `Pbg_SummaryWithChildDiscards_KeepsChildDiscardsAndIgnoresPattern` | implemented |
@@ -94,11 +94,12 @@ public static ScoringRecipe Pbg(ScoringSystem system) => new()
   |---|---|---|---|---|---|---|---|
   | DNC | `SER+ 1` (not averaged) | yes | no | no | no | Not participation; not in the average (5, 7) | implemented |
   | DNS, OCS, UFD | `CTS+ 1` | yes | yes | no | no | Participation (5) | implemented |
-  | BFD | `CTS+ 1` | **no** | yes | no | no | Non-excludable (3) | implemented |
+  | BFD | `CTS+ 1` | yes | yes | no | no | Excludable (rule 30.4; DNE for a boat that sails the restart), as in every shared system since 2026-12-20 | implemented |
   | DNF, NSC | `CTS+ 1` | yes | yes | yes | no | Participation (5) | implemented |
   | RET, DSQ | `CTS+ 1` | yes | yes | yes | yes | Participation (5) | implemented |
   | DNE | `CTS+ 1` | **no** | yes | yes | yes | Non-excludable (3) | implemented |
-  | SCP, DPI, ZFP | `PLC% 20` | yes | yes | yes | yes | Available; scoring not specified yet (decision 4) | unconfirmed |
+  | SCP, ZFP | `PLC% 20` | yes | yes | yes | yes | Available; scoring not specified yet (decision 4) | unconfirmed |
+  | DPI | `PLC+` | yes | yes | yes | yes | The place + the penalty points entered, as in every shared system (2026-12-20) | unconfirmed |
   | TIE, RDG (`MAN`) | as Appendix A | yes | yes | yes | yes | | unconfirmed |
   | RDGAve (`AVE`) | average of other races, rounded to one decimal | yes | yes | yes | yes | Rounds to one decimal (decision 2) | implemented |
 
@@ -111,6 +112,6 @@ From the club's spec and the maintainer's answers (2026-10-18).
 1. **Discards and participation** (spec 3 and 5). The base system's discard pattern is `0,0,0,0,0,1`. Participation is after discards (changed 2026-10-23, after PBG reached production; it was races sailed over all the series' races): (the boat's races participated − the boat's discards) / (the series' races − the maximum discards). The maximum discards are what a boat sailing every race would discard: the discard pattern for the series' races, or in a summary series, the pattern for each daily series' races, added up (this assumes the daily series use the summary's discard pattern). A boat's own discards in a summary are the ones its daily series made. Examples: 3 days of 8 races, one discard a day: a boat that sails two days (16 races, 2 discards) has 14 of 21. With 12 races and one discard, a boat that sails 6 and discards one has 5 of 11 and isn't ranked.
 2. **RDGAve** keeps rounding to one decimal. Spec 8 is about the series average.
 3. **Ties:** RRS A8 (A8.1, then A8.2).
-4. **Scoring penalties** (SCP, DPI, ZFP) stay available, as copied. How they should score is unspecified for now.
+4. **Scoring penalties** (SCP, DPI, ZFP) stay available, as copied. How they should score is unspecified for now. DPI scores the place plus the penalty points entered, as in every shared system since 2026-12-20.
 5. **Total column heading:** "Score" is fine; it doesn't need to read "Average".
-6. **A non-excludable worst score.** If a boat's worst score is a DNE or BFD, its next worst excludable result is discarded. The DNE or BFD still counts toward the 6 races, so the boat still gets a discard at six races.
+6. **A non-excludable worst score.** If a boat's worst score is a DNE, its next worst excludable result is discarded. The DNE still counts toward the 6 races, so the boat still gets a discard at six races. (BFD was non-excludable here too until 2026-12-20.)

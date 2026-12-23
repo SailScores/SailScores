@@ -1,4 +1,3 @@
-using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
@@ -29,7 +28,6 @@ namespace SailScores.Test.Unit.Core.Services;
 public class SeriesFleetOptionTests
 {
     private readonly ISailScoresContext _context;
-    private readonly IMapper _mapper;
     private readonly SeriesService _seriesService;
     private readonly Mock<IScoringCalculatorFactory> _mockScoringCalculatorFactory;
     private readonly DbObjectBuilder _dbObjectBuilder;
@@ -39,11 +37,6 @@ public class SeriesFleetOptionTests
     {
         _context = InMemoryContextBuilder.GetContext();
 
-        var config = new MapperConfiguration(opts =>
-        {
-            opts.AddProfile(new DbToModelMappingProfile());
-        });
-        _mapper = config.CreateMapper();
 
         // Setup mock scoring calculator
         var mockCalculator = new Mock<IScoringCalculator>();
@@ -56,7 +49,7 @@ public class SeriesFleetOptionTests
         _mockScoringCalculatorFactory.Setup(f => f.CreateScoringCalculatorAsync(It.IsAny<ScoringSystem>()))
             .ReturnsAsync(mockCalculator.Object);
 
-        _dbObjectBuilder = new DbObjectBuilder(_context, _mapper);
+        _dbObjectBuilder = new DbObjectBuilder(_context);
         _realCache = new MemoryCache(new MemoryCacheOptions());
 
         _seriesService = new SeriesService(
@@ -68,7 +61,6 @@ public class SeriesFleetOptionTests
             _dbObjectBuilder,
             _context,
             _realCache,
-            _mapper,
             new Mock<IIndexNowService>().Object
         );
     }
@@ -86,7 +78,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Fleet-Filtered Series",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = fleet.Id,
             UseFullRaceScores = null,
@@ -114,7 +106,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Full Race Scores Series",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = fleet.Id,
             UseFullRaceScores = true, // Use full race positions
@@ -142,7 +134,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Recalculated Positions Series",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = fleet.Id,
             UseFullRaceScores = false, // Recalculate positions by fleet
@@ -169,7 +161,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Open Series",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = null, // No fleet filter
             UseFullRaceScores = null,
@@ -243,7 +235,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Series to Update",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = fleet1.Id,
             UseFullRaceScores = false,
@@ -252,7 +244,7 @@ public class SeriesFleetOptionTests
         var seriesId = await _seriesService.SaveNewSeries(series);
 
         // Act - Update series to use second fleet
-        var seriesToUpdate = _mapper.Map<Series>(await _context.Series.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken));
+        var seriesToUpdate = (await _context.Series.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken)).ToModelGraph();
         seriesToUpdate.FleetId = fleet2.Id;
         seriesToUpdate.UseFullRaceScores = true;
         await _seriesService.Update(seriesToUpdate);
@@ -276,7 +268,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Series With Fleet",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = fleet.Id,
             UseFullRaceScores = false,
@@ -285,7 +277,7 @@ public class SeriesFleetOptionTests
         var seriesId = await _seriesService.SaveNewSeries(series);
 
         // Act - Remove fleet filter
-        var seriesToUpdate = _mapper.Map<Series>(await _context.Series.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken));
+        var seriesToUpdate = (await _context.Series.SingleAsync(s => s.Id == seriesId, TestContext.Current.CancellationToken)).ToModelGraph();
         seriesToUpdate.FleetId = null;
         seriesToUpdate.UseFullRaceScores = null;
         await _seriesService.Update(seriesToUpdate);
@@ -319,7 +311,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Inactive Fleet Series",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = inactiveFleet.Id,
             UseFullRaceScores = null,
@@ -348,7 +340,7 @@ public class SeriesFleetOptionTests
             Id = Guid.NewGuid(),
             ClubId = clubId,
             Name = "Round Trip Test",
-            Season = _mapper.Map<Season>(season),
+            Season = season.ToModelGraph(),
             Type = SeriesType.Standard,
             FleetId = fleet.Id,
             UseFullRaceScores = true,

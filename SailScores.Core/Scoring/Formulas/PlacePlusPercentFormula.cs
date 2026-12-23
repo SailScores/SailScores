@@ -1,11 +1,12 @@
 using System;
+using System.Linq;
 using SailScores.Core.Model;
 
 namespace SailScores.Core.Scoring.Formulas;
 
 // PLC% for low point systems: the place plus Formula Value percent (20 if blank) of the
 // DNF score, no more than the DNF score. RRS 44.3(c) penalties such as ZFP and SCP.
-public sealed class PlacePlusPercentFormula : IScoreCodeFormula
+public sealed class PlacePlusPercentFormula : IDnfLimitedFormula
 {
     public const string FormulaName = "PLC%";
 
@@ -31,6 +32,10 @@ public sealed class PlacePlusPercentFormula : IScoreCodeFormula
 
         return Math.Min(dnfScore, penalty + (context.Score.ScoreValue ?? context.Score.RawScore.Place ?? 0));
     }
+
+    // One more than the boats that came to the start, as RRS A5.3.
+    public decimal DnfScoreWhenDnfUsesThis(IFormulaHost host, Race race, SeriesResults series) =>
+        host.RaceScores(race, series).Count(host.CameToStart) + 1;
 
     public string Describe(ScoreCode code) => Description(code);
 

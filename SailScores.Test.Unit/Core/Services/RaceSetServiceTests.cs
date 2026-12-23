@@ -24,7 +24,7 @@ public class RaceSetServiceTests
     public RaceSetServiceTests()
     {
         _context = InMemoryContextBuilder.GetContext();
-        _service = new RaceSetService(_context, MapperBuilder.GetSailScoresMapper());
+        _service = new RaceSetService(_context);
         _series = _context.Series.Single(s => s.UrlName == "SeriesOne");
         _heatA = _context.Races.Single(r => r.SeriesRaces.Any(sr => sr.SeriesId == _series.Id));
         _heatB = AddRaceToSeries(_series);

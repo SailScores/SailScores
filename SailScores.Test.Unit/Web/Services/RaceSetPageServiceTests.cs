@@ -343,28 +343,50 @@ public class RaceSetPageServiceTests
         Assert.Equal(new[] { "TIE" }, race3HeatB.TieCodes);
     }
 
-    // Race 1 is seeded: nothing moves up. The previous RaceSet's heat suggests the boats.
+    // Heats scored separately, without a division: nothing moves up, and the fleet's boats with no
+    // result yet in another heat of the race are outlined.
     [Fact]
-    public async Task GetHeatEntryAsync_Separately_NoPromotionAndBoatsFromTheRaceBefore()
+    public async Task GetHeatEntryAsync_Separately_OutlinesBoatsWithNoResultYet()
     {
         Guid[] b = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
-        var before = RaceSet(1,
-            HeatWith("A", 1, (b[0], 1, null), (b[1], 2, null)),
-            HeatWith("B", 2, (b[1], 1, null), (b[2], 2, null), (b[3], 3, null)));
-        var heatB = HeatWith("B", 2);
-        var raceSet = RaceSet(2, HeatWith("A", 1), heatB);
+        var heatB = HeatWith("B", 2, (b[1], 1, null));
+        var raceSet = RaceSet(1, HeatWith("A", 1, (b[0], 1, null)), heatB);
         raceSet.Settings = new RaceSetSettings { HeatScoring = HeatScoring.Separately };
         _raceSetService.Setup(s => s.GetRaceSetAsync(raceSet.Id)).ReturnsAsync(raceSet);
-        _raceSetService.Setup(s => s.GetRaceSetsAsync(_series.Id)).ReturnsAsync(new List<RaceSet> { before, raceSet });
+        _raceSetService.Setup(s => s.GetRaceSetsAsync(_series.Id)).ReturnsAsync(new List<RaceSet> { raceSet });
+        _competitorService.Setup(c => c.GetCompetitorsAsync(_clubId, It.IsAny<Guid?>(), false))
+            .ReturnsAsync(b.Select(id => new Competitor { Id = id }).ToList());
 
         var model = await _service.GetHeatEntryAsync(ClubInitials, raceSet.Id, heatB.Id);
 
         Assert.False(model.Promotes);
         Assert.Empty(model.MovingUpIds);
-        Assert.Null(model.HeatAboveName);
-        // b[1] was promoted from heat B in Race 1, so it isn't suggested for heat B.
-        Assert.Equal(new[] { b[2], b[3] }, model.ExpectedBoatIds);
-        Assert.Equal("Heat B in Race 1", model.ExpectedFrom);
+        // b[0] has a result in heat A; b[1], in this heat, stays.
+        Assert.Equal(new[] { b[1], b[2], b[3] }, model.ExpectedBoatIds);
+        Assert.Equal("No result in Race 1 yet", model.ExpectedHint);
+        Assert.False(model.ExpectedAreScheduled);
+    }
+
+    // Heats run on, without a division: the heat of the same name in the race before isn't a guide,
+    // so nothing is outlined.
+    [Fact]
+    public async Task GetHeatEntryAsync_RunOnWithoutDivision_NothingOutlined()
+    {
+        Guid[] b = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToArray();
+        var before = RaceSet(1,
+            HeatWith("A", 1, (b[0], 1, null), (b[1], 2, null)),
+            HeatWith("B", 2, (b[2], 1, null), (b[3], 2, null)));
+        var heatB = HeatWith("B", 2);
+        var raceSet = RaceSet(2, HeatWith("A", 1), heatB);
+        raceSet.Settings = new RaceSetSettings { HeatScoring = HeatScoring.RunOn };
+        _raceSetService.Setup(s => s.GetRaceSetAsync(raceSet.Id)).ReturnsAsync(raceSet);
+        _raceSetService.Setup(s => s.GetRaceSetsAsync(_series.Id)).ReturnsAsync(new List<RaceSet> { before, raceSet });
+
+        var model = await _service.GetHeatEntryAsync(ClubInitials, raceSet.Id, heatB.Id);
+
+        Assert.Empty(model.ExpectedBoatIds);
+        Assert.Null(model.ExpectedFrom);
+        Assert.Null(model.ExpectedHint);
     }
 
     [Fact]
@@ -395,6 +417,36 @@ public class RaceSetPageServiceTests
         var check = Assert.Single(model.RaceSets[1].Checks);
         Assert.True(check.IsProblem);
         Assert.Equal("202 has no result in this race.", check.Message);
+    }
+
+    // The results page: only the races with findings.
+    [Fact]
+    public async Task GetSeriesChecksAsync_BoatMissingFromARace_ThatRaceOnly()
+    {
+        var a = new Competitor { Id = Guid.NewGuid(), SailNumber = "101" };
+        var b = new Competitor { Id = Guid.NewGuid(), SailNumber = "202" };
+        _competitorService.Setup(c => c.GetCompetitorsAsync(_clubId, null, true))
+            .ReturnsAsync(new List<Competitor> { a, b });
+        var race1 = RaceSet(1, HeatWith("A", 1, (a.Id, 1, null)), HeatWith("B", 2, (b.Id, 1, null)));
+        race1.Settings.HeatScoring = HeatScoring.Separately;
+        var race2 = RaceSet(2, HeatWith("A", 1, (a.Id, 1, null)));
+        race2.Settings.HeatScoring = HeatScoring.RunOn;
+        _raceSetService.Setup(s => s.GetRaceSetsAsync(_series.Id)).ReturnsAsync(new List<RaceSet> { race1, race2 });
+
+        var summary = await _service.GetSeriesChecksAsync(ClubInitials, _series.Id);
+
+        var race = Assert.Single(summary.Races);
+        Assert.Equal(2, race.Number);
+        Assert.True(summary.HasProblems);
+        Assert.Equal(_series.Id, summary.SeriesId);
+    }
+
+    [Fact]
+    public async Task GetSeriesChecksAsync_NoFindings_Null()
+    {
+        _raceSetService.Setup(s => s.GetRaceSetsAsync(_series.Id)).ReturnsAsync(new List<RaceSet>());
+
+        Assert.Null(await _service.GetSeriesChecksAsync(ClubInitials, _series.Id));
     }
     // The public page: each heat in finishing order, codes last; a boat that moved up shows in its
     // lower heat without points, and its points go with the heat it was scored in.
@@ -439,6 +491,59 @@ public class RaceSetPageServiceTests
         Assert.Null(heatB[0].Points);
         Assert.False(heatB[1].MovedUp);
         Assert.Equal(2m, heatB[1].Points);
+    }
+
+    // A boat with no result in any heat shows as scored: DNC in the lowest heat, with its points.
+    [Fact]
+    public async Task GetDetailsAsync_BoatWithNoResult_DncInTheLowestHeat()
+    {
+        var a = new Competitor { Id = Guid.NewGuid(), SailNumber = "101", Name = "Ann" };
+        var b = new Competitor { Id = Guid.NewGuid(), SailNumber = "202", Name = "Bo" };
+        var c = new Competitor { Id = Guid.NewGuid(), SailNumber = "303", Name = "Cy" };
+        _competitorService.Setup(s => s.GetCompetitorsAsync(_clubId, null, true))
+            .ReturnsAsync(new List<Competitor> { a, b, c });
+        var raceSet = RaceSet(2, HeatWith("A", 1, (a.Id, 1, null)), HeatWith("B", 2, (b.Id, 1, null)));
+        _raceSetService.Setup(s => s.GetRaceSetAsync(raceSet.Id)).ReturnsAsync(raceSet);
+        var missing = Scored(c.Id, raceSet.Id, null, 4m);
+        missing.Scores.First().Code = "DNC";
+        _seriesService.Setup(s => s.GetSeriesDetailsAsync(ClubInitials, "2026", "nationals")).ReturnsAsync(new Series
+        {
+            FlatResults = new SailScores.Core.FlatModel.FlatResults
+            {
+                CalculatedScores = new[] { Scored(a.Id, raceSet.Id, "A", 1m), Scored(b.Id, raceSet.Id, "B", 3m), missing }
+            }
+        });
+
+        var model = await _service.GetDetailsAsync(ClubInitials, raceSet.Id);
+
+        Assert.Equal(new[] { "101" }, model.Heats[0].Results.Select(r => r.SailNumber));
+        var heatB = model.Heats[1].Results;
+        Assert.Equal(new[] { "202", "303" }, heatB.Select(r => r.SailNumber));
+        Assert.Equal("DNC", heatB[1].Code);
+        Assert.True(heatB[1].NotRecorded);
+        Assert.Equal(4m, heatB[1].Points);
+    }
+
+    // Before any heat has results, no boat is shown as DNC.
+    [Fact]
+    public async Task GetDetailsAsync_NoResultsYet_NoDncBoats()
+    {
+        var c = new Competitor { Id = Guid.NewGuid(), SailNumber = "303", Name = "Cy" };
+        _competitorService.Setup(s => s.GetCompetitorsAsync(_clubId, null, true))
+            .ReturnsAsync(new List<Competitor> { c });
+        var raceSet = RaceSet(2, HeatWith("A", 1), HeatWith("B", 2));
+        _raceSetService.Setup(s => s.GetRaceSetAsync(raceSet.Id)).ReturnsAsync(raceSet);
+        _seriesService.Setup(s => s.GetSeriesDetailsAsync(ClubInitials, "2026", "nationals")).ReturnsAsync(new Series
+        {
+            FlatResults = new SailScores.Core.FlatModel.FlatResults
+            {
+                CalculatedScores = new[] { Scored(c.Id, raceSet.Id, null, 4m) }
+            }
+        });
+
+        var model = await _service.GetDetailsAsync(ClubInitials, raceSet.Id);
+
+        Assert.All(model.Heats, h => Assert.Empty(h.Results));
     }
 
     [Fact]
