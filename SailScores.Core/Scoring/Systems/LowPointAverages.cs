@@ -24,7 +24,7 @@ public static class LowPointAverages
     public static ScoringRecipe IncludingDnc(ScoringSystem system) => new()
     {
         Name = "Low Point Average",
-        RacePoints = LowPointPlaces.LowPointAverage,
+        RacePoints = LowPointPlaces.AppendixA,
         Adjustments = [new CapAtDefaultScore(), new ZeroWhenNotAveraged()],
         Discards = [new WorstScoresByPattern()],
         Total = new LowPointAverage(),
@@ -37,7 +37,7 @@ public static class LowPointAverages
     public static ScoringRecipe ExcludingDnc(ScoringSystem system) => new()
     {
         Name = "Low Point Average without DNCs",
-        RacePoints = LowPointPlaces.LowPointAverage,
+        RacePoints = LowPointPlaces.AppendixA,
         AveragedScores = AveragedScores.ExceptCountsNotAtStart,
         Adjustments = [new CapAtDefaultScore(), new ZeroWhenNotAveraged()],
         Discards = [new WorstPercentagesByPattern(lowerScoreWins: true, countAveragedRaces: true)],
@@ -55,7 +55,7 @@ public static class LowPointAverages
     public static ScoringRecipe Pbg(ScoringSystem system) => new()
     {
         Name = "PBG",
-        RacePoints = LowPointPlaces.LowPointAverage,
+        RacePoints = LowPointPlaces.AppendixA,
         AveragedScores = AveragedScores.ExceptCountsNotAtStart,
         Adjustments = [new CapAtDefaultScore(), new ZeroWhenNotAveraged()],
         Discards = [new WorstPercentagesByPattern(lowerScoreWins: true, countAveragedRaces: true)],

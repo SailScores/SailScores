@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Core.Scoring.RaceSets;
 using SailScores.Identity.Entities;
 using SailScores.Web.Authorization;
+using SailScores.Web.Framing;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
@@ -38,6 +40,7 @@ public class RaceSetController : Controller
 
     // Public: each heat's finishing order and the race result.
     [AllowAnonymous]
+    [AllowFraming]
     public async Task<ActionResult> Details(string clubInitials, Guid id)
     {
         var model = await _pageService.GetDetailsAsync(clubInitials, id);
@@ -91,6 +94,7 @@ public class RaceSetController : Controller
 
     // Public: the fleet board for a heats series. Its contents refresh from BoardContent.
     [AllowAnonymous]
+    [AllowFraming]
     public async Task<ActionResult> Board(string clubInitials, Guid id, bool display = false)
     {
         var model = await _pageService.GetFleetBoardAsync(clubInitials, id);
@@ -105,6 +109,7 @@ public class RaceSetController : Controller
 
     // Public: the board's contents, or 304 when the ETag from the last fetch still matches.
     [AllowAnonymous]
+    [EnableCors(EmbedMode.DataCorsPolicy)]
     public async Task<ActionResult> BoardContent(string clubInitials, Guid id, bool display = false)
     {
         var model = await _pageService.GetFleetBoardAsync(clubInitials, id);

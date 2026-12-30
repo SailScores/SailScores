@@ -90,12 +90,6 @@ namespace SailScores.Core.Scoring
                 required: false,
                 minimumValue: 1m),
             new ScoringFieldDescriptor(
-                nameof(ScoringSystemSettings.ReduceForSmallFleets),
-                "Reduce small-fleet scores",
-                "Subtract one point for each starter below five.",
-                ScoringFieldType.Boolean,
-                required: false),
-            new ScoringFieldDescriptor(
                 nameof(ScoringSystemSettings.MinimumStarters),
                 "Minimum starters",
                 "A race counts only when at least this many boats started; otherwise it is excluded.",
@@ -150,19 +144,29 @@ namespace SailScores.Core.Scoring
                     Fields = LinearHighPointFields,
                     AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern }
                 },
-                // Linear High Point, plus Boat of the Year from division championships.
+                // Linear High Point, plus VARC's small-fleet reduction and Boat of the Year from
+                // division championships.
                 new ScoringCalculatorRegistration
                 {
                     CalculatorType = ScoringCalculatorType.VarcLinearHighPoint,
                     Create = Pipeline(LinearHighPoint.Varc),
                     DncCountsWhenNotDiscarded = true,
-                    Fields = LinearHighPointFields.Append(
+                    Fields =
+                    [
+                        .. LinearHighPointFields,
+                        new ScoringFieldDescriptor(
+                            nameof(ScoringSystemSettings.ReduceForSmallFleets),
+                            "Reduce small-fleet scores",
+                            "Subtract one point for each starter below five.",
+                            ScoringFieldType.Boolean,
+                            required: false),
                         new ScoringFieldDescriptor(
                             nameof(ScoringSystemSettings.NormalizeDivisionChampionships),
                             "Normalize division championships for BOTY",
                             "Compare division championship totals as percentages of their available points.",
                             ScoringFieldType.Boolean,
-                            required: false)).ToArray(),
+                            required: false)
+                    ],
                     AllowedDiscardMethods = new[] { DiscardMethod.RaceCountPattern }
                 },
                 Simple(ScoringCalculatorType.PwaStandard, Pipeline(PwaStandard.Create)),

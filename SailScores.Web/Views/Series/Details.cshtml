@@ -5,6 +5,7 @@
 @using Microsoft.Extensions.Localization
 @using SailScores.Web.Resources
 @using SailScores.Web.Services
+@using SailScores.Web.Framing
 @using SailScores.Core.Services
 @using SailScores.Core.Services.Interfaces
 
@@ -212,6 +213,10 @@
             .ToList();
     }
 
+    // Not inside an embed: its visitors came to see results.
+    var showEmbedDialog = results.Teams == null && !EmbedMode.IsActive(Context);
+    var baseUrl = settingsService.GetPreferredBaseUri(Context.Request);
+
     var tableModel = new ResultsTableViewModel
     {
         SeriesId = Model.Item.Id,
@@ -228,11 +233,12 @@
         DefaultDateFormat = ViewData["DefaultDateFormat"]?.ToString(),
         Share = new SeriesShareViewModel
         {
-            PageUrl = settingsService.GetPreferredBaseUri(Context.Request) + Context.Request.Path.ToUriComponent(),
+            PageUrl = baseUrl + Context.Request.Path.ToUriComponent(),
             Title = ViewData["ogTitle"]?.ToString(),
             Caption = ViewData["ShareCaption"]?.ToString(),
             ImageUrl = ViewData["ShareImagePath"]?.ToString(),
-            ImageFileName = ViewData["ShareImageFileName"]?.ToString()
+            ImageFileName = ViewData["ShareImageFileName"]?.ToString(),
+            EmbedDialogTarget = showEmbedDialog ? EmbedDialogViewModel.Target : null
         }
     }.WithTemplate(resolvedTemplate);
 }
@@ -268,13 +274,32 @@ else
 
 @if (tableModel.ShowRaceColumns || results.Teams != null)
 {
-    @await Html.PartialAsync("_CodeGlossary", Model.Item)
+    @await Html.PartialAsync("_CodeGlossary", new[] { Model.Item.FlatResults })
+}
+
+@if (showEmbedDialog)
+{
+    <partial name="_EmbedDialog" model="@(new EmbedDialogViewModel
+    {
+        BaseUrl = baseUrl,
+        PageUrl = tableModel.Share.PageUrl,
+        PageTitle = $"{Model.ClubName} {Model.Item.Season.PrefixName(Model.Item.Name)}",
+        SeriesListUrl = $"{baseUrl}/{Uri.EscapeDataString(Model.ClubInitials)}/Series",
+        SeriesListTitle = $"{Model.ClubName} {localizer["Series"]}",
+        Fleets = ViewData["EmbedFleets"] as IList<FleetSummary>,
+        SelectedFleetId = Model.Item.FleetId
+    })" />
 }
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/5.12.0/d3.min.js" integrity="sha256-+9Mf3cAVmxxudDsr1XwXUeRZFtvdWVYdq5/vcgiYyNU=" crossorigin="anonymous"></script>
     <script src="~/js/seriesChart.min.js" asp-append-version="true"></script>
     <script src="~/js/seriesShare.js" asp-append-version="true"></script>
+    @if (showEmbedDialog)
+    {
+        <script src="~/js/embedDialog.min.js" asp-append-version="true"></script>
+        <script src="~/js/copyButton.min.js" asp-append-version="true"></script>
+    }
     @if (results.Teams != null)
     {
         <script src="~/js/teamRaceFilterPage.min.js" asp-append-version="true"></script>

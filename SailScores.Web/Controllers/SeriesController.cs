@@ -4,12 +4,14 @@ using System.IO;
 using System.Net.Http;
 using AspNetCoreGeneratedDocument;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Core.Model;
 using SailScores.Core.Services;
 using SailScores.Identity.Entities;
+using SailScores.Web.Framing;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
@@ -73,26 +75,30 @@ public class SeriesController : Controller
         _whatIfService = whatIfService;
     }
 
-    // GET: Series
-    [ResponseCache(Duration = 900)]
-    public async Task<ActionResult> Index(string clubInitials)
+    // GET: Series. A season, fleet or filter gives one season's list, which clubs embed on their websites.
+    [ResponseCache(Duration = 900, VaryByQueryKeys = new[] { EmbedMode.QueryKey, "season", "fleet", "show" })]
+    [AllowFraming]
+    public async Task<ActionResult> Index(
+        string clubInitials,
+        [FromQuery] string season = null,
+        [FromQuery] string fleet = null,
+        [FromQuery] SeriesListFilter show = SeriesListFilter.All)
     {
         ViewData["ClubInitials"] = clubInitials.ToUpperInvariant();
 
-        var series = await _seriesService.GetNonRegattaSeriesSummariesAsync(clubInitials);
-        var clubName = await _clubService.GetClubName(clubInitials);
+        var model = String.IsNullOrWhiteSpace(season) && String.IsNullOrWhiteSpace(fleet) && show == SeriesListFilter.All
+            ? new SeriesListViewModel { List = await _seriesService.GetNonRegattaSeriesSummariesAsync(clubInitials) }
+            : await _seriesService.GetSeasonSeriesListAsync(clubInitials, season, fleet, show);
         var clubId = await _clubService.GetClubId(clubInitials);
+        model.ClubInitials = clubInitials;
+        model.ClubName = await _clubService.GetClubName(clubInitials);
+        model.CanEdit = await _authService.CanUserEdit(User, clubId);
+        model.CanEditSeries = await _authService.CanUserEditSeries(User, clubId);
 
-        return View(new ClubCollectionViewModel<SeriesSummary>
-        {
-            List = series,
-            ClubInitials = clubInitials,
-            ClubName = clubName,
-            CanEdit = await _authService.CanUserEdit(User, clubId),
-            CanEditSeries = await _authService.CanUserEditSeries(User, clubId)
-        });
+        return View(model);
     }
 
+    [AllowFraming]
     public async Task<ActionResult> Details(
         string clubInitials,
         string season,
@@ -144,6 +150,7 @@ public class SeriesController : Controller
             ViewData["ShareImageFileName"] = preview.ImageFileName;
         }
         ViewData["ShareCaption"] = preview.Caption;
+        ViewData["EmbedFleets"] = await _seriesService.GetFleetsForSeriesListAsync(club.Id, series.FleetId);
 
         var canEdit = false;
         var canEditSeries = false;
@@ -256,6 +263,7 @@ public class SeriesController : Controller
         return View(series);
     }
 
+    [EnableCors(EmbedMode.DataCorsPolicy)]
     public async Task<JsonResult> Chart(
         Guid seriesId)
     {
@@ -385,7 +393,7 @@ public class SeriesController : Controller
         ViewData["ReturnUrl"] = returnUrl;
         var clubId = await _clubService.GetClubId(clubInitials);
         var series = await _seriesService.GetSeriesAsync(id);
-        if (series == null)
+        if (series == null || series.ClubId != clubId)
         {
             return NotFound();
         }
@@ -531,7 +539,7 @@ public class SeriesController : Controller
     {
         var clubId = await _clubService.GetClubId(clubInitials);
         var series = await _seriesService.GetSeriesAsync(id);
-        if (series == null)
+        if (series == null || series.ClubId != clubId)
         {
             return NotFound();
         }
@@ -551,6 +559,10 @@ public class SeriesController : Controller
     public async Task<ActionResult> PostDelete(string clubInitials, Guid id, string returnUrl = null)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
+        if ((await _seriesService.GetSeriesAsync(id))?.ClubId != clubId)
+        {
+            return NotFound();
+        }
         if (await _teamPageService.IsStageWithRacesAsync(clubId, id))
         {
             return await Delete(clubInitials, id, returnUrl);

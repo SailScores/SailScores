@@ -93,7 +93,8 @@ public class HandicapSystemController : Controller
     {
         var clubId = await _clubService.GetClubId(clubInitials);
 
-        if (model.ClubId != clubId)
+        var system = await _handicapService.GetHandicapSystemAsync(model.Id);
+        if (system == null || system.ClubId != clubId)
             return Unauthorized();
 
         if (!ModelState.IsValid)

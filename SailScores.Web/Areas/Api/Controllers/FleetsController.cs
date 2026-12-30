@@ -45,7 +45,8 @@ namespace SailScores.Web.Areas.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<Guid>> Post([FromBody] FleetDto fleet)
         {
-            if (!await _authService.CanUserEdit(User, fleet.ClubId))
+            // As on the site, where a series scorekeeper's fleet is for a regatta; this has no regatta.
+            if (!await _authService.IsUserClubAdministrator(User, fleet.ClubId))
             {
                 return Unauthorized();
             }

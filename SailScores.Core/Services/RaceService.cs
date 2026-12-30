@@ -166,6 +166,27 @@ namespace SailScores.Core.Services
                 || (includeAbandoned && r.State == RaceState.Abandoned);
         }
 
+        public async Task<Season> GetMostRecentRacedSeasonAsync(Guid clubId)
+        {
+            // A day of slack, because race dates are in the club's time zone.
+            var latest = DateTime.UtcNow.AddDays(1);
+            var raceDate = await _dbContext.Races
+                .Where(r => r.ClubId == clubId
+                    && r.Date <= latest
+                    && (r.State == null
+                        || r.State == RaceState.Raced
+                        || r.State == RaceState.Preliminary))
+                .MaxAsync(r => r.Date)
+                .ConfigureAwait(false);
+            var dbSeason = raceDate == null ? null : await _dbContext.Seasons
+                .Where(s => s.ClubId == clubId && s.Start <= raceDate)
+                .OrderByDescending(s => s.Start)
+                .FirstOrDefaultAsync()
+                .ConfigureAwait(false);
+            return dbSeason?.ToModelGraph()
+                ?? await GetMostRecentRaceSeasonAsync(clubId).ConfigureAwait(false);
+        }
+
         public async Task<Season> GetMostRecentRaceSeasonAsync(Guid clubId)
         {
             var race = await _dbContext.Races
@@ -330,6 +351,9 @@ namespace SailScores.Core.Services
                     .SingleAsync(r => r.Id == race.Id)
                     .ConfigureAwait(false);
             }
+            await EnsureAllInClubAsync(race, dbRace)
+                .ConfigureAwait(false);
+
             IEnumerable<Guid> seriesIdsToUpdate =
                 dbRace.SeriesRaces?.Select(r => r.SeriesId)?.ToList() ?? new List<Guid>();
 
@@ -409,7 +433,39 @@ namespace SailScores.Core.Services
             return dbRace.Id;
         }
 
-        private void PopulateWeather(RaceDto race, Db.Race dbRace)
+        // Callers check permission for race.ClubId only, so the saved race and everything it links
+        // to must be that club's.
+        private async Task EnsureAllInClubAsync(RaceDto race, Db.Race dbRace)
+        {
+            var clubId = race.ClubId;
+            var seriesIds = race.SeriesIds?.ToList() ?? new List<Guid>();
+            var competitorIds = race.Scores?.Select(s => s.CompetitorId).Distinct().ToList() ?? new List<Guid>();
+
+            if (dbRace.ClubId != clubId)
+            {
+                throw new UnauthorizedAccessException("The race isn't the club's.");
+            }
+            if (await _dbContext.Fleets
+                .AnyAsync(f => f.Id == race.FleetId && f.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("The race's fleet isn't the club's.");
+            }
+            if (seriesIds.Count > 0 && await _dbContext.Series
+                .AnyAsync(s => seriesIds.Contains(s.Id) && s.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("A series of the race isn't the club's.");
+            }
+            if (competitorIds.Count > 0 && await _dbContext.Competitors
+                .AnyAsync(c => competitorIds.Contains(c.Id) && c.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("A competitor in the race isn't the club's.");
+            }
+        }
+
+        private static void PopulateWeather(RaceDto race, Db.Race dbRace)
         {
             if (dbRace.Weather == null)
             {

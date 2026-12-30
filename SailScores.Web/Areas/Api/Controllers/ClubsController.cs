@@ -71,16 +71,7 @@ namespace SailScores.Web.Areas.Api.Controllers
             }
             // special handling here, so that user can create new club if they have
             // global permissions.
-            bool canEdit = false;
-            if (club.Id == default)
-            {
-                canEdit = await _authService.CanUserEdit(User, club.Initials);
-            }
-            else
-            {
-                canEdit = await _authService.CanUserEdit(User, club.Id);
-            }
-            if (!canEdit)
+            if (!await _authService.IsUserFullAdmin(User))
             {
                 return Unauthorized();
             }

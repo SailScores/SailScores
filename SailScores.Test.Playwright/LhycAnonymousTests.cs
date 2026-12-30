@@ -34,6 +34,8 @@ public class LhycAnonymousTests
         Assert.EndsWith("/LHYC", page.Url);
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Series", Exact = true }).ClickAsync();
+        // Past seasons start collapsed.
+        await page.Locator("details.series-season > summary", new() { HasText = "2019" }).ClickAsync();
         await page.Locator("a[href*='LHYC/2019/MC Season Champ']").ClickAsync();
 
         Assert.True(await page.GetByRole(AriaRole.Table, new() { Name = "Results for series" }).IsVisibleAsync());

@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Core.Model;
 using SailScores.Core.Mapping;
+using SailScores.Identity.Entities;
+using SailScores.Web.Extensions;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -23,15 +26,18 @@ namespace SailScores.Web.Areas.Api.Controllers
         private readonly Core.Services.ISeriesService _service;
         private readonly Core.Services.ISeasonService _seasonService;
         private readonly IAuthorizationService _authService;
+        private readonly UserManager<ApplicationUser> _userManager;
 
         public SeriesController(
             Core.Services.ISeriesService service,
             Core.Services.ISeasonService seasonService,
-            IAuthorizationService authService)
+            IAuthorizationService authService,
+            UserManager<ApplicationUser> userManager)
         {
             _service = service;
             _seasonService = seasonService;
             _authService = authService;
+            _userManager = userManager;
         }
 
         [HttpGet]
@@ -72,11 +78,12 @@ namespace SailScores.Web.Areas.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<Guid>> Post([FromBody] SeriesDto series)
         {
-            if (!await _authService.CanUserEdit(User, series.ClubId))
+            if (!await _authService.CanUserEditSeries(User, series.ClubId))
             {
                 return Unauthorized();
             }
             var seriesBizObj = series.ToModel();
+            seriesBizObj.UpdatedBy = await GetUserNameAsync();
             await _service.SaveNewSeries(seriesBizObj);
             var savedSeries =
                 (await _service.GetAllSeriesAsync(series.ClubId, null, true, true))
@@ -108,5 +115,8 @@ namespace SailScores.Web.Areas.Api.Controllers
 
             return Ok(summaries);
         }
+
+        private Task<string> GetUserNameAsync()
+            => _userManager.GetDisplayNameAsync(User, _authService.GetUserEmailOrName(User));
     }
 }

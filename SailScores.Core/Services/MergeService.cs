@@ -25,7 +25,7 @@ namespace SailScores.Core.Services
             ISailScoresContext dbContext,
             ICompetitorService competitorService,
             ISeriesService seriesService,
-            ILogger<IMergeService> logger)
+            ILogger<MergeService> logger)
         {
             _dbContext = dbContext;
             _competitorService = competitorService;
@@ -138,6 +138,28 @@ namespace SailScores.Core.Services
                     membership.CompetitorId = targetCompetitorId;
                 }
             }
+
+            // The target joins the source's fleets, so series limited to a fleet keep the moved
+            // scores. The source's own memberships go when it is deleted.
+            var targetFleets = await _dbContext.CompetitorFleets
+                .Where(cf => cf.CompetitorId == targetCompetitorId)
+                .Select(cf => cf.FleetId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var sourceFleets = await _dbContext.CompetitorFleets
+                .Where(cf => cf.CompetitorId == sourceCompetitorId)
+                .Select(cf => cf.FleetId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            foreach (var fleetId in sourceFleets.Except(targetFleets))
+            {
+                _dbContext.CompetitorFleets.Add(new Db.CompetitorFleet
+                {
+                    CompetitorId = targetCompetitorId,
+                    FleetId = fleetId
+                });
+            }
+
             var sourceCompetitor = await _dbContext.Competitors
                 .SingleAsync(c => c.Id == sourceCompetitorId)
                 .ConfigureAwait(false);

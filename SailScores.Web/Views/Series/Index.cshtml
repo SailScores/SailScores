@@ -7,19 +7,22 @@
 @inject IStringLocalizer<SharedResource> localizer
 @inject AppSettingsService settingsService
 
-@model ClubCollectionViewModel<SeriesSummary>
+@model SeriesListViewModel
 @{
     ViewBag.Title = Model.ClubInitials + " " + localizer["Series"] + " " + "Scores";
     ViewData["MetaDescription"] = $"{Model.ClubName} {localizer["Series"]} list";
     Layout = "_ClubLayout";
 }
 
-@section Sidebar {
-    <nav class="col-md-2 d-none d-lg-block bg-almost sidebar">
-        <div class="sidebar-sticky sticky-top">
-            <div id="group-sidebar" class="nav flex-column gap-1 pt-3"></div>
-        </div>
-    </nav>
+@if (!Model.IsFiltered)
+{
+    @section Sidebar {
+        <nav class="col-md-2 d-none d-lg-block bg-almost sidebar">
+            <div class="sidebar-sticky sticky-top">
+                <div id="group-sidebar" class="nav flex-column gap-1 pt-3"></div>
+            </div>
+        </nav>
+    }
 }
 
 <div class="container-lg p-0 p-md-2">
@@ -64,9 +67,15 @@
         var showGroupingControls = seriesCount > 10 && availableGroupingOptions.Count > 0;
     }
     <div class="row align-items-center mb-3 g-2">
-        <div class="col-md-4">
+        <div class="@(Model.IsFiltered ? "col-12" : "col-md-4")">
+            @if (Model.IsFiltered)
+            {
+                <div>@String.Join(" – ", new[] { Model.SeasonName, Model.FleetName }.Where(n => !String.IsNullOrEmpty(n)))</div>
+            }
             <h2 class="h1 mb-0">@localizer["Series"]</h2>
         </div>
+        @if (!Model.IsFiltered)
+        {
         <div class="col-md-8 d-flex justify-content-md-end align-items-center flex-wrap gap-2">
             @if (showGroupingControls)
             {
@@ -84,8 +93,13 @@
                 </select>
             </div>
         </div>
+        }
     </div>
 
+    @if (seriesCount == 0 && Model.IsFiltered)
+    {
+        <p>@localizer["No series yet."]</p>
+    }
     <div id="series-groups">
         @foreach (var series in Model.List)
         {
@@ -156,6 +170,8 @@
 </div>
 
     @section Scripts {
+@if (!Model.IsFiltered)
+{
 <script>
     window.seriesGroupingOptions = {
         season: @((seasonCount > 1).ToString().ToLowerInvariant()),
@@ -169,12 +185,18 @@
             date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
             expires = "; expires=" + date.toUTCString();
         }
-        document.cookie = name + "=" + (value || "") + expires + "; path=/";
+        // Reading or writing cookies throws in a sandboxed frame on another site.
+        try {
+            document.cookie = name + "=" + (value || "") + expires + "; path=/";
+        } catch { }
     }
 
     function getCookie(name) {
         var nameEQ = name + "=";
-        var ca = document.cookie.split(';');
+        var ca = [];
+        try {
+            ca = document.cookie.split(';');
+        } catch { }
         for (var i = 0; i < ca.length; i++) {
             var c = ca[i];
             while (c.charAt(0) === ' ') { c = c.substring(1, c.length); }
@@ -477,6 +499,52 @@
         return Math.max.apply(null, values);
     }
 
+    // The season raced most recently, or the latest one if nothing has been raced.
+    function getCurrentSeason(rows) {
+        var current = null;
+        var smallest = Number.MAX_SAFE_INTEGER;
+        rows.forEach(function (row) {
+            var recent = getMostRecentSortValue(row);
+            if (recent.bucket === 0 && recent.difference < smallest) {
+                smallest = recent.difference;
+                current = row;
+            }
+        });
+        current = current || rows.slice().sort(function (a, b) {
+            return getGroupSortValue('season', [b]) - getGroupSortValue('season', [a]);
+        })[0];
+        return current ? getGroupValue(current, 'season') : null;
+    }
+
+    // Sections the visitor opened or closed, kept when the list is sorted or grouped again.
+    var toggledSections = new Map();
+
+    // Adds a group's heading and returns the element for its rows. Seasons collapse, and only
+    // the current one starts open, as a club can have many years of series.
+    function appendGroup(container, groupKey, label, count, currentSeason, isSecondary, sectionKey) {
+        var heading = $(isSecondary ? '<h4 class="h5 mb-1"></h4>' : '<h3 class="mb-1"></h3>')
+            .attr('id', getGroupAnchorId(groupKey, label))
+            .text(label);
+        if (groupKey !== 'season') {
+            container.append($('<div></div>').addClass(isSecondary ? 'ms-2 mt-2' : 'mt-3').append(heading));
+            return container;
+        }
+
+        var isOpen = toggledSections.has(sectionKey) ? toggledSections.get(sectionKey) : label === currentSeason;
+        var summary = $('<summary></summary>').append(
+            heading.addClass('d-inline'),
+            $('<span class="text-muted small ms-2"></span>').text('(' + count + ')'));
+        var section = $('<details class="series-season"></details>')
+            .addClass(isSecondary ? 'ms-2 mt-2' : 'mt-3')
+            .prop('open', isOpen)
+            .append(summary);
+        section.on('toggle', function () {
+            toggledSections.set(sectionKey, this.open);
+        });
+        container.append(section);
+        return section;
+    }
+
     function renderGroupSidebar(rows) {
         var sidebar = $('#group-sidebar');
         if (!sidebar.length) {
@@ -517,7 +585,10 @@
             var link = $('<a></a>')
                 .addClass('nav-link rounded px-2 py-1 small fw-semibold')
                 .attr('href', '#' + anchorId)
-                .text(label);
+                .text(label)
+                .on('click', function () {
+                    $(document.getElementById(anchorId)).closest('details').prop('open', true);
+                });
             sidebar.append(link);
         });
     }
@@ -530,6 +601,7 @@
         var selectedGroups = getSelectedGroups();
         var primaryGroupKey = selectedGroups.length > 0 ? selectedGroups[0] : null;
         var secondaryGroupKey = selectedGroups.length > 1 ? selectedGroups[1] : null;
+        var currentSeason = getCurrentSeason(rows);
 
         if (!primaryGroupKey) {
             sortRows(rows, selectedSort).forEach(function (row) {
@@ -559,15 +631,12 @@
                 var groupLabel = entry[0];
                 var groupRows = entry[1];
                 var orderedGroupRows = sortRows(groupRows, selectedSort);
-                var groupAnchorId = getGroupAnchorId(primaryGroupKey, groupLabel);
-
-                var groupHeader = $('<div class="row align-items-center mt-3"></div>');
-                groupHeader.append($('<div class="col-12"><h3 id="' + groupAnchorId + '" class="mb-1">' + groupLabel + '</h3></div>'));
-                container.append(groupHeader);
+                var group = appendGroup(container, primaryGroupKey, groupLabel, groupRows.length,
+                    currentSeason, false, String(groupLabel));
 
                 if (!secondaryGroupKey) {
                     orderedGroupRows.forEach(function (row) {
-                        container.append(row);
+                        group.append(row);
                     });
                     return;
                 }
@@ -591,12 +660,10 @@
                     .forEach(function (secondaryEntry) {
                         var secondaryLabel = secondaryEntry[0];
                         var secondaryRows = secondaryEntry[1];
-                        var secondaryAnchorId = getGroupAnchorId(secondaryGroupKey, secondaryLabel);
-                        var secondaryHeader = $('<div class="row ms-2 mt-2"></div>');
-                        secondaryHeader.append($('<div class="col-12"><h4 id="' + secondaryAnchorId + '" class="h5 mb-1">' + secondaryLabel + '</h4></div>'));
-                        container.append(secondaryHeader);
+                        var secondaryGroup = appendGroup(group, secondaryGroupKey, secondaryLabel, secondaryRows.length,
+                            currentSeason, true, groupLabel + '/' + secondaryLabel);
                         secondaryRows.forEach(function (row) {
-                            container.append(row);
+                            secondaryGroup.append(row);
                         });
                     });
             });
@@ -630,4 +697,5 @@
         updateSeriesView();
     });
 </script>
+}
 }

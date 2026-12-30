@@ -101,6 +101,7 @@ namespace SailScores.Core.Services
                 // Site-wide systems (ClubId == null) cannot be modified
                 if (existing.ClubId == null)
                     throw new InvalidOperationException("Site-wide handicap systems cannot be modified.");
+                OtherClubGuard.EnsureSameClub(existing.ClubId, system.ClubId, "handicap system");
 
                 existing.Name = system.Name;
                 existing.SystemType = (Db.HandicapSystemType)(int)system.SystemType;
@@ -168,6 +169,8 @@ namespace SailScores.Core.Services
                             "A rating with no start date already exists for this system. Please enter a start date for the new rating.");
                 }
 
+                await EnsureRatingSystemUsableAsync(handicap.HandicapSystemId, _dbContext.Competitors
+                    .Where(c => c.Id == handicap.CompetitorId).Select(c => c.ClubId)).ConfigureAwait(false);
                 var dbHandicap = handicap.ToDb();
                 dbHandicap.Id = Guid.NewGuid();
                 _dbContext.CompetitorHandicaps.Add(dbHandicap);
@@ -179,6 +182,10 @@ namespace SailScores.Core.Services
                 var existing = await _dbContext.CompetitorHandicaps
                     .SingleAsync(ch => ch.Id == handicap.Id)
                     .ConfigureAwait(false);
+                if (existing.CompetitorId != handicap.CompetitorId)
+                {
+                    throw new UnauthorizedAccessException("The rating isn't the competitor's.");
+                }
 
                 if (handicap.EffectiveFrom == null)
                 {
@@ -260,6 +267,8 @@ namespace SailScores.Core.Services
                             "A rating with no start date already exists for this system. Please enter a start date for the new rating.");
                 }
 
+                await EnsureRatingSystemUsableAsync(handicap.HandicapSystemId, _dbContext.BoatClasses
+                    .Where(c => c.Id == handicap.BoatClassId).Select(c => c.ClubId)).ConfigureAwait(false);
                 var dbHandicap = handicap.ToDb();
                 dbHandicap.Id = Guid.NewGuid();
                 _dbContext.ClassHandicaps.Add(dbHandicap);
@@ -271,6 +280,10 @@ namespace SailScores.Core.Services
                 var existing = await _dbContext.ClassHandicaps
                     .SingleAsync(ch => ch.Id == handicap.Id)
                     .ConfigureAwait(false);
+                if (existing.BoatClassId != handicap.BoatClassId)
+                {
+                    throw new UnauthorizedAccessException("The rating isn't the class's.");
+                }
 
                 if (handicap.EffectiveFrom == null)
                 {
@@ -295,6 +308,12 @@ namespace SailScores.Core.Services
                 .ConfigureAwait(false);
 
             return handicap;
+        }
+
+        private async Task EnsureRatingSystemUsableAsync(Guid handicapSystemId, IQueryable<Guid> ratedClubId)
+        {
+            var clubId = await ratedClubId.SingleOrDefaultAsync().ConfigureAwait(false);
+            await _dbContext.EnsureHandicapSystemUsableAsync(handicapSystemId, clubId).ConfigureAwait(false);
         }
 
         public async Task DeleteClassHandicapAsync(Guid id)

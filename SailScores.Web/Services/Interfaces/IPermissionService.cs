@@ -9,4 +9,5 @@ public interface IPermissionService
     Task<UserViewModel> GetUserAsync(Guid permissionId);
     Task<bool> CanDelete(string email, Guid permissionId);
     Task Delete(Guid id);
+    Task<bool> IsClubPermissionAsync(Guid clubId, Guid permissionId);
 }

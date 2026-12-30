@@ -103,11 +103,12 @@ public class ScoringSystemController : Controller
         ScoringSystemWithOptionsViewModel model)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
-        if (model.ClubId != clubId)
+        var scoringSystem = await _scoringService.GetScoringSystemAsync(model.Id);
+        if (scoringSystem?.ClubId != clubId)
         {
             return Unauthorized();
         }
-        var scoringSystem = await _scoringService.GetScoringSystemAsync(model.Id);
+        model.ClubId = clubId;
         var potentialParents = await GetParentOptionsAsync(clubId, scoringSystem);
         var parent = potentialParents.FirstOrDefault(s => s.Id == model.ParentSystemId);
         if (model.ParentSystemId.HasValue && parent == null)
@@ -212,7 +213,7 @@ public class ScoringSystemController : Controller
         return options;
     }
 
-    private ScoringSystem ToScoringSystemForSave(
+    private static ScoringSystem ToScoringSystemForSave(
         ScoringSystemWithOptionsViewModel model,
         ScoringSystem parent)
     {

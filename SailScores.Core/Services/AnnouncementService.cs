@@ -37,6 +37,7 @@ namespace SailScores.Core.Services
 
         public async Task SaveNew(Announcement announcement)
         {
+            await _dbContext.EnsureRegattaInClubAsync(announcement.RegattaId, announcement.ClubId);
             var dbEntity = announcement.ToDb();
             _dbContext.Announcements.Add(dbEntity);
             await _dbContext.SaveChangesAsync();
@@ -45,6 +46,7 @@ namespace SailScores.Core.Services
         public async Task Update(Announcement announcement)
         {
             var currentDbEntity = await _dbContext.Announcements.SingleAsync(a => a.Id == announcement.Id);
+            OtherClubGuard.EnsureSameClub(currentDbEntity.ClubId, announcement.ClubId, "announcement");
             currentDbEntity.Content = announcement.Content;
             currentDbEntity.UpdatedLocalDate = announcement.UpdatedLocalDate;
             currentDbEntity.UpdatedBy = announcement.UpdatedBy;

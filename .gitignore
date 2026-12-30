@@ -285,6 +285,7 @@ SailScores.Test.Playwright/appSettings.Local.json
 
 # TypeScript compiled output
 SailScores.Web/wwwroot/js/**/*.js
+SailScores.Web/wwwroot/embed.js
 SailScores.Web/wwwroot/js/**/*.js.map
 !SailScores.Web/wwwroot/js/vendor/**
 

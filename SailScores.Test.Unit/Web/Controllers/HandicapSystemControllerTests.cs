@@ -54,6 +54,10 @@ public class HandicapSystemControllerTests
         HandicapSystemType systemType, int? expectedA, int? expectedB)
     {
         HandicapSystem saved = null;
+        var id = Guid.NewGuid();
+        _handicapServiceMock
+            .Setup(s => s.GetHandicapSystemAsync(id))
+            .ReturnsAsync(new HandicapSystem { Id = id, ClubId = _clubId });
         _handicapServiceMock
             .Setup(s => s.SaveHandicapSystemAsync(It.IsAny<HandicapSystem>()))
             .Callback<HandicapSystem>(h => saved = h)
@@ -61,7 +65,7 @@ public class HandicapSystemControllerTests
 
         await _controller.Edit(ClubInitials, new HandicapSystemViewModel
         {
-            Id = Guid.NewGuid(), ClubId = _clubId, Name = "Club system", SystemType = systemType,
+            Id = id, ClubId = _clubId, Name = "Club system", SystemType = systemType,
             PhrfTotA = 650m, PhrfTotB = 550m
         });
 

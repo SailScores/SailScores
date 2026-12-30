@@ -10,17 +10,16 @@ namespace SailScores.Core.Scoring.RacePoints;
 // Appendix A's alternatives, a different value for first. Tied boats share the average of
 // the places they cover.
 //
-// The place is the boat's place in the whole race, or, when places are recalculated within a
-// fleet, one more than the boats ahead of it that don't have a code which moves others up.
+// The place is one more than the boats ahead that don't have a code which moves others up, so
+// the boats behind a boat that retired after finishing or was disqualified move up (A6.1).
+// Whether a code moves others up is its Adjust Other Scores setting, so a scoring penalty (ZFP,
+// SCP, DPI) leaves the boats behind in place (44.3(c)) when its code is set that way.
+// A fleet series that uses full race scores takes the place entered instead.
 // Ties: boats with the same place, or a run of boats where each after the first has a TIE
 // code.
 public sealed class LowPointPlaces : IRacePointsRule
 {
     public static readonly LowPointPlaces AppendixA = new(firstPlace: 1m, tiedFirstPlace: 1m);
-    // Low point averages count the boats ahead, except in a fleet series that uses full race
-    // scores, where they take the whole-race place as Appendix A does.
-    public static readonly LowPointPlaces LowPointAverage =
-        new(firstPlace: 1m, tiedFirstPlace: 1m, wholeRacePlaceOnlyForFullRaceScores: true);
     public static readonly LowPointPlaces FirstIsZero = new(firstPlace: 0m, tiedFirstPlace: 0m);
     public static readonly LowPointPlaces FirstIsPoint7 = new(firstPlace: 0.7m, tiedFirstPlace: 0.7m);
     public static readonly LowPointPlaces FirstIsPoint75 = new(firstPlace: 0.75m, tiedFirstPlace: 0.75m);
@@ -31,20 +30,14 @@ public sealed class LowPointPlaces : IRacePointsRule
 
     private readonly decimal _firstPlace;
     private readonly decimal _tiedFirstPlace;
-    private readonly bool _wholeRacePlaceOnlyForFullRaceScores;
     private readonly bool _alwaysCountBoatsAhead;
 
     // firstPlace: the points for first. tiedFirstPlace: what first counts as when it is
-    // averaged into a tie. The boat's place in the whole race is used when the workspace says
-    // to (no fleet, or full race scores); with wholeRacePlaceOnlyForFullRaceScores, only in a
-    // fleet series with full race scores; with alwaysCountBoatsAhead, never. Otherwise the
-    // boats ahead are counted.
-    private LowPointPlaces(decimal firstPlace, decimal tiedFirstPlace, bool wholeRacePlaceOnlyForFullRaceScores = false,
-        bool alwaysCountBoatsAhead = false)
+    // averaged into a tie. alwaysCountBoatsAhead: count them even with full race scores.
+    private LowPointPlaces(decimal firstPlace, decimal tiedFirstPlace, bool alwaysCountBoatsAhead = false)
     {
         _firstPlace = firstPlace;
         _tiedFirstPlace = tiedFirstPlace;
-        _wholeRacePlaceOnlyForFullRaceScores = wholeRacePlaceOnlyForFullRaceScores;
         _alwaysCountBoatsAhead = alwaysCountBoatsAhead;
     }
 
@@ -58,9 +51,7 @@ public sealed class LowPointPlaces : IRacePointsRule
         }
 
         decimal? points;
-        var useWholeRacePlace = !_alwaysCountBoatsAhead && (_wholeRacePlaceOnlyForFullRaceScores
-            ? workspace.UseFullRaceScores
-            : workspace.UseOriginalPlace);
+        var useWholeRacePlace = !_alwaysCountBoatsAhead && workspace.UseFullRaceScores;
         if (useWholeRacePlace && score.Place.HasValue && string.IsNullOrEmpty(score.Code))
         {
             points = Convert.ToDecimal(score.Place.Value);

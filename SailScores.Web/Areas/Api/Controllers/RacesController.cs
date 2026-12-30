@@ -1,9 +1,12 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Api.Dtos;
 using SailScores.Web.Models.SailScores;
 using SailScores.Core.Mapping;
+using SailScores.Identity.Entities;
+using SailScores.Web.Extensions;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -15,13 +18,16 @@ namespace SailScores.Web.Areas.Api.Controllers
     {
         private readonly Core.Services.IRaceService _service;
         private readonly IAuthorizationService _authService;
+        private readonly UserManager<ApplicationUser> _userManager;
 
         public RacesController(
             Core.Services.IRaceService service,
-            IAuthorizationService authService)
+            IAuthorizationService authService,
+            UserManager<ApplicationUser> userManager)
         {
             _service = service;
             _authService = authService;
+            _userManager = userManager;
         }
 
         [HttpGet]
@@ -46,7 +52,15 @@ namespace SailScores.Web.Areas.Api.Controllers
             {
                 return Unauthorized();
             }
-            return Ok(await _service.SaveAsync(race));
+            race.UpdatedBy = await GetUserNameAsync();
+            try
+            {
+                return Ok(await _service.SaveAsync(race));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized();
+            }
         }
 
 
@@ -71,5 +85,8 @@ namespace SailScores.Web.Areas.Api.Controllers
                 Fleet = fleetId
             };
         }
+
+        private Task<string> GetUserNameAsync()
+            => _userManager.GetDisplayNameAsync(User, _authService.GetUserEmailOrName(User));
     }
 }

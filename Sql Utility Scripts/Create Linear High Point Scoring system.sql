@@ -2,7 +2,7 @@
 -- Score codes are copied from the sitewide Top X High Point base system (CalculatorType 10).
 -- Safe to run more than once: an existing Linear High Point base system is left in place.
 -- Club systems inherit the calculator and may override scores to count and optional settings.
--- Boat of the Year scoring is in VARC Linear High Point (CalculatorType 23), restricted to clubs.
+-- The small-fleet reduction and Boat of the Year scoring are in VARC Linear High Point (CalculatorType 23), restricted to clubs.
 
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
@@ -26,7 +26,7 @@ BEGIN
     VALUES
         (@SystemId, NULL, 'Linear High Point', '0', NULL, NULL, 0, 22, 0,
          '{"ScoresToCount":3,"MinimumStarters":2,"MinimumScore":40,'
-         + '"LinearPointStep":1,"ReduceForSmallFleets":true}', 0);
+         + '"LinearPointStep":1}', 0);
 
     INSERT INTO [ScoreCodes]
         ([Id], [Name], [Description], [PreserveResult], [Discardable], [Started],

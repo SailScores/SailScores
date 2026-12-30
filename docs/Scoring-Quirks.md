@@ -80,7 +80,7 @@ base systems' RET (`CTS+ 1`) wasn't used by any published series. Their DNF was 
   points count them, not the codes marked Finished.
 - When nobody finishes, `FIN+ 1` scores as second place.
 - High point percentage scores no less than 0. Linear High Point has no such floor (nor do its
-  finishers); its small-fleet reduction and minimum score apply afterwards.
+  finishers); its minimum score and VARC's small-fleet reduction apply afterwards.
 - Linear High Point finishers score by the place entered, gaps included, so the last place is
   the higher of the count and the last finisher's place.
 - PLC% and PLC+ can't score below DNF, so scoring DNF above 0 raises that floor (RRS 44.3(c)).
@@ -113,6 +113,18 @@ in that race.
 A `MAN` code with no `CodePoints` entered scores the boat's place, if it has one.
 
 - Pinned by: `FormulaScenarioTests.Man_WithoutCodePoints_ScoresPlace`.
+
+### Places entered with a gap close up - INTENTIONAL
+
+Low point places are one more than the boats ahead, so if 1, 2 and 4 are entered with no boat
+at 3, the last boat scores 3. A penalty that keeps the finish (`PLC%`, `PLC+`) never moves
+others up, even if its code is marked Adjust Other Scores, as ZFP is in some shared systems.
+A fleet series with Use Original Race Positions scores the place entered.
+
+- Changed 2026-12-24 with approval, for series without a fleet: since `28857bbb1` (March 2026)
+  they scored the place entered, so nobody moved up behind a RET or DSQ (RRS A6.1).
+- Pinned by: `FleetScenarioTests.NoFleet_*`,
+  `FleetPositionRecalculationTests.ScoringCalculator_WithoutFleet_IgnoresUseFullRaceScoresSetting`.
 
 ## Score code groups
 

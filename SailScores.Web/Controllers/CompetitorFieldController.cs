@@ -56,6 +56,7 @@ public class CompetitorFieldController : Controller
 
         var clubId = await _clubService.GetClubId(clubInitials);
         model.ClubId = clubId;
+        model.Id = Guid.Empty;
         await _competitorFieldService.SaveFieldDefinitionAsync(model);
         return RedirectToAction(nameof(Index), new { clubInitials });
     }
@@ -64,7 +65,7 @@ public class CompetitorFieldController : Controller
     {
         ViewData["ClubInitials"] = clubInitials;
         var field = await _competitorFieldService.GetFieldDefinitionAsync(id);
-        if (field == null)
+        if (field == null || field.ClubId != await _clubService.GetClubId(clubInitials))
         {
             return NotFound();
         }
@@ -76,6 +77,10 @@ public class CompetitorFieldController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(string clubInitials, Guid id, CompetitorFieldDefinition model)
     {
+        if (!await IsClubFieldAsync(clubInitials, id))
+        {
+            return NotFound();
+        }
         ViewData["ClubInitials"] = clubInitials;
         if (!ModelState.IsValid)
         {
@@ -93,6 +98,10 @@ public class CompetitorFieldController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(string clubInitials, Guid id)
     {
+        if (!await IsClubFieldAsync(clubInitials, id))
+        {
+            return NotFound();
+        }
         // Keep Delete action for backward compatibility: mark inactive
         await _competitorFieldService.SetFieldActiveStateAsync(id, false);
         return RedirectToAction(nameof(Index), new { clubInitials });
@@ -102,6 +111,10 @@ public class CompetitorFieldController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Inactivate(string clubInitials, Guid id)
     {
+        if (!await IsClubFieldAsync(clubInitials, id))
+        {
+            return NotFound();
+        }
         await _competitorFieldService.SetFieldActiveStateAsync(id, false);
         return RedirectToAction(nameof(Index), new { clubInitials });
     }
@@ -110,6 +123,10 @@ public class CompetitorFieldController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeletePermanent(string clubInitials, Guid id)
     {
+        if (!await IsClubFieldAsync(clubInitials, id))
+        {
+            return NotFound();
+        }
         await _competitorFieldService.DeleteFieldDefinitionPermanentlyAsync(id);
         return RedirectToAction(nameof(Index), new { clubInitials });
     }
@@ -118,7 +135,17 @@ public class CompetitorFieldController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reactivate(string clubInitials, Guid id)
     {
+        if (!await IsClubFieldAsync(clubInitials, id))
+        {
+            return NotFound();
+        }
         await _competitorFieldService.SetFieldActiveStateAsync(id, true);
         return RedirectToAction(nameof(Index), new { clubInitials });
+    }
+
+    private async Task<bool> IsClubFieldAsync(string clubInitials, Guid id)
+    {
+        var field = await _competitorFieldService.GetFieldDefinitionAsync(id);
+        return field != null && field.ClubId == await _clubService.GetClubId(clubInitials);
     }
 }

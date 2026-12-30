@@ -131,8 +131,9 @@ public class TestClubTests
         await GoToClubSettingsAsync(page);
         var createLink = page.Locator("a:has-text('New Season')");
         await createLink.ClickAsync();
-        var startDate = DateTime.Today.AddYears(1);
-        var finishDate = DateTime.Today.AddDays(1).AddYears(1);
+        // Far enough ahead not to overlap a season the club already has.
+        var startDate = DateTime.Today.AddYears(10);
+        var finishDate = startDate.AddDays(1);
         var seasonName = $"Test {startDate.Year}";
         await page.Locator("#Name").FillAsync(seasonName);
         await page.Locator("#Start").FillAsync(startDate.ToString("yyyy-MM-dd"));
@@ -188,8 +189,10 @@ public class TestClubTests
         await page.Locator("[name='StartDate']").FillAsync(DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"));
         await page.Locator("[name='EndDate']").FillAsync(DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
         await page.Locator("input[value='Create']").ClickAsync();
-        await page.Locator("a:has-text('Edit Regatta')").ClickAsync();
+        await page.Locator("a[title='Edit Regatta']").ClickAsync();
         await page.Locator("input[value='Save']").ClickAsync();
+        await page.WaitForURLAsync("**/TEST/Regatta/**/test-regatta-*");
+        await page.GotoAsync(UrlCombine(configuration.BaseUrl, configuration.TestClubInitials));
         await GoToScorekeepingAsync(page);
         var deleteButton = await GetAdminSectionDeleteLinkAsync(page, "regattas", regattaName);
         await deleteButton.ClickAsync();

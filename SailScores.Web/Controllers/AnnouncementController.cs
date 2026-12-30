@@ -78,6 +78,10 @@ public class AnnouncementController : Controller
             await _announcementService.SaveNew(model);
             return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
         catch
         {
             AnnouncementWithOptions vm;
@@ -107,7 +111,11 @@ public class AnnouncementController : Controller
             ViewData["ReturnUrl"] = returnUrl;
 
             var announcement =
-                await _announcementService.GetAnnouncement(id);
+                await GetClubAnnouncementAsync(clubInitials, id);
+            if (announcement == null)
+            {
+                return Unauthorized();
+            }
             return View(announcement);
         }
         catch
@@ -127,6 +135,7 @@ public class AnnouncementController : Controller
     {
         try
         {
+            model.ClubId = await _clubService.GetClubId(clubInitials);
             if (!ModelState.IsValid)
             {
                 return View(model);
@@ -139,6 +148,10 @@ public class AnnouncementController : Controller
             await _announcementService.Update(model);
 
             return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
         }
         catch
         {

@@ -35,7 +35,8 @@ namespace SailScores.Web.Areas.Api.Controllers
         [AllowAnonymous]
         public async Task<object> GetJwtToken([FromBody] LoginViewModel model)
         {
-            var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, false, false);
+            var result = await _signInManager.PasswordSignInAsync(
+                model.Email, model.Password, isPersistent: false, lockoutOnFailure: true);
 
             if (result.Succeeded)
             {

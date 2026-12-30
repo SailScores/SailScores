@@ -837,6 +837,13 @@ public class RaceService : IRaceService
     public async Task SaveAsync(RaceWithOptionsViewModel race)
     {
         race.Date = race.Date?.Date;
+        // Before anything is saved: the race goes into the regatta after its own save.
+        if (race.RegattaId.HasValue
+            && await _coreRegattaService.GetRegattaAsync(race.RegattaId.Value) is { } regatta
+            && regatta.ClubId != race.ClubId)
+        {
+            throw new UnauthorizedAccessException("The race's regatta isn't the club's.");
+        }
         CleanUpRaceTimes(race);
         await EnsureSeasonExists(race.ClubId, race.Date);
         var fleets = await _coreClubService.GetAllFleets(race.ClubId);

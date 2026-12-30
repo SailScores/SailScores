@@ -8,6 +8,8 @@ public class SailScoresTestConfig
     public string TestEmail { get; set; }
     public string TestPassword { get; set; }
     public string TestClubInitials { get; set; }
+    // A series with heats, for tests that skip when the database has none.
+    public string HeatSeriesPath { get; set; } = "CWTEST/2026/hms-test-1";
     public string RaceScorekeeperEmail { get; set; }
     public string SeriesScorekeeperEmail { get; set; }
     public string PermissionTestPassword { get; set; }

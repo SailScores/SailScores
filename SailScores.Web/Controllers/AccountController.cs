@@ -717,7 +717,8 @@ public class AccountController : Controller
             return BadRequest(ModelState);
         }
 
-        var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, false, false);
+        var result = await _signInManager.PasswordSignInAsync(
+            model.Email, model.Password, isPersistent: false, lockoutOnFailure: true);
 
         if (result.Succeeded)
         {

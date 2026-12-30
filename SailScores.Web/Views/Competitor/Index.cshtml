@@ -310,12 +310,18 @@
             const d = new Date();
             d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
             const expires = "expires=" + d.toUTCString();
-            document.cookie = name + "=" + value + ";" + expires + ";path=/";
+            // Reading or writing cookies throws in a sandboxed frame on another site.
+            try {
+                document.cookie = name + "=" + value + ";" + expires + ";path=/";
+            } catch { }
         }
 
         function getCookie(name) {
             const cname = name + "=";
-            const decodedCookie = decodeURIComponent(document.cookie);
+            let decodedCookie = "";
+            try {
+                decodedCookie = decodeURIComponent(document.cookie);
+            } catch { }
             const ca = decodedCookie.split(';');
             for (let i = 0; i < ca.length; i++) {
                 let c = ca[i];
@@ -471,9 +477,18 @@
             const showInactive = $('#show-inactive').is(":checked");
             const clubInitials = '@Model.ClubInitials';
             
-            let url = `/${clubInitials}/Competitor`;
+            const params = new URLSearchParams();
             if (fleetId) {
-                url += `?fleetId=${fleetId}`;
+                params.append('fleetId', fleetId);
+            }
+            // Shown inside a club's website: stay that way.
+            if (new URLSearchParams(window.location.search).get('embed') === '1') {
+                params.append('embed', '1');
+            }
+
+            let url = `/${clubInitials}/Competitor`;
+            if (params.toString()) {
+                url += `?${params.toString()}`;
             }
             
             window.location.href = url;

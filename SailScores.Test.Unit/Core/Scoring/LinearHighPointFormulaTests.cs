@@ -89,7 +89,7 @@ public class LinearHighPointFormulaTests
     public void FinishersPlusOne_SmallFleetAndMinimum_AppliedAsForFinishers()
     {
         // Three starters: two off every score. The step takes RET to 98 - 2 * 30 = 38, raised to 40.
-        var results = Linear("FIN+", 1, step: 30)
+        var results = Linear("FIN+", 1, step: 30, ScoringCalculatorType.VarcLinearHighPoint)
             .Settings(s => { s.ReduceForSmallFleets = true; s.MinimumScore = 40; })
             .Race("A:1 B:2 C:RET").Score();
 
@@ -97,8 +97,9 @@ public class LinearHighPointFormulaTests
         ScenarioAssert.Scores(results, "C", "RET 40");
     }
 
-    private static Scenario Linear(string formula, decimal value, int step = 1) =>
-        Scenario.With(ScoringCalculatorType.LinearHighPoint)
+    private static Scenario Linear(string formula, decimal value, int step = 1,
+        ScoringCalculatorType type = ScoringCalculatorType.LinearHighPoint) =>
+        Scenario.With(type)
             .Settings(s => { s.ReduceForSmallFleets = false; s.MinimumScore = null; s.LinearPointStep = step; })
             .Code(new ScoreCode
             {

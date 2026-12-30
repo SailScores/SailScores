@@ -221,6 +221,23 @@ namespace SailScores.Test.Unit.Web.Controllers
             _competitorServiceMock.Verify(s => s.SetAlternativeSailNumber(competitorId, " ALT-77 ", AltSailNumberConflictResolution.AllowDuplicates, "Test User"), Times.Once);
         }
 
+        [Fact]
+        public async Task Edit_PostNamesAnotherClub_SavesAgainstUrlClub()
+        {
+            var urlClubId = await _clubServiceMock.Object.GetClubId(_clubInitials);
+
+            await _controller.Edit(_clubInitials, Guid.NewGuid(), new CompetitorWithOptionsViewModel
+            {
+                Id = Guid.NewGuid(),
+                ClubId = Guid.NewGuid()
+            });
+
+            _competitorServiceMock.Verify(
+                s => s.SaveAsync(
+                    It.Is<CompetitorWithOptionsViewModel>(c => c.ClubId == urlClubId), It.IsAny<string>()),
+                Times.Once);
+        }
+
         private void SetupAltSailPermissions(Guid clubId, bool canEdit)
         {
             _authServiceMock.Setup(s => s.CanUserEditRaces(It.IsAny<ClaimsPrincipal>(), clubId))

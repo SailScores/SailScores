@@ -13,11 +13,13 @@ public class LinearHighPointCalculatorTests
 {
     private static readonly DateTime Day = new(2026, 6, 6);
 
-    private static ScoringSystem MakeSystem(ScoringSystemSettings settings) => new()
+    private static ScoringSystem MakeSystem(
+        ScoringSystemSettings settings,
+        ScoringCalculatorType type = ScoringCalculatorType.LinearHighPoint) => new()
     {
         Id = Guid.NewGuid(),
         Name = "Linear High Point test",
-        CalculatorType = ScoringCalculatorType.LinearHighPoint,
+        CalculatorType = type,
         DiscardPattern = "0",
         EffectiveDiscardMethod = DiscardMethod.RaceCountPattern,
         EffectiveSettings = settings,
@@ -47,9 +49,18 @@ public class LinearHighPointCalculatorTests
 
     private static (SeriesResults Results, List<Competitor> Competitors) Score(
         ScoringSystemSettings settings,
-        params string[][] eventResults)
+        params string[][] eventResults) =>
+        Score(MakeSystem(settings), eventResults);
+
+    private static (SeriesResults Results, List<Competitor> Competitors) ScoreVarc(
+        ScoringSystemSettings settings,
+        params string[][] eventResults) =>
+        Score(MakeSystem(settings, ScoringCalculatorType.VarcLinearHighPoint), eventResults);
+
+    private static (SeriesResults Results, List<Competitor> Competitors) Score(
+        ScoringSystem system,
+        string[][] eventResults)
     {
-        var system = MakeSystem(settings);
         var competitors = eventResults[0]
             .Select((_, index) => new Competitor { Id = Guid.NewGuid(), Name = $"C{index}" })
             .ToList();
@@ -145,6 +156,7 @@ public class LinearHighPointCalculatorTests
         Assert.True(varc.DncCountsWhenNotDiscarded);
         Assert.Equal(
             registration.Fields.Select(f => f.PropertyName)
+                .Append(nameof(ScoringSystemSettings.ReduceForSmallFleets))
                 .Append(nameof(ScoringSystemSettings.NormalizeDivisionChampionships)),
             varc.Fields.Select(f => f.PropertyName));
         var varcSystem = MakeSystem(new ScoringSystemSettings { NormalizeDivisionChampionships = true });
@@ -199,7 +211,7 @@ public class LinearHighPointCalculatorTests
     [Fact]
     public void CalculateResults_TiedPlaces_ProvisionsAveragePointsAndSmallFleetPerfectScore()
     {
-        var (results, competitors) = Score(
+        var (results, competitors) = ScoreVarc(
             new ScoringSystemSettings
             {
                 ScoresToCount = 3,
@@ -218,6 +230,18 @@ public class LinearHighPointCalculatorTests
     }
 
     [Fact]
+    public void CalculateResults_GeneralSystemWithSmallFleetSetting_IgnoresIt()
+    {
+        var (results, competitors) = Score(
+            new ScoringSystemSettings { ScoresToCount = 1, ReduceForSmallFleets = true },
+            new[] { "1", "2" });
+
+        Assert.Equal(100m, ScoreValue(results, competitors[0], 1));
+        Assert.Equal(99m, ScoreValue(results, competitors[1], 1));
+        Assert.Equal(100m, results.Results[competitors[0]].PointsPossible);
+    }
+
+    [Fact]
     public void CalculateResults_TieCode_SharesAveragePointsWithBoatAhead()
     {
         var (results, competitors) = Score(
@@ -232,7 +256,7 @@ public class LinearHighPointCalculatorTests
     [Fact]
     public void CalculateResults_CodeScores_FloorsFixedAndManualScoresButPreservesDncDns()
     {
-        var (results, competitors) = Score(
+        var (results, competitors) = ScoreVarc(
             new ScoringSystemSettings
             {
                 ScoresToCount = 5,
@@ -254,7 +278,7 @@ public class LinearHighPointCalculatorTests
     [InlineData(40, 40)]
     public void CalculateResults_FixedCode_UsesFixedValueUnlessBelowMinimum(int? minimum, int expected)
     {
-        var (results, competitors) = Score(
+        var (results, competitors) = ScoreVarc(
             new ScoringSystemSettings { ScoresToCount = 1, MinimumScore = minimum, ReduceForSmallFleets = true },
             new[] { "1", "FIX", "DNC" });
 
@@ -264,7 +288,7 @@ public class LinearHighPointCalculatorTests
     [Fact]
     public void CalculateResults_MinimumStarters_ExcludesRaceButCountsDiscardedParticipation()
     {
-        var (results, competitors) = Score(
+        var (results, competitors) = ScoreVarc(
             new ScoringSystemSettings
             {
                 ScoresToCount = 1,
@@ -328,7 +352,7 @@ public class LinearHighPointCalculatorTests
             MinimumStarters = 3,
             ReduceForSmallFleets = true
         };
-        var system = MakeSystem(settings);
+        var system = MakeSystem(settings, ScoringCalculatorType.VarcLinearHighPoint);
         var competitors = Enumerable.Range(0, 4)
             .Select(index => new Competitor { Id = Guid.NewGuid(), Name = $"C{index}" })
             .ToList();

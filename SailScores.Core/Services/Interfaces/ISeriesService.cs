@@ -18,6 +18,12 @@ namespace SailScores.Core.Services
             bool includeRegatta,
             bool includeSummary);
 
+        /// <summary>Every series in a season, with its races and their fleets.</summary>
+        Task<IList<Model.Series>> GetSeriesInSeasonAsync(
+            Guid clubId,
+            Guid seasonId,
+            bool includeRegatta);
+
         Task<Model.Series> GetOneSeriesAsync(Guid seriesId);
         Task<Guid> SaveNewSeries(Series series, Club club);
         Task<Guid> SaveNewSeries(Series series);

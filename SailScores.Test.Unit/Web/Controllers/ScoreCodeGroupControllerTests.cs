@@ -326,6 +326,10 @@ public class ScoreCodeGroupControllerTests
             .Setup(s => s.SaveScoreCodeGroupAsync(It.IsAny<ScoreCodeGroup>()))
             .Returns(Task.CompletedTask);
 
+        _scoringServiceMock
+            .Setup(s => s.GetScoreCodeGroupAsync(groupId))
+            .ReturnsAsync(new ScoreCodeGroup { Id = groupId, ScoringSystemId = scoringSystemId });
+
         var model = new ScoreCodeGroupViewModel
         {
             Id = groupId,

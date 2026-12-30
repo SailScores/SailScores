@@ -2,10 +2,11 @@ using System;
 using System.Linq;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring.Formulas;
+using SailScores.Core.Scoring.Systems;
 
 namespace SailScores.Core.Scoring.Adjustments;
 
-// Applies Linear High Point's small-fleet reduction and minimum score after code formulas.
+// Applies Linear High Point's minimum score, and VARC's small-fleet reduction, after code formulas.
 // FIX scores are not reduced; the minimum applies to all results except DNC/DNS.
 public sealed class LinearHighPointAdjustments : IScoreAdjustment
 {
@@ -34,11 +35,11 @@ public sealed class LinearHighPointAdjustments : IScoreAdjustment
 
             var isFixed = scoreCode?.Formula?.Equals(
                 FixedFormula.FormulaName, StringComparison.OrdinalIgnoreCase) == true;
-            if (!isFixed && settings?.ReduceForSmallFleets == true)
+            if (!isFixed)
             {
                 var starters = workspace.RaceScoresForCounts(race, results)
                     .Count(workspace.Host.CountsAsStarted);
-                score.ScoreValue -= Math.Max(0, 5 - starters);
+                score.ScoreValue -= LinearHighPoint.SmallFleetReduction(workspace.System, starters);
             }
 
             if (settings?.MinimumScore is int minimum)

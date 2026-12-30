@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SailScores.Web.Framing;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using Microsoft.AspNetCore.Identity;
@@ -54,6 +55,7 @@ public class RaceController : Controller
         _teamPageService = teamPageService;
     }
 
+    [AllowFraming]
     public async Task<ActionResult> Index(
         string clubInitials,
         string seasonName,
@@ -99,6 +101,7 @@ public class RaceController : Controller
         });
     }
 
+    [AllowFraming]
     public async Task<ActionResult> Details(string clubInitials, Guid id, string returnUrl = null)
     {
         ViewData["ReturnUrl"] = GetSafeReturnUrl(returnUrl);

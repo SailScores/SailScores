@@ -131,6 +131,10 @@ public class FleetController : Controller
 
             var fleet =
                 await _fleetService.GetFleet(id);
+            if (fleet?.ClubId != await _clubService.GetClubId(clubInitials))
+            {
+                return Unauthorized();
+            }
             var vmOptions = await _fleetService.GetBlankFleetWithOptionsAsync(
                 clubInitials,
                 null);
@@ -156,6 +160,7 @@ public class FleetController : Controller
     {
         try
         {
+            model.ClubId = await _clubService.GetClubId(clubInitials);
             if (!ModelState.IsValid)
             {
 
@@ -169,6 +174,10 @@ public class FleetController : Controller
             await _fleetService.Update(model);
 
             return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
         }
         catch
         {
@@ -231,12 +240,11 @@ public class FleetController : Controller
     private async Task<bool> CanCreateAsync(string clubInitials, Guid? regattaId)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
-        if (await _authService.IsUserClubAdministrator(User, clubId))
+        if (regattaId.HasValue && !await _fleetService.IsClubRegattaAsync(clubId, regattaId.Value))
         {
-            return true;
+            return false;
         }
-        return regattaId.HasValue
-            && await _fleetService.IsClubRegattaAsync(clubId, regattaId.Value)
-            && await _authService.CanUserEditSeries(User, clubId);
+        return await _authService.IsUserClubAdministrator(User, clubId)
+            || (regattaId.HasValue && await _authService.CanUserEditSeries(User, clubId));
     }
 }

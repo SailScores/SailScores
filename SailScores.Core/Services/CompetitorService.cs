@@ -166,8 +166,21 @@ public class CompetitorService : ICompetitorService
                     c.Id == comp.Id)
             .ConfigureAwait(false);
 
+        // Callers check permission for comp.ClubId only.
+        if (dbObject != null && dbObject.ClubId != comp.ClubId)
+        {
+            throw new UnauthorizedAccessException("The competitor isn't the club's.");
+        }
+
         if (dbObject == null)
         {
+            if (await _dbContext.BoatClasses
+                .AnyAsync(c => c.Id == comp.BoatClassId && c.ClubId != comp.ClubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("The competitor's class isn't the club's.");
+            }
+
             if (comp.Id == Guid.Empty)
             {
                 comp.Id = Guid.NewGuid();

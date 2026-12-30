@@ -81,6 +81,10 @@ public class DocumentController : Controller
             await _documentService.SaveNew(model);
             return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
         catch
         {
             // todo: include error message in vm to indicate not saved.
@@ -174,7 +178,11 @@ public class DocumentController : Controller
         {
             ViewData["ReturnUrl"] = returnUrl;
             var doc =
-                await _documentService.GetSkinnyDocument(id);
+                await GetClubDocumentAsync(clubInitials, id);
+            if (doc == null)
+            {
+                return Unauthorized();
+            }
             return View(doc.ToWithOptions());
         }
         catch
@@ -198,12 +206,17 @@ public class DocumentController : Controller
         {
             ViewData["ReturnUrl"] = returnUrl;
 
+            model.ClubId = await _clubService.GetClubId(clubInitials);
             model.CreatedBy = await GetUserStringAsync();
             model.CreatedDate = DateTime.UtcNow;
             model.CreatedLocalDate = DateTime.UtcNow.AddMinutes(0 - model.TimeOffset);
             await _documentService.UpdateDocument(model);
 
             return _redirectHelper.SafeRedirect(Url, Request, returnUrl, "Index", "Admin");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
         }
         catch (Exception)
         {
@@ -220,7 +233,11 @@ public class DocumentController : Controller
         string returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
-        var document = await _documentService.GetSkinnyDocument(id);
+        var document = await GetClubDocumentAsync(clubInitials, id);
+        if (document == null)
+        {
+            return Unauthorized();
+        }
         return View(document);
     }
 
@@ -233,6 +250,10 @@ public class DocumentController : Controller
         Guid id,
         string returnUrl = null)
     {
+        if (await GetClubDocumentAsync(clubInitials, id) == null)
+        {
+            return Unauthorized();
+        }
         try
         {
             await _documentService.Delete(id);
@@ -244,6 +265,23 @@ public class DocumentController : Controller
             var fleet = await _documentService.GetDocument(id);
             return View(fleet);
         }
+    }
+
+    // Null when the document doesn't exist or belongs to another club.
+    private async Task<Core.Model.Document> GetClubDocumentAsync(string clubInitials, Guid id)
+    {
+        Core.Model.Document document;
+        try
+        {
+            document = await _documentService.GetSkinnyDocument(id);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        return document?.ClubId == await _clubService.GetClubId(clubInitials)
+            ? document
+            : null;
     }
 
     private async Task<string> GetUserStringAsync()

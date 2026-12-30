@@ -1,9 +1,12 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using SailScores.Web.Framing;
 
 namespace SailScores.Web.Controllers;
 
+// Framable so a missing page or error inside an embed shows the error page, not a blocked frame.
+[AllowFraming]
 [ApiExplorerSettings(IgnoreApi = true)]
 public class ErrorController : Controller
 {

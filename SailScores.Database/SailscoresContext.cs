@@ -592,6 +592,15 @@ public class SailScoresContext : DbContext, ISailScoresContext
             .WithMany(c => c.Scores)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Named here because EF drops its foreign key index when another index covers the column.
+        modelBuilder.Entity<Score>()
+            .HasIndex(s => s.CompetitorId);
+
+        // The competitor stats queries (Sql folder) read a boat's scores from this index alone.
+        modelBuilder.Entity<Score>()
+            .HasIndex(s => s.CompetitorId, "IX_Scores_CompetitorId_Stats")
+            .IncludeProperties(s => new { s.RaceId, s.Place, s.Code, s.RaceSetPlace });
+
         modelBuilder.Entity<HistoricalResults>()
             .Property(b => b.Created)
             .HasDefaultValueSql("getdate()");

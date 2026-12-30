@@ -298,17 +298,6 @@
     },
     {
       "Rank": 25,
-      "Name": "CompJP",
-      "SailNumber": "TC49",
-      "Total": "158.2",
-      "TotalIncludingDiscards": "260.2",
-      "Columns": {
-        "preDiscardTotal": "260.2"
-      },
-      "Scores": "DNC 14 | DNC 14 | DNC 12 | SB 13.2 | (DNC 17) | (DNC 19) | (18) | (DNC 16) | (DNC 16) | (DNC 16) | DNC 16 | 13 | 11 | 12 | DNC 13 | 13 | 14 | 13"
-    },
-    {
-      "Rank": 26,
       "Name": "CompBK",
       "SailNumber": "TC36",
       "Total": "158.5",
@@ -319,7 +308,7 @@
       "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | 14 | (DNC 19) | (DNC 20) | (DNC 16) | (DNC 16) | DNC 16 | DNC 16 | (DNC 17) | 9 | 9 | DNC 13 | DNC 15 | 15 | 11:11.5"
     },
     {
-      "Rank": 27,
+      "Rank": 26,
       "Name": "CompBJ2",
       "SailNumber": "1687",
       "Total": "159.3",
@@ -328,6 +317,17 @@
         "preDiscardTotal": "275.3"
       },
       "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | (DNC 17) | (DNC 19) | (DNC 20) | DNC 16 | DNC 16 | DNC 16 | DNC 16 | (DNC 17) | DNC 14 | DNC 14 | DNC 13 | RC 13.3 | (DNC 18) | 1"
+    },
+    {
+      "Rank": 27,
+      "Name": "CompJP",
+      "SailNumber": "TC49",
+      "Total": "159.3",
+      "TotalIncludingDiscards": "261.3",
+      "Columns": {
+        "preDiscardTotal": "261.3"
+      },
+      "Scores": "DNC 14 | DNC 14 | DNC 12 | SB 13.3 | (DNC 17) | (DNC 19) | (18) | (DNC 16) | (DNC 16) | (DNC 16) | DNC 16 | 13 | 11 | 12 | DNC 13 | 13 | 14 | 13:14"
     },
     {
       "Rank": 28,
@@ -364,17 +364,6 @@
     },
     {
       "Rank": 31,
-      "Name": "CompAAC",
-      "SailNumber": "1664",
-      "Total": "170",
-      "TotalIncludingDiscards": "286",
-      "Columns": {
-        "preDiscardTotal": "286"
-      },
-      "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | (DNC 17) | (DNC 19) | (DNC 20) | DNC 16 | DNC 16 | DNC 16 | DNC 16 | (DNC 17) | DNC 14 | DNC 14 | DNC 13 | 11 | (DNC 18) | 14"
-    },
-    {
-      "Rank": 32,
       "Name": "CompSJ2",
       "SailNumber": "TC37",
       "Total": "170.5",
@@ -385,15 +374,26 @@
       "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | (DNC 17) | (DNC 19) | (DNC 20) | DNC 16 | DNC 16 | DNC 16 | DNC 16 | (DNC 17) | DNC 14 | DNC 14 | DNS 12 | DNC 15 | (DNC 18) | 11:11.5"
     },
     {
+      "Rank": 32,
+      "Name": "CompAAC",
+      "SailNumber": "1664",
+      "Total": "171",
+      "TotalIncludingDiscards": "287",
+      "Columns": {
+        "preDiscardTotal": "287"
+      },
+      "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | (DNC 17) | (DNC 19) | (DNC 20) | DNC 16 | DNC 16 | DNC 16 | DNC 16 | (DNC 17) | DNC 14 | DNC 14 | DNC 13 | 11 | (DNC 18) | 14:15"
+    },
+    {
       "Rank": 33,
       "Name": "CompLT",
       "SailNumber": "TC52",
-      "Total": "171",
-      "TotalIncludingDiscards": "283",
+      "Total": "172",
+      "TotalIncludingDiscards": "284",
       "Columns": {
-        "preDiscardTotal": "283"
+        "preDiscardTotal": "284"
       },
-      "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | 15 | (16) | (DNC 20) | (DNC 16) | DNC 16 | DNC 16 | DNC 16 | (DNC 17) | DNC 14 | DNC 14 | DNC 13 | DNC 15 | (DNC 18) | 12"
+      "Scores": "DNC 14 | DNC 14 | DNC 12 | (DNC 25) | 15 | (16) | (DNC 20) | (DNC 16) | DNC 16 | DNC 16 | DNC 16 | (DNC 17) | DNC 14 | DNC 14 | DNC 13 | DNC 15 | (DNC 18) | 12:13"
     },
     {
       "Rank": 34,

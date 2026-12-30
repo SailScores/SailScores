@@ -518,7 +518,7 @@ namespace SailScores.Core.Services
             race.StartRank = null;
         }
 
-        private RaceSet ToModel(Db.RaceSet dbRaceSet)
+        private static RaceSet ToModel(Db.RaceSet dbRaceSet)
         {
             var raceSet = ToModelWithoutRaces(dbRaceSet);
             raceSet.Races = (dbRaceSet.Races ?? new List<Db.Race>())

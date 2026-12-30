@@ -57,6 +57,36 @@ public class SeriesControllerTests
             Mock.Of<IWhatIfService>());
     }
 
+    [Theory]
+    [InlineData("current", null, SeriesListFilter.All)]
+    [InlineData(null, "MC", SeriesListFilter.All)]
+    [InlineData(null, null, SeriesListFilter.Summary)]
+    public async Task Index_SeasonFleetOrFilter_ShowsSeasonList(string season, string fleet, SeriesListFilter show)
+    {
+        _seriesService.Setup(s => s.GetSeasonSeriesListAsync(ClubInitials, season, fleet, show))
+            .ReturnsAsync(new SeriesListViewModel { IsFiltered = true, SeasonName = SeasonName });
+
+        var result = await _controller.Index(ClubInitials, season, fleet, show);
+
+        var model = Assert.IsType<SeriesListViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.True(model.IsFiltered);
+        Assert.Equal(ClubInitials, model.ClubInitials);
+        _seriesService.Verify(s => s.GetNonRegattaSeriesSummariesAsync(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Index_NoFilter_ShowsAllNonRegattaSeries()
+    {
+        _seriesService.Setup(s => s.GetNonRegattaSeriesSummariesAsync(ClubInitials))
+            .ReturnsAsync(new[] { new SeriesSummary { Name = SeriesName } });
+
+        var result = await _controller.Index(ClubInitials);
+
+        var model = Assert.IsType<SeriesListViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.False(model.IsFiltered);
+        Assert.Equal(SeriesName, Assert.Single(model.List).Name);
+    }
+
     [Fact]
     public async Task Details_SeriesFound_PassesClubNameToView()
     {

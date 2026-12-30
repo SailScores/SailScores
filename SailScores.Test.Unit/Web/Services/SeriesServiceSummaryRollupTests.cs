@@ -58,7 +58,8 @@ public class SeriesServiceSummaryRollupTests
             _seasons.Object,
             Mock.Of<IFleetService>(),
             Mock.Of<IHandicapService>(),
-            Mock.Of<ISeriesResultsTemplateService>());
+            Mock.Of<ISeriesResultsTemplateService>(),
+            Mock.Of<IRaceService>());
     }
 
     [Fact]
@@ -168,7 +169,7 @@ public class SeriesServiceSummaryRollupTests
             .ReturnsAsync(new List<Series> { eventSeries, division, current });
         var service = new WebSeriesService(Mock.Of<IClubService>(), _coreSeries.Object, _scoring.Object,
             _seasons.Object, Mock.Of<IFleetService>(), Mock.Of<IHandicapService>(),
-            Mock.Of<ISeriesResultsTemplateService>());
+            Mock.Of<ISeriesResultsTemplateService>(), Mock.Of<IRaceService>());
 
         var choices = (await service.GetChildSeriesSummariesAsync(_clubId, _seasonId, systemId, currentId))
             .Select(s => s.Id).ToList();

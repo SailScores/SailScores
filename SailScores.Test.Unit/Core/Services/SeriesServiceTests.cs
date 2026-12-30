@@ -82,6 +82,26 @@ public class SeriesServiceTests
 
     }
 
+    [Theory]
+    [InlineData(true, new[] { "Regatta Series", "Series One" })]
+    [InlineData(false, new[] { "Series One" })]
+    public async Task GetSeriesInSeasonAsync_IncludeRegatta_AddsRegattaSeries(bool includeRegatta, string[] expected)
+    {
+        var club = _context.Clubs.First();
+        var season = _context.Seasons.First();
+
+        var result = await _service.GetSeriesInSeasonAsync(club.Id, season.Id, includeRegatta);
+
+        Assert.Equal(expected, result.Select(s => s.Name));
+        Assert.Single(result.Single(s => s.Name == "Series One").Races);
+    }
+
+    [Fact]
+    public async Task GetSeriesInSeasonAsync_OtherSeason_IsEmpty()
+    {
+        Assert.Empty(await _service.GetSeriesInSeasonAsync(_context.Clubs.First().Id, Guid.NewGuid(), true));
+    }
+
     [Fact]
     public async Task SaveSeries_Unlocked_CalculatesScores()
     {

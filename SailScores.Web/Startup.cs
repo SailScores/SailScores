@@ -31,6 +31,7 @@ using SailScores.Database;
 using SailScores.Identity.Entities;
 using SailScores.Web.Data;
 using SailScores.Web.Extensions;
+using SailScores.Web.Framing;
 using SailScores.Web.Mapping;
 using SailScores.Web.Services;
 using System.IdentityModel.Tokens.Jwt;
@@ -77,6 +78,14 @@ public class Startup
                     .AllowAnyOrigin()
                     .AllowAnyHeader()
                     .WithMethods("GET", "OPTIONS");
+            });
+            options.AddPolicy(EmbedMode.DataCorsPolicy, policyBuilder =>
+            {
+                policyBuilder
+                    .AllowAnyOrigin()
+                    .WithMethods("GET")
+                    .WithHeaders(HeaderNames.IfNoneMatch)
+                    .WithExposedHeaders(HeaderNames.ETag);
             });
         });
 
@@ -196,6 +205,7 @@ public class Startup
             {
                 option.Filters.Add(new ResponseCacheAttribute() { NoStore = true, Location = ResponseCacheLocation.None });
                 option.Filters.Add<SailScores.Web.Filters.ReturnUrlViewDataFilter>();
+                option.Filters.Add<SailScores.Web.Filters.ClubInitialsFromRouteFilter>();
             });
 
         if (_environment.IsDevelopment())
@@ -441,6 +451,11 @@ public class Startup
                 const int durationInSeconds = 60 * 60 * 24;
                 ctx.Context.Response.Headers[HeaderNames.CacheControl] =
                     "public,max-age=" + durationInSeconds;
+                // Browsers only load fonts in a sandboxed embed if any site may read them.
+                if (ctx.Context.Request.Path.StartsWithSegments("/fonts", StringComparison.OrdinalIgnoreCase))
+                {
+                    ctx.Context.Response.Headers[HeaderNames.AccessControlAllowOrigin] = "*";
+                }
             }
         });
         app.UseStaticFiles(new StaticFileOptions
@@ -466,7 +481,12 @@ public class Startup
 
     private static void AddRoutes(IApplicationBuilder app)
     {
+        app.Use(OEmbed.RouteAsPage);
         app.UseRouting();
+        app.Use(OEmbed.Respond);
+
+        // After routing, so the endpoint's [AllowFraming] metadata is known.
+        app.UseMiddleware<FramingPolicyMiddleware>();
 
         app.UseWhen(
             context => context.Request.Path.StartsWithSegments("/api/public/v1", StringComparison.OrdinalIgnoreCase),
@@ -475,10 +495,19 @@ public class Startup
                 branch.UseCors("PublicApiCors");
             });
 
+        // Only affects actions marked [EnableCors]: there is no default policy.
+        app.UseCors();
+
         // Response caching should run after CORS so cached responses include CORS headers.
         app.UseResponseCaching();
 
         app.UseAuthentication();
+        // Embedded pages look the same to scorekeepers as to the club website's other visitors.
+        app.Use((context, next) =>
+        {
+            EmbedMode.ShowAsPublic(context);
+            return next(context);
+        });
         app.UseAuthorization();
 
         app.UseEndpoints(endpoints =>

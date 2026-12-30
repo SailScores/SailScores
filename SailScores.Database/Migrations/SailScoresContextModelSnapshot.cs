@@ -1389,6 +1389,10 @@ namespace SailScores.Database.Migrations
 
                     b.HasIndex("RaceId");
 
+                    b.HasIndex(new[] { "CompetitorId" }, "IX_Scores_CompetitorId_Stats");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex(new[] { "CompetitorId" }, "IX_Scores_CompetitorId_Stats"), new[] { "RaceId", "Place", "Code", "RaceSetPlace" });
+
                     b.ToTable("Scores");
                 });
 

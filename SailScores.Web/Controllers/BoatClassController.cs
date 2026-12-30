@@ -68,6 +68,10 @@ public class BoatClassController : Controller
     {
         var clubId = await _clubService.GetClubId(clubInitials);
         var boatClass = await _classService.GetClass(id);
+        if (boatClass?.ClubId != clubId)
+        {
+            return Unauthorized();
+        }
         var vm = new BoatClassWithHandicapsViewModel
         {
             Id = boatClass.Id,
@@ -101,7 +105,7 @@ public class BoatClassController : Controller
             await _classService.Update(new BoatClass
             {
                 Id = model.Id,
-                ClubId = model.ClubId,
+                ClubId = clubId,
                 Name = model.Name,
                 Description = model.Description
             });
@@ -119,6 +123,10 @@ public class BoatClassController : Controller
     {
         var clubId = await _clubService.GetClubId(clubInitials);
         var boatClass = await _classService.GetClass(boatClassId);
+        if (boatClass?.ClubId != clubId)
+        {
+            return Unauthorized();
+        }
         var systems = await _handicapService.GetHandicapSystemsAsync(clubId);
         return View(new ClassHandicapViewModel
         {
@@ -135,6 +143,10 @@ public class BoatClassController : Controller
     [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
     public async Task<ActionResult> AddHandicap(string clubInitials, ClassHandicapViewModel model)
     {
+        if ((await _classService.GetClass(model.BoatClassId))?.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
         if (!ModelState.IsValid)
         {
             var clubId = await _clubService.GetClubId(clubInitials);
@@ -157,6 +169,10 @@ public class BoatClassController : Controller
                 Notes = model.Notes
             });
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
         catch (Exception ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
@@ -176,6 +192,10 @@ public class BoatClassController : Controller
     {
         var clubId = await _clubService.GetClubId(clubInitials);
         var boatClass = await _classService.GetClass(boatClassId);
+        if (boatClass?.ClubId != clubId)
+        {
+            return Unauthorized();
+        }
         var ratings = await _handicapService.GetClassHandicapsAsync(boatClassId);
         var rating = ratings.Single(h => h.Id == handicapId);
         var systems = await _handicapService.GetHandicapSystemsAsync(clubId);
@@ -198,6 +218,10 @@ public class BoatClassController : Controller
     [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
     public async Task<ActionResult> EditHandicapEntry(string clubInitials, ClassHandicapViewModel model)
     {
+        if ((await _classService.GetClass(model.BoatClassId))?.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
         if (!ModelState.IsValid)
         {
             var clubId = await _clubService.GetClubId(clubInitials);
@@ -220,6 +244,10 @@ public class BoatClassController : Controller
                 Notes = model.Notes
             });
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
         catch (Exception ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
@@ -239,6 +267,14 @@ public class BoatClassController : Controller
     [Authorize(Policy = AuthorizationPolicies.ClubAdmin)]
     public async Task<ActionResult> DeleteHandicap(string clubInitials, Guid handicapId, Guid boatClassId)
     {
+        if ((await _classService.GetClass(boatClassId))?.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
+        if (!(await _handicapService.GetClassHandicapsAsync(boatClassId)).Any(h => h.Id == handicapId))
+        {
+            return NotFound();
+        }
         await _handicapService.DeleteClassHandicapAsync(handicapId);
         return RedirectToAction("Edit", new { clubInitials, id = boatClassId });
     }

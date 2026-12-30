@@ -1,6 +1,12 @@
 @using Microsoft.AspNetCore.Routing
+@using SailScores.Web.Framing
+@inject SailScores.Web.Services.Interfaces.ISystemAlertService SystemAlertService
+@{
+    // The error page, inside a club's website: no navbar, alerts or footer.
+    bool embed = EmbedMode.IsActive(Context);
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="@(embed ? "embed-mode" : null)">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
@@ -70,6 +76,12 @@
         bool isPricing = controller?.Equals("Supporter", StringComparison.OrdinalIgnoreCase) == true && action?.Equals("Index", StringComparison.OrdinalIgnoreCase) == true;
         bool isTryItOut = controller?.Equals("ClubRequest", StringComparison.OrdinalIgnoreCase) == true && action?.Equals("Index", StringComparison.OrdinalIgnoreCase) == true;
     }
+    @if (embed)
+    {
+        <partial name="_EmbedHeader" />
+    }
+    else
+    {
     <header class="bg-dark">
         <div class="container-lg py-0">
             <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
@@ -100,14 +112,16 @@
         </div>
     </header>
 
-    @inject SailScores.Web.Services.Interfaces.ISystemAlertService SystemAlertService
     @await Html.PartialAsync("_SystemAlerts", await SystemAlertService.GetActiveAlertsAsync())
+    }
 
-    <div class="container-lg body-content">
+    <div class="@(embed ? "container-fluid" : "container-lg") body-content">
         <main class="col-12 bd-content" role="main">
             <partial name="_NewExternalAccountNotice" />
             @RenderBody()
         </main>
+        @if (!embed)
+        {
         <hr />
         <footer>
             <div class="row">
@@ -123,6 +137,7 @@
                 </div>
             </div>
         </footer>
+        }
     </div>
     <environment>
         <script src="https://code.jquery.com/jquery-3.8.0.min.js" integrity="sha256-Qsm+tn0R947bY3ltDZv7B00PwaILR61y/Lf7Dz3Gpv4=" crossorigin="anonymous"></script>
@@ -132,6 +147,10 @@
     </environment>
 
     @RenderSection("Scripts", required: false)
+    @if (embed)
+    {
+        <script src="~/js/embed.min.js" asp-append-version="true"></script>
+    }
     <partial name="_EnvironmentBadge" />
 </body>
 </html>

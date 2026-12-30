@@ -101,7 +101,7 @@ public class PermissionLevelsTests
         await page.GotoAsync(UrlCombine(configuration.BaseUrl, configuration.TestClubInitials + "/Admin"));
         
         // Expand the Series section
-        await page.Locator("button:has-text('Series')").ClickAsync();
+        await page.Locator("#tab-series").ClickAsync();
         
         // Series Scorekeeper SHOULD see 'New Series' button
         await Assertions.Expect(page.Locator("a:has-text('New Series')")).ToBeVisibleAsync();

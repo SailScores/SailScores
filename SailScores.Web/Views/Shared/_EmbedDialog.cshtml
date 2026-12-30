@@ -1,0 +1,78 @@
+@using Microsoft.Extensions.Localization
+@using SailScores.Web.Resources
+@using SailScores.Web.Models.SailScores
+@inject IStringLocalizer<SharedResource> localizer
+@model EmbedDialogViewModel
+@* Opened from the Share menu. Scripts/embedDialog.ts writes the code and loads the preview;
+   Scripts/copyButton.ts copies it. *@
+<div class="modal fade" id="@EmbedDialogViewModel.Id" tabindex="-1" aria-labelledby="embed-dialog-title" aria-hidden="true"
+     data-embed-base="@Model.BaseUrl"
+     data-embed-page="@Model.PageUrl"
+     data-embed-page-title="@Model.PageTitle"
+     data-embed-list="@Model.SeriesListUrl"
+     data-embed-list-title="@Model.SeriesListTitle">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="embed-dialog-title">@localizer["Embed on a website"]</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@localizer["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3 mb-3">
+                    @if (!String.IsNullOrEmpty(Model.SeriesListUrl))
+                    {
+                    <div class="col-sm-6">
+                        <label class="form-label" for="embed-show">@localizer["Show"]</label>
+                        <select class="form-select" id="embed-show">
+                            <option value="page" selected>@localizer["This series"]</option>
+                            <option value="list">@localizer["Current season's series"]</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6 d-none" data-embed-list-option>
+                        <label class="form-label" for="embed-fleet">@localizer["Fleet"]</label>
+                        <select class="form-select" id="embed-fleet">
+                            <option value="">@localizer["All fleets"]</option>
+                            @foreach (var fleet in Model.Fleets ?? new List<FleetSummary>())
+                            {
+                                <option value="@fleet.ShortName" selected="@(fleet.Id == Model.SelectedFleetId)">@fleet.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-6 d-none" data-embed-list-option>
+                        <label class="form-label" for="embed-filter">@localizer["Series"]</label>
+                        <select class="form-select" id="embed-filter">
+                            <option value="top">@localizer["Top series"]</option>
+                            <option value="summary">@localizer["Summary series"]</option>
+                            <option value="noregattas">@localizer["All except regattas"]</option>
+                            <option value="" selected>@localizer["All series"]</option>
+                        </select>
+                    </div>
+                    }
+                    <div class="col-sm-6">
+                        <label class="form-label" for="embed-colors">@localizer["Colors"]</label>
+                        <select class="form-select" id="embed-colors">
+                            <option value="light" selected>@localizer["Light"]</option>
+                            <option value="dark">@localizer["Dark"]</option>
+                            <option value="light dark">@localizer["Match visitor's setting"]</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="embed-height">@localizer["Starting height (pixels)"]</label>
+                        <input type="number" class="form-control" id="embed-height" value="600" min="200" max="5000" step="50"
+                               aria-describedby="embed-height-help" />
+                        <div class="form-text" id="embed-height-help">@localizer["Then grows to fit the results."]</div>
+                    </div>
+                </div>
+                <label class="form-label" for="embed-code">@localizer["Paste this code into your page"]</label>
+                <textarea class="form-control font-monospace small mb-2" id="embed-code" rows="4" readonly spellcheck="false"></textarea>
+                <button type="button" class="btn btn-primary mb-2" data-copy-target="#embed-code">@localizer["Copy code"]</button>
+                <div class="form-text mt-0 mb-3">
+                    @localizer["Results fill the width your page gives them."]
+                    <a asp-page="/Help/FAQ" asp-fragment="wide-results" target="_blank" rel="noopener">@localizer["Tips for wide results"]</a>
+                </div>
+                <h3 class="h6">@localizer["Preview"]</h3>
+                <iframe class="embed-preview border rounded w-100" title="@localizer["Preview"]" data-embed-preview></iframe>
+            </div>
+        </div>
+    </div>
+</div>

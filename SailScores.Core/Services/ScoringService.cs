@@ -410,6 +410,11 @@ namespace SailScores.Core.Services
                 dbObject = new Db.ScoringSystem { Id = scoringSystem.Id };
                 _dbContext.ScoringSystems.Add(dbObject);
             }
+            else
+            {
+                // Also keeps a club from saving over a shared system, which has no club.
+                OtherClubGuard.EnsureSameClub(dbObject.ClubId, scoringSystem.ClubId, "scoring system");
+            }
             // Only scalar fields are copied. The context may already be tracking this
             // system's parent and score codes (e.g. after GetScoringSystemsAsync), and
             // overwriting those navigations would clear ParentSystemId and delete the codes.
@@ -459,6 +464,10 @@ namespace SailScores.Core.Services
                     .SingleAsync()
                     .ConfigureAwait(false);
                 scoringSystemId = dbObject.ScoringSystemId;
+                if (scoringSystemId != scoreCode.ScoringSystemId)
+                {
+                    throw new UnauthorizedAccessException("The score code isn't the scoring system's.");
+                }
                 scoreCode.CopyTo(dbObject);
             }
             else
@@ -752,6 +761,10 @@ namespace SailScores.Core.Services
             }
             else
             {
+                if (dbGroup.ScoringSystemId != group.ScoringSystemId)
+                {
+                    throw new UnauthorizedAccessException("The score code group isn't the scoring system's.");
+                }
                 // Update existing group
                 dbGroup.Name = group.Name;
                 dbGroup.LimitationType = (int)group.LimitationType;

@@ -43,6 +43,9 @@
     "./Scripts/raceSetAdd.ts",
     "./Scripts/copyButton.ts",
     "./Scripts/seriesShare.ts",
+    "./Scripts/embed.ts",
+    "./Scripts/embedHost.ts",
+    "./Scripts/embedDialog.ts",
     "./Scripts/teamRaceFilterPage.ts",
     "./Scripts/styleGuide.ts"
   ],

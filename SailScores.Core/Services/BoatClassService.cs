@@ -141,6 +141,7 @@ namespace SailScores.Core.Services
             var existingClass = await _dbContext.BoatClasses
                 .SingleAsync(c => c.Id == boatClass.Id)
                 .ConfigureAwait(false);
+            OtherClubGuard.EnsureSameClub(existingClass.ClubId, boatClass.ClubId, "class");
 
             existingClass.Name = boatClass.Name;
             existingClass.Description = boatClass.Description;

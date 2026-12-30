@@ -39,7 +39,7 @@ namespace SailScores.Core.Model
         // Linear High Point: points lost per place after first (defaults to 1).
         public int? LinearPointStep { get; set; }
 
-        // Linear High Point: when true, subtract one point for each starter below five.
+        // VARC Linear High Point: when true, subtract one point for each starter below five.
         public bool? ReduceForSmallFleets { get; set; }
 
         // Linear High Point: a race needs this many starters to count.
