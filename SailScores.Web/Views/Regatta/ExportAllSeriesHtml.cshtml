@@ -1,4 +1,5 @@
 @using SailScores.Api.Enumerations
+@using SailScores.Core.FlatModel
 @using SailScores.Core.Model
 @using SailScores.Core.Scoring
 @using SailScores.Core.Services
@@ -49,36 +50,14 @@
             <hr />
             @if (Model.Series != null && Model.Series.Any())
             {
-                Series firstSeriesWithResults = null;
-                var mergedScoreCodes = new Dictionary<string, ScoreCodeSummary>();
-                var allScoringSystemNames = new HashSet<string>();
+                // Results that show their races, for the code glossaries at the bottom.
+                var resultsWithCodes = new List<FlatResults>();
 
                 @foreach (var series in Model.Series.OrderBy(s => s.FleetId))
                 {
                     var results = series.FlatResults;
                     if (results != null && results.Races.Any())
                     {
-                        if (firstSeriesWithResults == null)
-                        {
-                            firstSeriesWithResults = series;
-                        }
-
-                        // Collect all score codes from all series
-                        if (results.ScoreCodesUsed != null)
-                        {
-                            foreach (var code in results.ScoreCodesUsed)
-                            {
-                                if (!mergedScoreCodes.ContainsKey(code.Key))
-                                {
-                                    mergedScoreCodes[code.Key] = code.Value;
-                                }
-                            }
-                            if (!String.IsNullOrWhiteSpace(results.ScoringSystemName))
-                            {
-                                allScoringSystemNames.Add(results.ScoringSystemName);
-                            }
-                        }
-
                         var raceLabel = results.NumberOfSailedRaces == 1 ? localizer["race sailed"] : localizer["races sailed"];
                                                 var competitorLabel = results.Competitors.Count() == 1 ? localizer["competitor"] : localizer["competitors"];
 
@@ -103,6 +82,10 @@
                                 UpdatedDate = series.UpdatedDate,
                                 DefaultDateFormat = ViewData["DefaultDateFormat"]?.ToString()
                             }.WithTemplate(resolvedTemplate);
+                        if (tableModel.ShowRaceColumns)
+                        {
+                            resultsWithCodes.Add(results);
+                        }
                         <div class="row mt-4">
                             <div class="col-12">
                                 <h2>@series.Name</h2>
@@ -128,32 +111,11 @@
                     }
                 }
 
-                @if (firstSeriesWithResults != null && mergedScoreCodes.Count > 0)
+                @foreach (var system in resultsWithCodes.GroupBy(r => r.ScoringSystemName))
                 {
-                    <div class="container">
-                        Scored using @String.Join(", ", allScoringSystemNames)
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Code</th>
-                                    <th scope="col">Description</th>
-                                    <th scope="col">Value</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var code in mergedScoreCodes.OrderBy(c => c.Key))
-                                {
-                                    <tr>
-                                        <th scope="row">@code.Key</th>
-                                        <td>@code.Value.DisplayDescription()</td>
-                                        <td>@code.Value.Formula</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                    <br />
+                    @await Html.PartialAsync("_CodeGlossary", system)
                 }
+                <br />
             }
             else
             {

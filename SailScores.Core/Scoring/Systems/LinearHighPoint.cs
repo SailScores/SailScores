@@ -1,3 +1,4 @@
+using System;
 using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring.Adjustments;
@@ -10,15 +11,16 @@ using SailScores.Core.Scoring.Totals;
 
 namespace SailScores.Core.Scoring.Systems;
 
-// Linear High Point: first scores 100, later places lose the configured step. Optional
-// small-fleet reductions and minimum-starter eligibility apply to event-series mode.
+// Linear High Point: first scores 100, later places lose the configured step. The optional
+// minimum-starter eligibility and VARC's small-fleet reduction apply to event-series mode.
 // FIN+, CTS+, STR+ and SER+ score the points for a place behind the last of the boats counted.
 public static class LinearHighPoint
 {
     // The general system always scores events.
     public static ScoringRecipe Create(ScoringSystem system) => CreateEventSeries(system);
 
-    // VARC's system can also score Boat of the Year from division championships.
+    // VARC's system can also reduce scores for small fleets, and score Boat of the Year from
+    // division championships.
     public static ScoringRecipe Varc(ScoringSystem system) =>
         IsBoatOfTheYear(system) ? CreateBoatOfTheYear(system) : CreateEventSeries(system);
 
@@ -29,6 +31,14 @@ public static class LinearHighPoint
     public static bool IsBoatOfTheYear(ScoringSystem system) =>
         system?.CalculatorType == ScoringCalculatorType.VarcLinearHighPoint
         && system.EffectiveSettings?.NormalizeDivisionChampionships == true;
+
+    // Only VARC Linear High Point reads "Reduce small-fleet scores": a point for each starter
+    // below five (VARC NOR 10.1.6.2). General systems may still have the setting stored.
+    public static int SmallFleetReduction(ScoringSystem system, int starters) =>
+        system?.CalculatorType == ScoringCalculatorType.VarcLinearHighPoint
+        && system.EffectiveSettings?.ReduceForSmallFleets == true
+            ? Math.Max(0, 5 - starters)
+            : 0;
 
     private static FormulaSet FormulasFor(ScoringSystem system) =>
         FormulaSet.LinearHighPoint(system?.EffectiveSettings?.LinearPointStep ?? 1);

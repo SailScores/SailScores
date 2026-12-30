@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SailScores.Core.Model;
 using SailScores.Api.Dtos;
 using SailScores.Core.Mapping;
+using SailScores.Identity.Entities;
+using SailScores.Web.Extensions;
 using IAuthorizationService = SailScores.Web.Services.Interfaces.IAuthorizationService;
 
 namespace SailScores.Web.Areas.Api.Controllers
@@ -15,13 +18,16 @@ namespace SailScores.Web.Areas.Api.Controllers
     {
         private readonly CoreServices.ICompetitorService _service;
         private readonly IAuthorizationService _authService;
+        private readonly UserManager<ApplicationUser> _userManager;
 
         public CompetitorsController(
             CoreServices.ICompetitorService service,
-            IAuthorizationService authService)
+            IAuthorizationService authService,
+            UserManager<ApplicationUser> userManager)
         {
             _service = service;
             _authService = authService;
+            _userManager = userManager;
         }
 
         [AllowAnonymous]
@@ -51,7 +57,14 @@ namespace SailScores.Web.Areas.Api.Controllers
             {
                 return Unauthorized();
             }
-            await _service.SaveAsync(competitor);
+            try
+            {
+                await _service.SaveAsync(competitor, await GetUserNameAsync());
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized();
+            }
 
             var savedCompetitor =
                 (await _service.GetCompetitorsAsync(competitor.ClubId, null, true))
@@ -71,9 +84,18 @@ namespace SailScores.Web.Areas.Api.Controllers
             }
             Competitor comp = value.ToModel();
             comp.Id = id;
-            await _service.SaveAsync(comp);
+            try
+            {
+                await _service.SaveAsync(comp, await GetUserNameAsync());
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Unauthorized();
+            }
             return Ok();
         }
 
+        private Task<string> GetUserNameAsync()
+            => _userManager.GetDisplayNameAsync(User, _authService.GetUserEmailOrName(User));
     }
 }

@@ -58,6 +58,162 @@ public class SeriesServiceFleetFilteringTests
         );
     }
 
+    // The fleet of a race that boats from several fleets sail together.
+    private Database.Entities.Fleet AddOpenFleet()
+    {
+        var fleet = new Database.Entities.Fleet
+        {
+            Id = Guid.NewGuid(),
+            Name = "Open Fleet",
+            FleetType = Api.Enumerations.FleetType.AllBoatsInClub,
+            ClubId = _clubId
+        };
+        _context.Fleets.Add(fleet);
+        return fleet;
+    }
+
+    private Database.Entities.Competitor AddCompetitor(string name, params Database.Entities.Fleet[] fleets)
+    {
+        var competitor = new Database.Entities.Competitor
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            ClubId = _clubId,
+            BoatClassId = _boatClassId,
+            IsActive = false,
+            CompetitorFleets = fleets
+                .Select(f => new Database.Entities.CompetitorFleet { FleetId = f.Id })
+                .ToList()
+        };
+        _context.Competitors.Add(competitor);
+        return competitor;
+    }
+
+    private Database.Entities.Fleet AddFleet(Api.Enumerations.FleetType type)
+    {
+        var fleet = new Database.Entities.Fleet
+        {
+            Id = Guid.NewGuid(),
+            Name = "2019 Regatta",
+            FleetType = type,
+            ClubId = _clubId,
+            IsActive = false
+        };
+        _context.Fleets.Add(fleet);
+        return fleet;
+    }
+
+    private Database.Entities.Race AddRace(Database.Entities.Fleet fleet, params Database.Entities.Score[] scores)
+    {
+        var race = new Database.Entities.Race
+        {
+            Id = Guid.NewGuid(),
+            Date = _season.Start.AddDays(1),
+            ClubId = _clubId,
+            Fleet = fleet,
+            Scores = scores.ToList()
+        };
+        _context.Races.Add(race);
+        return race;
+    }
+
+    private async Task<Database.Entities.Series> AddSeriesAsync(
+        string name, Guid fleetId, params Database.Entities.Race[] races)
+    {
+        var series = new Database.Entities.Series
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            UrlName = name,
+            ClubId = _clubId,
+            Season = _season,
+            Type = Database.Entities.SeriesType.Standard,
+            FleetId = fleetId,
+            ScoringSystemId = CreateAppendixAScoringSystem().Id,
+            RaceSeries = races.Select(r => new Database.Entities.SeriesRace { RaceId = r.Id }).ToList()
+        };
+        _context.Series.Add(series);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return series;
+    }
+
+    private async Task<Dictionary<Guid, decimal?>> ScoreAsync(Guid seriesId)
+    {
+        await _service.UpdateSeriesResults(seriesId, "test");
+        var result = await _service.GetOneSeriesAsync(seriesId);
+        return result.FlatResults.CalculatedScores.ToDictionary(s => s.CompetitorId, s => s.TotalScore);
+    }
+
+    // SelectedClasses: the fleet has no classes, as if every boat had changed class.
+    [Theory]
+    [InlineData(Api.Enumerations.FleetType.SelectedBoats)]
+    [InlineData(Api.Enumerations.FleetType.SelectedClasses)]
+    public async Task UpdateSeriesResults_BoatThatLeftTheFleet_StaysInItsOwnRaces(Api.Enumerations.FleetType type)
+    {
+        var fleet = AddFleet(type);
+        var left = AddCompetitor("Left the fleet");
+        var member = AddCompetitor("Member", fleet);
+        var race = AddRace(fleet,
+            new Database.Entities.Score { CompetitorId = left.Id, Place = 1 },
+            new Database.Entities.Score { CompetitorId = member.Id, Place = 2 });
+        var series = await AddSeriesAsync("regatta", fleet.Id, race);
+
+        var totals = await ScoreAsync(series.Id);
+
+        Assert.Equal(2, totals.Count);
+        Assert.Equal(1m, totals[left.Id]);
+        Assert.Equal(2m, totals[member.Id]);
+    }
+
+    // RRS A5.2: a boat scored only DNC is still an entrant, so DNC and OCS score the three
+    // boats entered + 1.
+    [Fact]
+    public async Task UpdateSeriesResults_BoatThatLeftTheFleetOnlyDnc_CountsAsAnEntrant()
+    {
+        var fleet = AddFleet(Api.Enumerations.FleetType.SelectedBoats);
+        var member = AddCompetitor("Member", fleet);
+        var overEarly = AddCompetitor("Over early", fleet);
+        var absent = AddCompetitor("Left the fleet, never sailed");
+        var race = AddRace(fleet,
+            new Database.Entities.Score { CompetitorId = member.Id, Place = 1 },
+            new Database.Entities.Score { CompetitorId = overEarly.Id, Code = "OCS" },
+            new Database.Entities.Score { CompetitorId = absent.Id, Code = "DNC" });
+        var series = await AddSeriesAsync("regatta", fleet.Id, race);
+
+        var totals = await ScoreAsync(series.Id);
+
+        Assert.Equal(3, totals.Count);
+        Assert.Equal(4m, totals[absent.Id]);
+        Assert.Equal(4m, totals[overEarly.Id]);
+    }
+
+    // The boat stays in a summary for the same fleet that scores each child series as a race.
+    [Fact]
+    public async Task UpdateSeriesResults_SummaryForSameFleet_KeepsBoatThatLeftTheFleet()
+    {
+        var fleet = AddFleet(Api.Enumerations.FleetType.SelectedBoats);
+        var left = AddCompetitor("Left the fleet");
+        var member = AddCompetitor("Member", fleet);
+        var race = AddRace(fleet,
+            new Database.Entities.Score { CompetitorId = left.Id, Place = 1 },
+            new Database.Entities.Score { CompetitorId = member.Id, Place = 2 });
+        var child = await AddSeriesAsync("child", fleet.Id, race);
+        await ScoreAsync(child.Id);
+        var summary = await AddSeriesAsync("summary", fleet.Id);
+        summary.Type = Database.Entities.SeriesType.Summary;
+        summary.SummaryRollupMode = Api.Enumerations.SummaryRollupMode.ChildRankAsRace;
+        summary.ChildLinks = new List<Database.Entities.SeriesToSeriesLink>
+        {
+            new Database.Entities.SeriesToSeriesLink { ParentSeriesId = summary.Id, ChildSeriesId = child.Id }
+        };
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var totals = await ScoreAsync(summary.Id);
+
+        Assert.Contains(left.Id, totals.Keys);
+        Assert.Contains(member.Id, totals.Keys);
+    }
+
     private Database.Entities.ScoringSystem CreateAppendixAScoringSystem()
     {
         var system = new Database.Entities.ScoringSystem
@@ -381,7 +537,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Mixed Fleet Race",
             Date = _season.Start.AddDays(1),
             ClubId = _clubId,
-            Fleet = fleetA, // Race is associated with Fleet A
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = compA1.Id, Place = 1 },
@@ -500,7 +656,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Mixed Fleet Race",
             Date = _season.Start.AddDays(1),
             ClubId = _clubId,
-            Fleet = fleetA,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = compA1.Id, Place = 1 },
@@ -621,7 +777,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Race with DNC",
             Date = _season.Start.AddDays(1),
             ClubId = _clubId,
-            Fleet = fleetA,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = compA1.Id, Place = 1 },
@@ -920,7 +1076,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Mixed Fleet Race",
             Date = _season.Start.AddDays(1),
             ClubId = _clubId,
-            Fleet = fleetA,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = compA1.Id, Place = 1 },
@@ -1099,7 +1255,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Mixed Fleet Race",
             Date = _season.Start.AddDays(1),
             ClubId = _clubId,
-            Fleet = fleetA,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = compA1.Id, Place = 1 },
@@ -1337,7 +1493,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Mixed Class Race",
             Date = _season.Start.AddDays(1),
             ClubId = _clubId,
-            Fleet = classFleet,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = comp1Class1.Id, Place = 1 },
@@ -2031,7 +2187,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Race 1",
             Date = season.Start.AddDays(1),
             ClubId = clubId,
-            Fleet = fleet1,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = comp1.Id, Place = 1 },
@@ -2182,7 +2338,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Race 1",
             Date = season.Start.AddDays(1),
             ClubId = clubId,
-            Fleet = fleet1,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = comp1.Id, Place = 1 },
@@ -2335,7 +2491,7 @@ public class SeriesServiceFleetFilteringTests
             Name = "Race 1",
             Date = season.Start.AddDays(1),
             ClubId = clubId,
-            Fleet = fleet1,
+            Fleet = AddOpenFleet(),
             Scores = new List<Database.Entities.Score>
             {
                 new Database.Entities.Score { CompetitorId = comp1.Id, Place = 1 },

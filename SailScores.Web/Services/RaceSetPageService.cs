@@ -480,18 +480,7 @@ public partial class RaceSetPageService : IRaceSetPageService
             displayTitle = ShrsEvent.Title(await _raceSetService.GetRaceSetsAsync(series.Id), raceSet,
                 registration.RaceSetLabel ?? DefaultRaceSetLabel);
         }
-        // A boat with no result in any heat is scored DNC in the lowest heat (HMS 3.4, SHRS):
-        // shown there, once a heat has results.
-        var recorded = heats.SelectMany(h => h.Scores ?? []).Select(s => s.CompetitorId).ToHashSet();
-        var lowestHeat = heats.Any(h => h.Scores?.Count > 0)
-            ? heats.LastOrDefault(h => h.State != Api.Enumerations.RaceState.Abandoned)
-            : null;
-        var unrecorded = lowestHeat == null
-            ? []
-            : scored.Where(kv => !recorded.Contains(kv.Key))
-                .Select(kv => Unrecorded(kv.Key, kv.Value, competitors))
-                .OrderBy(r => r.SailNumber, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+        var (lowestHeat, unrecorded) = UnrecordedBoats(heats, scored, competitors);
         return new RaceSetDetailsViewModel
         {
             DisplayTitle = displayTitle,
@@ -505,9 +494,7 @@ public partial class RaceSetPageService : IRaceSetPageService
             Number = raceSet.Number,
             HeatScoring = raceSet.Settings?.HeatScoring ?? RaceSetSettings.DefaultHeatScoring(raceSet.Number),
             Date = heats.Select(h => h.Date).Where(d => d.HasValue).DefaultIfEmpty().Min(),
-            // Once every heat that isn't abandoned has results, and some are still Preliminary.
-            CanMakeFinal = heats.Any(h => h.State == Api.Enumerations.RaceState.Preliminary)
-                && heats.All(h => h.State == Api.Enumerations.RaceState.Abandoned || h.Scores?.Count > 0),
+            CanMakeFinal = CanMakeFinal(heats),
             Heats = heats.Select((heat, index) =>
             {
                 var inHigherHeats = isShrs ? [] : heats.Take(index)
@@ -529,6 +516,31 @@ public partial class RaceSetPageService : IRaceSetPageService
                 };
             }).ToList()
         };
+    }
+
+    // Once every heat that isn't abandoned has results, and some are still Preliminary.
+    private static bool CanMakeFinal(List<Race> heats) =>
+        heats.Any(h => h.State == Api.Enumerations.RaceState.Preliminary)
+        && heats.All(h => h.State == Api.Enumerations.RaceState.Abandoned || h.Scores?.Count > 0);
+
+    // A boat with no result in any heat is scored DNC in the lowest heat (HMS 3.4, SHRS):
+    // shown there, once a heat has results. No heat and no boats before that.
+    private static (Race LowestHeat, List<RaceSetDetailsResultViewModel> Boats) UnrecordedBoats(List<Race> heats,
+        Dictionary<Guid, Core.FlatModel.FlatCalculatedScore> scored, Dictionary<Guid, Competitor> competitors)
+    {
+        var lowestHeat = heats.Any(h => h.Scores?.Count > 0)
+            ? heats.LastOrDefault(h => h.State != Api.Enumerations.RaceState.Abandoned)
+            : null;
+        if (lowestHeat == null)
+        {
+            return (null, []);
+        }
+        var recorded = heats.SelectMany(h => h.Scores ?? []).Select(s => s.CompetitorId).ToHashSet();
+        var boats = scored.Where(kv => !recorded.Contains(kv.Key))
+            .Select(kv => Unrecorded(kv.Key, kv.Value, competitors))
+            .OrderBy(r => r.SailNumber, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return (lowestHeat, boats);
     }
 
     // A boat with no result in the race, as scored: DNC (or the system's default code).

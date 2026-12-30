@@ -46,6 +46,9 @@ namespace SailScores.Core.Services
             Guid? raceId = null,
             int? order = null);
         Task<Season> GetMostRecentRaceSeasonAsync(Guid clubId);
+        // The season of the last race sailed. Unlike GetMostRecentRaceSeasonAsync, races scheduled
+        // for a coming season don't count, unless the club has never raced.
+        Task<Season> GetMostRecentRacedSeasonAsync(Guid clubId);
         Task<bool> HasRacesAsync(Guid clubId);
         Task<IList<Guid>> GetStatsExcludedRaces(Guid clubId, Guid seasonId);
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +12,7 @@ using SailScores.Api.Enumerations;
 using SailScores.Core.Model;
 using SailScores.Core.Services;
 using SailScores.Identity.Entities;
+using SailScores.Web.Framing;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services.Interfaces;
@@ -72,6 +74,7 @@ public class CompetitorController : Controller
     }
 
     [AllowAnonymous]
+    [AllowFraming]
     // GET: Competitor
     public async Task<ActionResult> Index(
         string clubInitials,
@@ -109,7 +112,8 @@ public class CompetitorController : Controller
     }
 
     [AllowAnonymous]
-    [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+    [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { EmbedMode.QueryKey })]
+    [AllowFraming]
     // {clubInitials}/Competitor/{urlName}
     public async Task<ActionResult> Details(string clubInitials, string urlName)
     {
@@ -144,6 +148,7 @@ public class CompetitorController : Controller
 
     [AllowAnonymous]
     [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "competitorId", "seasonName" })]
+    [EnableCors(EmbedMode.DataCorsPolicy)]
     public async Task<JsonResult> Chart(
         Guid competitorId,
         string seasonName)
@@ -160,6 +165,7 @@ public class CompetitorController : Controller
 
     [AllowAnonymous]
     [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "competitorId", "seasonName" })]
+    [EnableCors(EmbedMode.DataCorsPolicy)]
     public async Task<JsonResult> HandicapChart(
         Guid competitorId,
         string seasonName)
@@ -176,6 +182,7 @@ public class CompetitorController : Controller
 
     [AllowAnonymous]
     [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Any, VaryByQueryKeys = new[] { "competitorId", "seasonName", "groupByDirection" })]
+    [EnableCors(EmbedMode.DataCorsPolicy)]
     public async Task<JsonResult> WindStats(
         Guid competitorId,
         string seasonName = null,
@@ -450,11 +457,15 @@ public class CompetitorController : Controller
     [ValidateAntiForgeryToken]
     [Authorize(Policy = AuthorizationPolicies.RaceScorekeeper)]
     public async Task<ActionResult> Edit(
+        string clubInitials,
         Guid id,
         CompetitorWithOptionsViewModel competitor,
         string returnUrl = null)
     {
         ViewData["ReturnUrl"] = returnUrl;
+
+        // The policy only covers the club in the URL, so don't trust the form's.
+        competitor.ClubId = await _clubService.GetClubId(clubInitials);
 
         try
         {
@@ -554,8 +565,14 @@ public class CompetitorController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveNote(CompetitorWithOptionsViewModel model)
+    [Authorize(Policy = AuthorizationPolicies.RaceScorekeeper)]
+    public async Task<IActionResult> SaveNote(string clubInitials, CompetitorWithOptionsViewModel model)
     {
+        if ((await _competitorService.GetCompetitorAsync(model.Id))?.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
+
         if (string.IsNullOrWhiteSpace(model.NewNote))
         {
             ModelState.AddModelError("NewNote", "Note cannot be empty.");
@@ -912,6 +929,10 @@ public class CompetitorController : Controller
     public async Task<ActionResult> AddHandicap(string clubInitials, CompetitorHandicapViewModel model)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
+        if ((await _competitorService.GetCompetitorAsync(model.CompetitorId))?.ClubId != clubId)
+        {
+            return Unauthorized();
+        }
         if (!ModelState.IsValid)
         {
             model.ClubInitials = clubInitials;
@@ -939,6 +960,10 @@ public class CompetitorController : Controller
         try
         {
             await _handicapService.SaveCompetitorHandicapAsync(handicap);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
         }
         catch (Exception ex)
         {
@@ -995,6 +1020,10 @@ public class CompetitorController : Controller
     public async Task<ActionResult> EditHandicapEntry(string clubInitials, CompetitorHandicapViewModel model)
     {
         var clubId = await _clubService.GetClubId(clubInitials);
+        if ((await _competitorService.GetCompetitorAsync(model.CompetitorId))?.ClubId != clubId)
+        {
+            return Unauthorized();
+        }
         if (!ModelState.IsValid)
         {
             model.ClubInitials = clubInitials;
@@ -1023,6 +1052,10 @@ public class CompetitorController : Controller
         {
             await _handicapService.SaveCompetitorHandicapAsync(handicap);
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
         catch (Exception ex)
         {
             ModelState.AddModelError(string.Empty, ex.Message);
@@ -1045,6 +1078,14 @@ public class CompetitorController : Controller
     [Authorize(Policy = AuthorizationPolicies.RaceScorekeeper)]
     public async Task<ActionResult> DeleteHandicap(string clubInitials, Guid handicapId, Guid competitorId)
     {
+        if ((await _competitorService.GetCompetitorAsync(competitorId))?.ClubId != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
+        if (!(await _handicapService.GetCompetitorHandicapsAsync(competitorId)).Any(h => h.Id == handicapId))
+        {
+            return NotFound();
+        }
         try
         {
             await _handicapService.DeleteCompetitorHandicapAsync(handicapId);

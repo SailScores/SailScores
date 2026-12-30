@@ -2,15 +2,21 @@
 @using Microsoft.AspNetCore.Routing
 @using SailScores.Web.Resources
 @using System.Globalization;
+@using SailScores.Web.Framing
 
 @inject IStringLocalizer<SharedResource> localizer
 @inject SailScores.Web.Services.Interfaces.IAuthorizationService AuthService
 @inject SailScores.Web.Services.Interfaces.IClubService ClubService
 @inject SailScores.Web.Services.Interfaces.IRegattaService RegattaService
 @inject AppSettingsService SettingsService
+@inject SailScores.Web.Services.Interfaces.ISystemAlertService SystemAlertService
 
 @{
+    // Shown inside a club's website: no navbar, alerts or footer.
+    bool embed = EmbedMode.IsActive(Context);
     bool wideLayout = ((bool?)ViewData["WideLayout"]) ?? false;
+    // In an embed, the club's page sets the width.
+    var bodyContainer = wideLayout || embed ? "container-fluid" : "container-lg";
     var clubInitials = Context.GetRouteData().Values["ClubInitials"]?.ToString()?.ToUpperInvariant();
     var controller = Context.GetRouteData().Values["controller"]?.ToString();
     var action = Context.GetRouteData().Values["action"]?.ToString();
@@ -30,14 +36,14 @@
     
     // Check if club has regattas (only if user cannot edit, to avoid unnecessary query for scorekeepers)
     bool hasRegattas = false;
-    if (!canEdit)
+    if (!canEdit && !embed)
     {
         hasRegattas = await RegattaService.ClubHasRegattasAsync(clubInitials);
     }
 }
 <!DOCTYPE html>
 <html lang="@CultureInfo.CurrentCulture.TwoLetterISOLanguageName" 
-      prefix="og: https://ogp.me/ns/website#">
+      prefix="og: https://ogp.me/ns/website#" class="@(embed ? "embed-mode" : null)">
 <head>
     <meta charset="utf-8" />
     <meta name="google" content="notranslate" />
@@ -66,8 +72,14 @@
     @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
     @inject AppSettingsService SettingsService
     <base href="@settingsService.GetPreferredUri(HttpContextAccessor.HttpContext.Request)" />
-    @{ var thisPageUri = settingsService.GetPreferredUri(HttpContextAccessor.HttpContext.Request); }
+    @{ var thisPageUri = EmbedMode.RemoveFrom(settingsService.GetPreferredUri(HttpContextAccessor.HttpContext.Request)); }
     <link rel="canonical" href="@thisPageUri" />
+    @{ var oEmbedUri = OEmbed.GetDiscoveryUri(Context, settingsService, (string)ViewData["Title"]); }
+    @if (oEmbedUri != null)
+    {
+        @* Lets a link pasted into WordPress become an embed. *@
+        <link rel="alternate" type="@OEmbed.ContentType" href="@oEmbedUri" />
+    }
     
     @if (!String.IsNullOrWhiteSpace((string)ViewData["ogTitle"])
         && !String.IsNullOrWhiteSpace((String)ViewData["ogDescription"]))
@@ -131,6 +143,12 @@
 
 </head>
 <body>
+@if (embed)
+{
+    <partial name="_EmbedHeader" />
+}
+else
+{
 <header class="bg-dark">
     @if (!wideLayout)
     {
@@ -210,10 +228,10 @@
     }
 </header>
 
-@inject SailScores.Web.Services.Interfaces.ISystemAlertService SystemAlertService
 @await Html.PartialAsync("_SystemAlerts", await SystemAlertService.GetActiveAlertsAsync())
+}
 
-<div class=" @(wideLayout? "container-fluid" : "container-lg") body-content">
+<div class="@bodyContainer body-content">
     @if (User.Identity?.IsAuthenticated == true)
     {
         <partial name="_SavedRaceCodeWarnings" />
@@ -234,15 +252,18 @@
         }
     </div>
 
-    <hr />
+    @if (!embed)
+    {
+        <hr />
 
-    <footer>
-        <div class="row">
-            <div class="col-12 text-sm-end">
-                @await Html.PartialAsync("_LoginPartial")
+        <footer>
+            <div class="row">
+                <div class="col-12 text-sm-end">
+                    @await Html.PartialAsync("_LoginPartial")
+                </div>
             </div>
-        </div>
-    </footer>
+        </footer>
+    }
 </div>
 @if (IsSectionDefined("PreFooter"))
 {
@@ -290,6 +311,10 @@
 
 
 @RenderSection("Scripts", required: false)
+@if (embed)
+{
+    <script src="~/js/embed.min.js" asp-append-version="true"></script>
+}
 <script>
         $( 'select[multiple]' ).select2( {
         theme: 'bootstrap-5',

@@ -23,6 +23,25 @@ html {
     }
 }
 
+/* Pages shown inside a club's website (Framing/EmbedMode): no room kept for the footer or a
+   scrollbar, so the frame can fit the page exactly. */
+.embed-mode {
+    scrollbar-gutter: auto;
+
+    body {
+        // Keeps margins inside the body, whose height the script reports.
+        display: flow-root;
+        margin-bottom: 0;
+        padding-bottom: .5rem;
+    }
+
+    // As wide as a row's negative margins: any less gives the frame a sideways scrollbar.
+    .body-content {
+        padding-left: .75rem;
+        padding-right: .75rem;
+    }
+}
+
 /* Footer header separator */
 .footer-header {
     height: 20px;
@@ -313,4 +332,9 @@ html {
     .series-club-logo {
         max-height: 60px;
     }
+}
+
+/* Preview in the Share menu's embed dialog */
+.embed-preview {
+    height: 320px;
 }

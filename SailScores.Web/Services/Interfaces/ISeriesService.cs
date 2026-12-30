@@ -6,6 +6,20 @@ namespace SailScores.Web.Services.Interfaces;
 public interface ISeriesService
 {
     Task<IEnumerable<SeriesSummary>> GetNonRegattaSeriesSummariesAsync(string clubInitials);
+
+    /// <summary>
+    /// One season's series, recently raced first. The season is a URL name, or "current" (also
+    /// the default) for the season of the club's last race. The fleet is a short name; null for
+    /// all. A season or fleet the club doesn't have gives an empty list.
+    /// </summary>
+    Task<SeriesListViewModel> GetSeasonSeriesListAsync(
+        string clubInitials,
+        string season,
+        string fleet,
+        SeriesListFilter show);
+
+    /// <summary>The fleets to offer for a season's series list.</summary>
+    Task<IList<FleetSummary>> GetFleetsForSeriesListAsync(Guid clubId, Guid? alwaysIncludeFleetId);
     Task<IEnumerable<SeriesSummary>> GetChildSeriesSummariesAsync(
         Guid clubId,
         Guid seasonId,

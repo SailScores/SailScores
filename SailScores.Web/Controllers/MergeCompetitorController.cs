@@ -50,6 +50,12 @@ public class MergeCompetitorController : Controller
         string clubInitials,
         MergeCompetitorViewModel vm)
     {
+        if (vm.TargetCompetitorId.HasValue
+            && (await _competitorService.GetCompetitorAsync(vm.TargetCompetitorId.Value))?.ClubId
+                != await _clubService.GetClubId(clubInitials))
+        {
+            return Unauthorized();
+        }
         vm.SourceCompetitorOptions = await _mergeService.GetSourceOptionsFor(vm.TargetCompetitorId);
         return View("SelectSource", vm);
     }

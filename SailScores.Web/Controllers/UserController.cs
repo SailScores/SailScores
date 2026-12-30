@@ -65,6 +65,7 @@ public class UserController : Controller
                 return View(model);
             }
 
+            model.Id = Guid.Empty;
             model.CreatedBy = await GetUserStringAsync();
             model.Created = DateTime.UtcNow;
             await _permissionService.UpdatePermission(clubId, model);
@@ -81,6 +82,10 @@ public class UserController : Controller
 
     public async Task<ActionResult> Delete(string clubInitials, Guid id)
     {
+        if (!await _permissionService.IsClubPermissionAsync(await _clubService.GetClubId(clubInitials), id))
+        {
+            return NotFound();
+        }
         var user = await _userManager.GetUserAsync(User);
         if (!(await _permissionService.CanDelete(user.Email, id)))
         {
@@ -98,6 +103,10 @@ public class UserController : Controller
         Guid id,
         string returnUrl = null)
     {
+        if (!await _permissionService.IsClubPermissionAsync(await _clubService.GetClubId(clubInitials), id))
+        {
+            return NotFound();
+        }
         try
         {
             await _permissionService.Delete(id);
@@ -115,6 +124,10 @@ public class UserController : Controller
         ViewData["ReturnUrl"] = returnUrl;
         ViewData["ClubInitials"] = clubInitials.ToUpperInvariant();
 
+        if (!await _permissionService.IsClubPermissionAsync(await _clubService.GetClubId(clubInitials), id))
+        {
+            return NotFound();
+        }
         var permission = await _permissionService.GetUserAsync(id);
         if (permission == null)
         {
@@ -130,6 +143,12 @@ public class UserController : Controller
     {
         ViewData["ReturnUrl"] = returnUrl;
         ViewData["ClubInitials"] = clubInitials.ToUpperInvariant();
+
+        if (model.Id != Guid.Empty
+            && !await _permissionService.IsClubPermissionAsync(await _clubService.GetClubId(clubInitials), model.Id))
+        {
+            return NotFound();
+        }
 
         if (!ModelState.IsValid)
         {

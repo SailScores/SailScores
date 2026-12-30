@@ -85,129 +85,129 @@
       "Rank": 4,
       "Name": "CompGC",
       "SailNumber": "2539",
-      "Total": "48",
-      "TotalIncludingDiscards": "48",
-      "Average": "5.3333333333",
-      "PointsEarned": "48",
+      "Total": "46.5",
+      "TotalIncludingDiscards": "46.5",
+      "Average": "5.1666666667",
+      "PointsEarned": "46.5",
       "PointsPossible": "9",
       "ParticipationPercent": "66.6666666667",
       "Columns": {
-        "averageFinish": "5.3333333333",
-        "averageWithPenalties": "5.3333333333",
+        "averageFinish": "5.1666666667",
+        "averageWithPenalties": "5.1666666667",
         "participation": "66.6666666667",
-        "preDiscardTotal": "48"
+        "preDiscardTotal": "46.5"
       },
-      "Scores": "7/1 | 8/1 | 9/1 | 4/1 | 2/1 | 2/1 | DNP 5.3333333333 | DNP 5.3333333333 | DNP 5.3333333333"
+      "Scores": "7/1 | 8:7/1 | 9/1 | 4/1 | 2/1 | 2/1 | DNP 5.1666666667 | DNP 5.1666666667 | DNP 5.1666666667"
     },
     {
       "Rank": 5,
       "Name": "CompFJ",
       "SailNumber": "2511",
-      "Total": "49.4",
-      "TotalIncludingDiscards": "49.4",
-      "Average": "4.6",
-      "PointsEarned": "49.4",
+      "Total": "47.6",
+      "TotalIncludingDiscards": "47.6",
+      "Average": "4.4",
+      "PointsEarned": "47.6",
       "PointsPossible": "9",
       "ParticipationPercent": "55.5555555556",
       "Columns": {
-        "averageFinish": "4.6",
-        "averageWithPenalties": "5.4888888889",
+        "averageFinish": "4.4",
+        "averageWithPenalties": "5.2888888889",
         "participation": "55.5555555556",
         "penalties": "1 x 8",
-        "preDiscardTotal": "49.4"
+        "preDiscardTotal": "47.6"
       },
-      "Scores": "4/1 | 10/1 | DNP 4.6 | 3/1 | 3/1 | 3/1 | DNP 4.6 | DNP 4.6 | DNP 4.6"
+      "Scores": "4/1 | 10:9/1 | DNP 4.4 | 3/1 | 3/1 | 3/1 | DNP 4.4 | DNP 4.4 | DNP 4.4"
     },
     {
       "Rank": 6,
       "Name": "CompMJ",
       "SailNumber": "2161",
-      "Total": "61.7142857143",
-      "TotalIncludingDiscards": "61.7142857143",
-      "Average": "6.8571428571",
-      "PointsEarned": "61.7142857143",
+      "Total": "60.4285714286",
+      "TotalIncludingDiscards": "60.4285714286",
+      "Average": "6.7142857143",
+      "PointsEarned": "60.4285714286",
       "PointsPossible": "9",
       "ParticipationPercent": "77.7777777778",
       "Columns": {
-        "averageFinish": "6.8571428571",
-        "averageWithPenalties": "6.8571428571",
+        "averageFinish": "6.7142857143",
+        "averageWithPenalties": "6.7142857143",
         "participation": "77.7777777778",
-        "preDiscardTotal": "61.7142857143"
+        "preDiscardTotal": "60.4285714286"
       },
-      "Scores": "6/1 | 7/1 | DNP 6.8571428571 | 6/1 | 7/1 | DNP 6.8571428571 | 3/1 | 7/1 | 12/1"
+      "Scores": "6/1 | 7:6/1 | DNP 6.7142857143 | 6/1 | 7/1 | DNP 6.7142857143 | 3/1 | 7/1 | 12/1"
     },
     {
       "Rank": 7,
       "Name": "CompFJ3",
       "SailNumber": "2144",
-      "Total": "79.5",
-      "TotalIncludingDiscards": "79.5",
-      "Average": "8.8333333333",
-      "PointsEarned": "79.5",
+      "Total": "78",
+      "TotalIncludingDiscards": "78",
+      "Average": "8.6666666667",
+      "PointsEarned": "78",
       "PointsPossible": "9",
       "ParticipationPercent": "66.6666666667",
       "Columns": {
-        "averageFinish": "8.8333333333",
-        "averageWithPenalties": "8.8333333333",
+        "averageFinish": "8.6666666667",
+        "averageWithPenalties": "8.6666666667",
         "participation": "66.6666666667",
-        "preDiscardTotal": "79.5"
+        "preDiscardTotal": "78"
       },
-      "Scores": "2/1 | 14/1 | 8/1 | SB 8.8333333333/1 | SB 8.8333333333/1 | SB 8.8333333333/1 | 13/1 | 6/1 | 10/1"
+      "Scores": "2/1 | 14:13/1 | 8/1 | SB 8.6666666667/1 | SB 8.6666666667/1 | SB 8.6666666667/1 | 13/1 | 6/1 | 10/1"
     },
     {
       "Rank": 8,
       "Name": "CompWE",
       "SailNumber": "2652",
-      "Total": "83.6",
-      "TotalIncludingDiscards": "83.6",
-      "Average": "8.4",
-      "PointsEarned": "83.6",
+      "Total": "80",
+      "TotalIncludingDiscards": "80",
+      "Average": "8",
+      "PointsEarned": "80",
       "PointsPossible": "9",
       "ParticipationPercent": "55.5555555556",
       "Columns": {
-        "averageFinish": "8.4",
-        "averageWithPenalties": "9.2888888889",
+        "averageFinish": "8",
+        "averageWithPenalties": "8.8888888889",
         "participation": "55.5555555556",
         "penalties": "1 x 8",
-        "preDiscardTotal": "83.6"
+        "preDiscardTotal": "80"
       },
-      "Scores": "15/1 | 9/1 | DNP 8.4 | DNP 8.4 | DNP 8.4 | DNP 8.4 | 2/1 | 5/1 | 11/1"
+      "Scores": "15:14/1 | 9:8/1 | DNP 8 | DNP 8 | DNP 8 | DNP 8 | 2/1 | 5/1 | 11/1"
     },
     {
       "Rank": 9,
       "Name": "CompAM",
       "SailNumber": "1935",
-      "Total": "85",
-      "TotalIncludingDiscards": "85",
-      "Average": "9.4444444444",
-      "PointsEarned": "85",
+      "Total": "83",
+      "TotalIncludingDiscards": "83",
+      "Average": "9.2222222222",
+      "PointsEarned": "83",
       "PointsPossible": "9",
       "ParticipationPercent": "100",
       "Columns": {
-        "averageFinish": "9.4444444444",
-        "averageWithPenalties": "9.4444444444",
+        "averageFinish": "9.2222222222",
+        "averageWithPenalties": "9.2222222222",
         "participation": "100",
-        "preDiscardTotal": "85"
+        "preDiscardTotal": "83"
       },
-      "Scores": "13/1 | 15/1 | 5/1 | 9/1 | 4/1 | 6/1 | 11/1 | 8/1 | 14/1"
+      "Scores": "13:12/1 | 15:14/1 | 5/1 | 9/1 | 4/1 | 6/1 | 11/1 | 8/1 | 14/1"
     },
     {
       "Rank": 10,
       "Name": "CompOC",
       "SailNumber": "2322",
-      "Total": "87.4285714286",
-      "TotalIncludingDiscards": "87.4285714286",
-      "Average": "9.7142857143",
-      "PointsEarned": "87.4285714286",
+      "Total": "84.8571428571",
+      "TotalIncludingDiscards": "84.8571428571",
+      "Average": "9.4285714286",
+      "PointsEarned": "84.8571428571",
       "PointsPossible": "9",
       "ParticipationPercent": "77.7777777778",
       "Columns": {
-        "averageFinish": "9.7142857143",
-        "averageWithPenalties": "9.7142857143",
+        "averageFinish": "9.4285714286",
+        "averageWithPenalties": "9.4285714286",
         "participation": "77.7777777778",
-        "preDiscardTotal": "87.4285714286"
+        "preDiscardTotal": "84.8571428571"
       },
-      "Scores": "12/1 | 13/1 | DNP 9.7142857143 | 10/1 | 6/1 | 7/1 | 7/1 | DNP 9.7142857143 | 13/1"
+      "Scores": "12:11/1 | 13:12/1 | DNP 9.4285714286 | 10/1 | 6/1 | 7/1 | 7/1 | DNP 9.4285714286 | 13/1"
     },
     {
       "Rank": 11,
@@ -232,19 +232,19 @@
       "Rank": 12,
       "Name": "CompJP",
       "SailNumber": "TC49",
-      "Total": "132",
-      "TotalIncludingDiscards": "132",
-      "Average": "14.6666666667",
-      "PointsEarned": "132",
+      "Total": "129",
+      "TotalIncludingDiscards": "129",
+      "Average": "14.3333333333",
+      "PointsEarned": "129",
       "PointsPossible": "9",
       "ParticipationPercent": "66.6666666667",
       "Columns": {
-        "averageFinish": "14.6666666667",
-        "averageWithPenalties": "14.6666666667",
+        "averageFinish": "14.3333333333",
+        "averageWithPenalties": "14.3333333333",
         "participation": "66.6666666667",
-        "preDiscardTotal": "132"
+        "preDiscardTotal": "129"
       },
-      "Scores": "16/1 | 16/1 | DNP 14.6666666667 | DNP 14.6666666667 | DNP 14.6666666667 | 11/1 | 15/1 | 11/1 | 19/1"
+      "Scores": "16:15/1 | 16:15/1 | DNP 14.3333333333 | DNP 14.3333333333 | DNP 14.3333333333 | 11/1 | 15/1 | 11/1 | 19/1"
     },
     {
       "Name": "CompAAC",
@@ -368,19 +368,19 @@
     {
       "Name": "CompBP",
       "SailNumber": "1474",
-      "TotalIncludingDiscards": "178",
-      "Average": "18",
-      "PointsEarned": "178",
+      "TotalIncludingDiscards": "175.75",
+      "Average": "17.75",
+      "PointsEarned": "175.75",
       "PointsPossible": "9",
       "ParticipationPercent": "44.4444444444",
       "Columns": {
-        "averageFinish": "18",
-        "averageWithPenalties": "19.7777777778",
+        "averageFinish": "17.75",
+        "averageWithPenalties": "19.5277777778",
         "participation": "44.4444444444",
         "penalties": "2 x 8",
-        "preDiscardTotal": "178"
+        "preDiscardTotal": "175.75"
       },
-      "Scores": "10/1 | 12/1 | DNP 18 | DNP 18 | 10/1 | DNP 18 | DNP 18 | DNE 40/1 | RC 18/1"
+      "Scores": "10/1 | 12:11/1 | DNP 17.75 | DNP 17.75 | 10/1 | DNP 17.75 | DNP 17.75 | DNE 40/1 | RC 17.75/1"
     },
     {
       "Name": "CompCA2",
@@ -534,19 +534,19 @@
     {
       "Name": "CompNB",
       "SailNumber": "2599",
-      "TotalIncludingDiscards": "144.5",
-      "Average": "12.5",
-      "PointsEarned": "144.5",
+      "TotalIncludingDiscards": "135.5",
+      "Average": "11.5",
+      "PointsEarned": "135.5",
       "PointsPossible": "9",
       "ParticipationPercent": "22.2222222222",
       "Columns": {
-        "averageFinish": "12.5",
-        "averageWithPenalties": "16.0555555556",
+        "averageFinish": "11.5",
+        "averageWithPenalties": "15.0555555556",
         "participation": "22.2222222222",
         "penalties": "4 x 8",
-        "preDiscardTotal": "144.5"
+        "preDiscardTotal": "135.5"
       },
-      "Scores": "14/1 | 11/1 | DNP 12.5 | DNP 12.5 | DNP 12.5 | DNP 12.5 | DNP 12.5 | DNP 12.5 | DNP 12.5"
+      "Scores": "14:13/1 | 11:10/1 | DNP 11.5 | DNP 11.5 | DNP 11.5 | DNP 11.5 | DNP 11.5 | DNP 11.5 | DNP 11.5"
     },
     {
       "Name": "CompND",

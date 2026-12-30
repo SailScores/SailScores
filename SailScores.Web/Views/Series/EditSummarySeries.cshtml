@@ -65,7 +65,7 @@
                         {
                             <div class="alert alert-warning small mt-2 mb-1" role="alert">@rollupWarning</div>
                         }
-                        <partial name="_SummaryRollupModeHelp" />
+                        <partial name="_SummaryRollupModeHelp" model="Model.ScoringSystemOptions" />
                         <div class="form-check mt-3">
                             <input class="form-check-input" asp-for="IncludeUnrankedChildScores" />
                             <label class="form-check-label" asp-for="IncludeUnrankedChildScores">

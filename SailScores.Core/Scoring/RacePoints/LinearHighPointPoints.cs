@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SailScores.Core.Model;
 using SailScores.Core.Scoring.Formulas;
+using SailScores.Core.Scoring.Systems;
 
 namespace SailScores.Core.Scoring.RacePoints;
 
@@ -36,10 +37,7 @@ public sealed class LinearHighPointPoints : IRacePointsRule
     public decimal? PerfectScore(ScoringWorkspace workspace, IEnumerable<Score> allScores, Score score)
     {
         var starters = RaceScoresFor(workspace, allScores, score).Count(workspace.Host.CountsAsStarted);
-        var reduction = workspace.System.EffectiveSettings?.ReduceForSmallFleets == true
-            ? System.Math.Max(0, 5 - starters)
-            : 0;
-        return 100m - reduction;
+        return 100m - LinearHighPoint.SmallFleetReduction(workspace.System, starters);
     }
 
     private static IEnumerable<Score> RaceScoresFor(

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using SailScores.Web.Framing;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
 using SailScores.Web.Services.Interfaces;
@@ -20,6 +21,7 @@ public class ClubController : Controller
     }
 
     // This is the main page for clubs: lives at the url: sailscores.com/{clubinitials}
+    [AllowFraming]
     public async Task<ActionResult> Index(string clubInitials)
     {
         ViewData["ClubInitials"] = clubInitials;

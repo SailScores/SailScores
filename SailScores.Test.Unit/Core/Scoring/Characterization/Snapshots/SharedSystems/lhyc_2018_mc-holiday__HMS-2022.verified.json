@@ -60,89 +60,89 @@
       "Rank": 4,
       "Name": "CompMJ",
       "SailNumber": "2161",
-      "Total": "48",
-      "TotalIncludingDiscards": "128",
+      "Total": "47",
+      "TotalIncludingDiscards": "127",
       "Columns": {
-        "preDiscardTotal": "128"
+        "preDiscardTotal": "127"
       },
-      "Scores": "6 | 7 | (DNC 40) | 6 | 7 | (DNC 40) | 3 | 7 | 12"
+      "Scores": "6 | 7:6 | (DNC 40) | 6 | 7 | (DNC 40) | 3 | 7 | 12"
     },
     {
       "Rank": 5,
       "Name": "CompAM",
       "SailNumber": "1935",
-      "Total": "56",
-      "TotalIncludingDiscards": "85",
+      "Total": "55",
+      "TotalIncludingDiscards": "83",
       "Columns": {
-        "preDiscardTotal": "85"
+        "preDiscardTotal": "83"
       },
-      "Scores": "13 | (15) | 5 | 9 | 4 | 6 | 11 | 8 | (14)"
+      "Scores": "13:12 | (15:14) | 5 | 9 | 4 | 6 | 11 | 8 | (14)"
     },
     {
       "Rank": 6,
       "Name": "CompOC",
       "SailNumber": "2322",
-      "Total": "68",
-      "TotalIncludingDiscards": "148",
+      "Total": "66",
+      "TotalIncludingDiscards": "146",
       "Columns": {
-        "preDiscardTotal": "148"
+        "preDiscardTotal": "146"
       },
-      "Scores": "12 | 13 | (DNC 40) | 10 | 6 | 7 | 7 | (DNC 40) | 13"
+      "Scores": "12:11 | 13:12 | (DNC 40) | 10 | 6 | 7 | 7 | (DNC 40) | 13"
     },
     {
       "Rank": 7,
       "Name": "CompGC",
       "SailNumber": "2539",
-      "Total": "72",
-      "TotalIncludingDiscards": "152",
+      "Total": "71",
+      "TotalIncludingDiscards": "151",
       "Columns": {
-        "preDiscardTotal": "152"
+        "preDiscardTotal": "151"
       },
-      "Scores": "7 | 8 | 9 | 4 | 2 | 2 | (DNC 40) | (DNC 40) | DNC 40"
+      "Scores": "7 | 8:7 | 9 | 4 | 2 | 2 | (DNC 40) | (DNC 40) | DNC 40"
     },
     {
       "Rank": 8,
       "Name": "CompFJ3",
       "SailNumber": "2144",
-      "Total": "93",
-      "TotalIncludingDiscards": "173",
+      "Total": "92",
+      "TotalIncludingDiscards": "172",
       "Columns": {
-        "preDiscardTotal": "173"
+        "preDiscardTotal": "172"
       },
-      "Scores": "2 | 14 | 8 | (SB 40) | (SB 40) | SB 40 | 13 | 6 | 10"
+      "Scores": "2 | 14:13 | 8 | (SB 40) | (SB 40) | SB 40 | 13 | 6 | 10"
     },
     {
       "Rank": 9,
       "Name": "CompFJ",
       "SailNumber": "2511",
-      "Total": "103",
-      "TotalIncludingDiscards": "183",
+      "Total": "102",
+      "TotalIncludingDiscards": "182",
       "Columns": {
-        "preDiscardTotal": "183"
+        "preDiscardTotal": "182"
       },
-      "Scores": "4 | 10 | (DNC 40) | 3 | 3 | 3 | (DNC 40) | DNC 40 | DNC 40"
+      "Scores": "4 | 10:9 | (DNC 40) | 3 | 3 | 3 | (DNC 40) | DNC 40 | DNC 40"
     },
     {
       "Rank": 10,
       "Name": "CompWE",
       "SailNumber": "2652",
-      "Total": "122",
-      "TotalIncludingDiscards": "202",
+      "Total": "120",
+      "TotalIncludingDiscards": "200",
       "Columns": {
-        "preDiscardTotal": "202"
+        "preDiscardTotal": "200"
       },
-      "Scores": "15 | 9 | (DNC 40) | (DNC 40) | DNC 40 | DNC 40 | 2 | 5 | 11"
+      "Scores": "15:14 | 9:8 | (DNC 40) | (DNC 40) | DNC 40 | DNC 40 | 2 | 5 | 11"
     },
     {
       "Rank": 11,
       "Name": "CompJP",
       "SailNumber": "TC49",
-      "Total": "128",
-      "TotalIncludingDiscards": "208",
+      "Total": "126",
+      "TotalIncludingDiscards": "206",
       "Columns": {
-        "preDiscardTotal": "208"
+        "preDiscardTotal": "206"
       },
-      "Scores": "16 | 16 | (DNC 40) | (DNC 40) | DNC 40 | 11 | 15 | 11 | 19"
+      "Scores": "16:15 | 16:15 | (DNC 40) | (DNC 40) | DNC 40 | 11 | 15 | 11 | 19"
     },
     {
       "Rank": 12,
@@ -236,12 +236,12 @@
       "Rank": 20,
       "Name": "CompBP",
       "SailNumber": "1474",
-      "Total": "192",
-      "TotalIncludingDiscards": "272",
+      "Total": "191",
+      "TotalIncludingDiscards": "271",
       "Columns": {
-        "preDiscardTotal": "272"
+        "preDiscardTotal": "271"
       },
-      "Scores": "10 | 12 | (DNC 40) | (DNC 40) | 10 | DNC 40 | DNC 40 | DNE 40 | RC 40"
+      "Scores": "10 | 12:11 | (DNC 40) | (DNC 40) | 10 | DNC 40 | DNC 40 | DNE 40 | RC 40"
     },
     {
       "Rank": 21,
@@ -280,12 +280,12 @@
       "Rank": 24,
       "Name": "CompNB",
       "SailNumber": "2599",
-      "Total": "225",
-      "TotalIncludingDiscards": "305",
+      "Total": "223",
+      "TotalIncludingDiscards": "303",
       "Columns": {
-        "preDiscardTotal": "305"
+        "preDiscardTotal": "303"
       },
-      "Scores": "14 | 11 | (DNC 40) | (DNC 40) | DNC 40 | DNC 40 | DNC 40 | DNC 40 | DNC 40"
+      "Scores": "14:13 | 11:10 | (DNC 40) | (DNC 40) | DNC 40 | DNC 40 | DNC 40 | DNC 40 | DNC 40"
     },
     {
       "Rank": 25,

@@ -104,7 +104,14 @@ public class ScoreCodeController : Controller
             ViewData["ReturnUrl"] = returnUrl;
             return View(model);
         }
-        await _scoringService.SaveScoreCodeAsync(coreObj);
+        try
+        {
+            await _scoringService.SaveScoreCodeAsync(coreObj);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
 
         var safeReturnUrl = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
         if (safeReturnUrl != null)
@@ -128,6 +135,10 @@ public class ScoreCodeController : Controller
         if (scoreCode == null)
         {
             return new NotFoundResult();
+        }
+        if ((await _scoringService.GetScoringSystemAsync(scoreCode.ScoringSystemId))?.ClubId != clubId)
+        {
+            return Unauthorized();
         }
         ViewData["ReturnUrl"] = returnUrl;
 
@@ -158,7 +169,14 @@ public class ScoreCodeController : Controller
             // The Create page posts here too, with no id.
             return View(model.Id == Guid.Empty ? nameof(Create) : nameof(Edit), model);
         }
-        await _scoringService.SaveScoreCodeAsync(coreObj);
+        try
+        {
+            await _scoringService.SaveScoreCodeAsync(coreObj);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
 
         var safeReturnUrl = _redirectHelper.GetSafeReturnUrl(Url, Request, returnUrl);
         if (safeReturnUrl != null)
@@ -182,6 +200,10 @@ public class ScoreCodeController : Controller
         if (scoreCode == null)
         {
             return new NotFoundResult();
+        }
+        if ((await _scoringService.GetScoringSystemAsync(scoreCode.ScoringSystemId))?.ClubId != clubId)
+        {
+            return Unauthorized();
         }
         ViewData["ReturnUrl"] = returnUrl;
 

@@ -30,6 +30,9 @@ public class PermissionService : IPermissionService
         return !(permission.UserEmail.Equals(email, StringComparison.InvariantCultureIgnoreCase));
     }
 
+    public async Task<bool> IsClubPermissionAsync(Guid clubId, Guid permissionId) =>
+        (await _userService.GetPermission(permissionId))?.ClubId == clubId;
+
     public async Task Delete(Guid id)
     {
         await _userService.Delete(id);

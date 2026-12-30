@@ -1,3 +1,4 @@
+using SailScores.Api.Enumerations;
 using SailScores.Core.FlatModel;
 using SailScores.Core.Model;
 using SailScores.Core.Services;
@@ -22,6 +23,11 @@ public class SeriesService : ISeriesService
     private readonly Core.Services.IFleetService _coreFleetService;
     private readonly Core.Services.IHandicapService _coreHandicapService;
     private readonly Core.Services.Interfaces.ISeriesResultsTemplateService _templateService;
+    private readonly Core.Services.IRaceService _coreRaceService;
+
+    public const string CurrentSeason = "current";
+    // The club home page counts the same days as recent.
+    private const int RecentDays = 9;
 
     // Validation error messages for date restrictions
     private const string ErrorMissingDates = "Both start date and end date must be provided when date restriction is enabled.";
@@ -36,7 +42,8 @@ public class SeriesService : ISeriesService
         Core.Services.ISeasonService seasonService,
         Core.Services.IFleetService fleetService,
         Core.Services.IHandicapService handicapService,
-        Core.Services.Interfaces.ISeriesResultsTemplateService templateService)
+        Core.Services.Interfaces.ISeriesResultsTemplateService templateService,
+        Core.Services.IRaceService raceService)
     {
         _coreClubService = clubService;
         _coreSeriesService = seriesService;
@@ -45,6 +52,7 @@ public class SeriesService : ISeriesService
         _coreFleetService = fleetService;
         _coreHandicapService = handicapService;
         _templateService = templateService;
+        _coreRaceService = raceService;
     }
 
     public async Task DeleteAsync(Guid id)
@@ -260,6 +268,120 @@ public class SeriesService : ISeriesService
     {
         var clubId = await _coreClubService.GetClubId(clubInitials);
         var coreObject = await _coreSeriesService.GetAllSeriesAsync(clubId, null, false, true);
+        var fleets = await _coreFleetService.GetAllFleetsForClub(clubId);
+
+        return ToSummariesWithFleetNames(coreObject, fleets)
+            .OrderByDescending(s => s.Season.Start)
+            // Put series with no fleet at the end
+            .ThenBy(s => s.FleetName == "No Fleet")
+            .ThenBy(s => s.FleetName)
+            .ThenBy(s => s.Name);
+    }
+
+    public async Task<SeriesListViewModel> GetSeasonSeriesListAsync(
+        string clubInitials,
+        string season,
+        string fleet,
+        SeriesListFilter show)
+    {
+        var clubId = await _coreClubService.GetClubId(clubInitials);
+        var useCurrent = String.IsNullOrWhiteSpace(season)
+            || season.Equals(CurrentSeason, StringComparison.OrdinalIgnoreCase);
+        var listSeason = useCurrent
+            ? await _coreRaceService.GetMostRecentRacedSeasonAsync(clubId)
+            : (await _coreSeasonService.GetSeasons(clubId)).FirstOrDefault(s =>
+                String.Equals(s.UrlName, season, StringComparison.OrdinalIgnoreCase));
+
+        var fleets = (await _coreFleetService.GetAllFleetsForClub(clubId)).ToList();
+        // Short names aren't always unique in a club.
+        var chosenFleets = String.IsNullOrWhiteSpace(fleet)
+            ? null
+            : fleets.Where(f => String.Equals(f.ShortName, fleet, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        var model = new SeriesListViewModel
+        {
+            IsFiltered = true,
+            SeasonName = listSeason?.Name,
+            FleetName = chosenFleets?.FirstOrDefault()?.Name ?? fleet,
+            List = new List<SeriesSummary>()
+        };
+        if (listSeason == null)
+        {
+            return model;
+        }
+
+        var allSeries = await _coreSeriesService.GetSeriesInSeasonAsync(
+            clubId, listSeason.Id, show != SeriesListFilter.NoRegattas);
+        var listed = allSeries;
+        if (chosenFleets != null)
+        {
+            var fleetIds = chosenFleets.Select(f => f.Id).ToHashSet();
+            listed = allSeries.Where(s => IsForFleet(s, allSeries, fleetIds)).ToList();
+        }
+        // After the fleet filter, which needs a summary series' children.
+        var listedIds = listed.Where(s => IsShown(s, show)).Select(s => s.Id).ToHashSet();
+
+        var recentCutoff = DateTime.Now.AddDays(-RecentDays);
+        model.List = ToSummariesWithFleetNames(allSeries, fleets)
+            .Where(s => listedIds.Contains(s.Id))
+            .Select(s => (Series: s, LastRaced: GetLastRaced(s)))
+            .OrderByDescending(s => s.LastRaced > recentCutoff ? s.LastRaced : null)
+            .ThenByDescending(s => s.Series.IsImportantSeries ?? false)
+            .ThenBy(s => s.Series.Name)
+            .Select(s => s.Series)
+            .ToList();
+        return model;
+    }
+
+    public async Task<IList<FleetSummary>> GetFleetsForSeriesListAsync(Guid clubId, Guid? alwaysIncludeFleetId)
+    {
+        return (await _coreFleetService.GetAllFleetsForClub(clubId))
+            .Where(f => !String.IsNullOrWhiteSpace(f.ShortName)
+                && (f.Id == alwaysIncludeFleetId || f.IsActive))
+            .OrderBy(f => f.Name)
+            .ToList()
+            .MapList(f => f.ToSummary());
+    }
+
+    private static bool IsShown(Series series, SeriesListFilter show) => show switch
+    {
+        SeriesListFilter.Summary => series.Type == SeriesType.Summary,
+        SeriesListFilter.Top => series.IsImportantSeries,
+        _ => true
+    };
+
+    // A series belongs to the fleet it's set to, or else to every fleet that has raced in it. A
+    // summary series has no races of its own, so its child series decide.
+    private static bool IsForFleet(Series series, IList<Series> allSeries, HashSet<Guid> fleetIds)
+    {
+        if (series.FleetId.HasValue)
+        {
+            return fleetIds.Contains(series.FleetId.Value);
+        }
+        if (series.Type == SeriesType.Summary)
+        {
+            return allSeries.Any(s => s.Type != SeriesType.Summary
+                && (series.ChildrenSeriesIds?.Contains(s.Id) ?? false)
+                && IsForFleet(s, allSeries, fleetIds));
+        }
+        return series.Races?.Any(r => r.Fleet != null && fleetIds.Contains(r.Fleet.Id)) ?? false;
+    }
+
+    private static DateTime? GetLastRaced(SeriesSummary series)
+    {
+        if (series.Type == SeriesType.Summary)
+        {
+            return series.EndDate?.ToDateTime(TimeOnly.MinValue);
+        }
+        return series.Races?
+            .Where(r => (r.State ?? RaceState.Raced) == RaceState.Raced || r.State == RaceState.Preliminary)
+            .Max(r => r.Date);
+    }
+
+    private static IList<SeriesSummary> ToSummariesWithFleetNames(
+        IList<Series> coreObject,
+        IEnumerable<Fleet> clubFleets)
+    {
         var seriesSummaries = coreObject.MapList(x => x.ToSummary());
 
         // For summary series, determine fleet name from child series races
@@ -270,7 +392,7 @@ public class SeriesService : ISeriesService
         }
 
         // If a series explicitly has a FleetId, prefer that fleet's name regardless of races
-        var fleets = (await _coreFleetService.GetAllFleetsForClub(clubId)).ToDictionary(f => f.Id, f => f.Name);
+        var fleets = clubFleets.ToDictionary(f => f.Id, f => f.Name);
         foreach (var s in coreObject)
         {
             if (s.FleetId.HasValue)
@@ -287,13 +409,8 @@ public class SeriesService : ISeriesService
             }
         }
 
-        return seriesSummaries.OrderByDescending(s => s.Season.Start)
-            // Put series with no fleet at the end
-            .ThenBy(s => s.FleetName == "No Fleet")
-            .ThenBy(s => s.FleetName)
-            .ThenBy(s => s.Name);
+        return seriesSummaries;
     }
-
 
     private static String GetFleetsString(IList<Race> races)
     {

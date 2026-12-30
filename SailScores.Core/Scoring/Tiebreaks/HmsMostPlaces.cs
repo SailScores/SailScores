@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using SailScores.Core.Model;
 using SailScores.Core.Scoring.Formulas;
 using SailScores.Core.Scoring.RaceSets;
 
@@ -39,13 +40,15 @@ public sealed class HmsMostPlaces : ITieBreak
             .Where(kv => !RaceSetColumn.IsLeftOut(kv.Key, races))
             .Select(kv => kv.Value)
             .Select(score => ScoredByPlace(workspace, score.RawScore?.Code)
-                ? (score.RawScore?.Place > 0 ? score.RawScore.Place : null)
+                ? EnteredPlace(score.RawScore)
                 : PlaceOfPoints(score.ScoreValue))
             .Where(p => p.HasValue)
             .Select(p => p.Value)
             .OrderBy(p => p)
             .ToArray();
     }
+
+    private static int? EnteredPlace(Score score) => score?.Place > 0 ? score.Place : null;
 
     // The place a code's points stand for: whole points, 9 for a 9th. Null for none or a fraction.
     public static int? PlaceOfPoints(decimal? points) =>

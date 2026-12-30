@@ -5,7 +5,7 @@
 @{
     var withProblems = Model.Races.Where(r => r.Checks.Any(c => c.IsProblem)).ToList();
     var withNotes = Model.Races.Where(r => r.Checks.Any(c => !c.IsProblem)).Select(r => r.Title).ToList();
-    string Join(IList<string> names) => names.Count <= 1
+    static string Join(IList<string> names) => names.Count <= 1
         ? names.FirstOrDefault() ?? ""
         : $"{String.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 }

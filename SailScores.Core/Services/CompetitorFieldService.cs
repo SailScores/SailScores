@@ -73,6 +73,7 @@ public class CompetitorFieldService : ICompetitorFieldService
             throw new InvalidOperationException("Custom field definition not found.");
         }
 
+        OtherClubGuard.EnsureSameClub(existing.ClubId, definition.ClubId, "custom field");
         definition.CopyTo(existing);
         await _dbContext.SaveChangesAsync().ConfigureAwait(false);
         return existing.ToModel();
@@ -137,6 +138,18 @@ public class CompetitorFieldService : ICompetitorFieldService
 
     public async Task<CompetitorFieldValue> SaveValueAsync(CompetitorFieldValue value)
     {
+        var fieldClubId = await _dbContext.CompetitorFieldDefinitions
+            .Where(d => d.Id == value.FieldDefinitionId)
+            .Select(d => (Guid?)d.ClubId)
+            .SingleOrDefaultAsync()
+            .ConfigureAwait(false);
+        if (fieldClubId.HasValue && await _dbContext.Competitors
+            .AnyAsync(c => c.Id == value.CompetitorId && c.ClubId != fieldClubId)
+            .ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException("The custom field isn't the competitor's club's.");
+        }
+
         if (value.Id == Guid.Empty)
         {
             var dbValue = value.ToDb();
@@ -153,6 +166,11 @@ public class CompetitorFieldService : ICompetitorFieldService
         if (existing == null)
         {
             throw new InvalidOperationException("Custom field value not found.");
+        }
+
+        if (existing.CompetitorId != value.CompetitorId)
+        {
+            throw new UnauthorizedAccessException("The custom field value isn't the competitor's.");
         }
 
         value.CopyTo(existing);
@@ -187,6 +205,15 @@ public class CompetitorFieldService : ICompetitorFieldService
 
     public async Task SaveTemplateSelectionsAsync(Guid templateId, IList<SeriesResultsTemplateCustomField> selections)
     {
+        var fieldIds = selections.Where(s => s != null).Select(s => s.FieldDefinitionId).ToList();
+        if (await _dbContext.CompetitorFieldDefinitions
+            .AnyAsync(d => fieldIds.Contains(d.Id) && _dbContext.SeriesResultsTemplates
+                .Any(t => t.Id == templateId && t.ClubId != d.ClubId))
+            .ConfigureAwait(false))
+        {
+            throw new UnauthorizedAccessException("A custom field isn't the template's club's.");
+        }
+
         var existing = await _dbContext.SeriesResultsTemplateCustomFields
             .Where(f => f.SeriesResultsTemplateId == templateId)
             .ToListAsync()

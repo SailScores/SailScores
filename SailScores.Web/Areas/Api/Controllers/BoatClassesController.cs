@@ -37,7 +37,8 @@ namespace SailScores.Web.Areas.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<Guid>> Post([FromBody] BoatClassDto boatClass)
         {
-            if (!await _authService.CanUserEdit(User, boatClass.ClubId))
+            // As on the site.
+            if (!await _authService.IsUserClubAdministrator(User, boatClass.ClubId))
             {
                 return Unauthorized();
             }

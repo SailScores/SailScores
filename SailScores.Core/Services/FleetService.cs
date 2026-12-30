@@ -33,6 +33,7 @@ namespace SailScores.Core.Services
             {
                 throw new InvalidOperationException("Cannot create fleet. A fleet with this name or short name already exists.");
             }
+            await EnsureMembersInClubAsync(fleet).ConfigureAwait(false);
             var dbFleet = fleet.ToDb();
             dbFleet.Id = Guid.NewGuid();
             dbFleet.FleetBoatClasses = new List<Db.FleetBoatClass>();
@@ -88,6 +89,8 @@ namespace SailScores.Core.Services
                 .AsSingleQuery()
                 .SingleAsync(c => c.Id == fleet.Id)
                 .ConfigureAwait(false);
+            OtherClubGuard.EnsureSameClub(existingFleet.ClubId, fleet.ClubId, "fleet");
+            await EnsureMembersInClubAsync(fleet).ConfigureAwait(false);
 
             existingFleet.ShortName = fleet.ShortName;
             existingFleet.Name = fleet.Name;
@@ -101,6 +104,26 @@ namespace SailScores.Core.Services
 
             await _dbContext.SaveChangesAsync()
                 .ConfigureAwait(false);
+        }
+
+        // Callers check permission for fleet.ClubId only.
+        private async Task EnsureMembersInClubAsync(Fleet fleet)
+        {
+            var classIds = fleet.BoatClasses?.Select(c => c.Id).ToList() ?? new List<Guid>();
+            if (classIds.Count > 0 && await _dbContext.BoatClasses
+                .AnyAsync(c => classIds.Contains(c.Id) && c.ClubId != fleet.ClubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("A boat class of the fleet isn't the club's.");
+            }
+
+            var competitorIds = fleet.Competitors?.Select(c => c.Id).ToList() ?? new List<Guid>();
+            if (competitorIds.Count > 0 && await _dbContext.Competitors
+                .AnyAsync(c => competitorIds.Contains(c.Id) && c.ClubId != fleet.ClubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("A competitor in the fleet isn't the club's.");
+            }
         }
 
         public async Task Delete(Guid fleetId)

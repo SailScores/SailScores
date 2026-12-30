@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QRCoder;
 using SailScores.Core.Model;
+using SailScores.Web.Framing;
 using SailScores.Web.Authorization;
 using SailScores.Web.Models.SailScores;
 using SailScores.Web.Services;
@@ -53,7 +54,8 @@ public class RegattaController : Controller
         _settingsService = settingsService;
     }
 
-    [ResponseCache(Duration = 900)]
+    [ResponseCache(Duration = 900, VaryByQueryKeys = new[] { EmbedMode.QueryKey })]
+    [AllowFraming]
     public async Task<ActionResult> Index(string clubInitials)
     {
         ViewData["ClubInitials"] = clubInitials;
@@ -70,6 +72,7 @@ public class RegattaController : Controller
         });
     }
 
+    [AllowFraming]
     public async Task<ActionResult> Details(
         string clubInitials,
         string season,
@@ -130,6 +133,7 @@ public class RegattaController : Controller
         {
             Item = regattaVm,
             ClubInitials = clubInitials,
+            ClubName = club?.Name,
             CanEdit = canEdit,
             IsClubAdmin = isClubAdmin
         });
@@ -316,7 +320,7 @@ public class RegattaController : Controller
         var clubId = await _clubService.GetClubId(clubInitials);
         ViewData["ReturnUrl"] = returnUrl;
         var regatta = await _regattaService.GetRegattaAsync(id);
-        if (regatta == null)
+        if (regatta == null || regatta.ClubId != clubId)
         {
             return NotFound();
         }
@@ -344,6 +348,8 @@ public class RegattaController : Controller
             {
                 return Unauthorized();
             }
+
+            model.ClubId = clubId;
 
             // A scoring system without heats scores each heat as its own race: ask first.
             string heatsWarning = null;

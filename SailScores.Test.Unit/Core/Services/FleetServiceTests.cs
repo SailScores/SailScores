@@ -100,6 +100,7 @@ public class FleetServiceTests
         var comp = await _context.Competitors.FirstAsync(TestContext.Current.CancellationToken);
         var newFleet = new Fleet
         {
+            ClubId = boatClass.ClubId,
             Name = "myFleet",
             ShortName = "myFleet",
             NickName ="myFleet",
@@ -149,6 +150,7 @@ public class FleetServiceTests
         var boatClass = await _context.BoatClasses.FirstAsync(TestContext.Current.CancellationToken);
         var newFleet = new Fleet
         {
+            ClubId = boatClass.ClubId,
             Name = "myFleet",
             ShortName = "myFleet",
             NickName = "myFleet",

@@ -28,7 +28,7 @@ public class MergeServiceTests
             _context,
             Mock.Of<ICompetitorService>(),
             Mock.Of<ISeriesService>(),
-            Mock.Of<ILogger<IMergeService>>());
+            Mock.Of<ILogger<MergeService>>());
     }
 
     private Competitor AddCompetitor(string sailNumber)
@@ -76,5 +76,64 @@ public class MergeServiceTests
 
         var member = Assert.Single(await _context.TeamMembers.ToListAsync(TestContext.Current.CancellationToken));
         Assert.Equal(target.Id, member.CompetitorId);
+    }
+
+    private Fleet AddFleet(string name, params Competitor[] members)
+    {
+        var fleet = new Fleet { Id = Guid.NewGuid(), ClubId = _clubId, Name = name, ShortName = name };
+        _context.Fleets.Add(fleet);
+        foreach (var member in members)
+        {
+            _context.CompetitorFleets.Add(new CompetitorFleet { CompetitorId = member.Id, FleetId = fleet.Id });
+        }
+        return fleet;
+    }
+
+    [Fact]
+    public async Task Merge_SourceInFleets_TargetJoinsThemAndKeepsItsOwn()
+    {
+        var target = AddCompetitor("T1");
+        var source = AddCompetitor("S1");
+        var own = AddFleet("Own", target);
+        var both = AddFleet("Both", target, source);
+        var women = AddFleet("Women", source);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await _service.Merge(target.Id, source.Id, "scorer");
+
+        var fleetIds = await _context.CompetitorFleets
+            .Where(cf => cf.CompetitorId == target.Id)
+            .Select(cf => cf.FleetId)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(
+            new[] { own.Id, both.Id, women.Id }.OrderBy(id => id),
+            fleetIds.OrderBy(id => id));
+    }
+
+    [Fact]
+    public async Task Merge_SourceInSeriesFleet_TargetIsInTheFleetWhenTheSeriesIsRescored()
+    {
+        var target = AddCompetitor("T1");
+        var source = AddCompetitor("S1");
+        var women = AddFleet("Women", source);
+        var race = await _context.SeriesRaces.FirstAsync(TestContext.Current.CancellationToken);
+        _context.Scores.Add(new Score { Id = Guid.NewGuid(), RaceId = race.RaceId, CompetitorId = source.Id, Place = 1 });
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        bool? inFleetAtRescore = null;
+        var seriesService = new Mock<ISeriesService>();
+        seriesService
+            .Setup(s => s.UpdateSeriesResults(race.SeriesId, "scorer", false))
+            .Callback(() => inFleetAtRescore = _context.CompetitorFleets
+                .Any(cf => cf.CompetitorId == target.Id && cf.FleetId == women.Id))
+            .Returns(Task.CompletedTask);
+        var service = new MergeService(
+            _context,
+            Mock.Of<ICompetitorService>(),
+            seriesService.Object,
+            Mock.Of<ILogger<MergeService>>());
+
+        await service.Merge(target.Id, source.Id, "scorer");
+
+        Assert.True(inFleetAtRescore);
     }
 }

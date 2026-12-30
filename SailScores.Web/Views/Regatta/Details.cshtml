@@ -2,6 +2,7 @@
 @using SailScores.Api.Enumerations
 @using SailScores.Core.Model
 @using SailScores.Core.Utility
+@using SailScores.Web.Framing
 @using SailScores.Web.Resources;
 @using SailScores.Web.Services;
 @using SailScores.Core.Services
@@ -523,6 +524,7 @@
                             })
                         </section>
                     }
+                    @await Html.PartialAsync("_CodeGlossary", teamStages.Select(s => s.FlatResults))
                 }
                 else if (currentSeries?.FlatResults?.Races?.Any() == true)
                 {
@@ -590,7 +592,10 @@
                     {
                         @await Html.PartialAsync("_ResultsTable", tableModel)
                     }
-                    
+                    @if (currentSeries.FlatResults.Teams != null || tableModel.ShowRaceColumns)
+                    {
+                        @await Html.PartialAsync("_CodeGlossary", new[] { currentSeries.FlatResults })
+                    }
                 }
                 else
                 {
@@ -625,10 +630,14 @@
         Model.Item.Series.Any(s => s.FleetId == f.Id && 
                               s.FlatResults?.NumberOfSailedRaces > 0));
 
+    // Not inside an embed: its visitors came to see results.
+    var showEmbedDialog = !EmbedMode.IsActive(Context);
+    var baseUrl = settingsService.GetPreferredBaseUri(Context.Request);
     var share = new SeriesShareViewModel
     {
-        PageUrl = settingsService.GetPreferredBaseUri(Context.Request) + Context.Request.Path.ToUriComponent(),
+        PageUrl = baseUrl + Context.Request.Path.ToUriComponent(),
         Title = Model.Item.Name,
+        EmbedDialogTarget = showEmbedDialog ? EmbedDialogViewModel.Target : null,
         QrDialogTarget = Model.CanEdit ? "#regatta-qr" : null
     };
 }
@@ -688,12 +697,26 @@
     </div>
 }
 
+@if (showEmbedDialog)
+{
+    <partial name="_EmbedDialog" model="@(new EmbedDialogViewModel
+    {
+        BaseUrl = baseUrl,
+        PageUrl = share.PageUrl,
+        PageTitle = $"{Model.ClubName} {Model.Item.Season.PrefixName(Model.Item.Name)}"
+    })" />
+}
+
 @section Scripts {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/5.12.0/d3.min.js" integrity="sha256-+9Mf3cAVmxxudDsr1XwXUeRZFtvdWVYdq5/vcgiYyNU=" crossorigin="anonymous"></script>
 <script src="~/js/seriesChart.min.js" asp-append-version="true"></script>
 <script src="~/js/teamRaceFilterPage.min.js" asp-append-version="true"></script>
 <script src="~/js/seriesShare.js" asp-append-version="true"></script>
-@if (Model.CanEdit)
+@if (showEmbedDialog)
+{
+    <script src="~/js/embedDialog.min.js" asp-append-version="true"></script>
+}
+@if (showEmbedDialog || Model.CanEdit)
 {
     <script src="~/js/copyButton.min.js" asp-append-version="true"></script>
 }

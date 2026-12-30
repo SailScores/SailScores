@@ -1,7 +1,7 @@
 -- Creates the sitewide VARC Linear High Point base scoring system (CalculatorType 23).
--- It scores like Linear High Point (CalculatorType 22) and adds "Normalize division
--- championships for BOTY", for a Boat of the Year summary over division championships.
--- Score codes and default settings are copied from the sitewide Linear High Point base system,
+-- It scores like Linear High Point (CalculatorType 22) and adds "Reduce small-fleet
+-- scores" and "Normalize division championships for BOTY", for a Boat of the Year summary over
+-- division championships. Score codes are copied from the sitewide Linear High Point base system,
 -- so run "Create Linear High Point Scoring system.sql" first.
 -- Safe to run more than once: an existing VARC Linear High Point base system is left in place.
 --

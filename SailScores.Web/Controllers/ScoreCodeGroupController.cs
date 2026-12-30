@@ -143,6 +143,12 @@ public class ScoreCodeGroupController : Controller
             return Unauthorized();
         }
 
+        var group = await _scoringService.GetScoreCodeGroupAsync(model.Id);
+        if (group?.ScoringSystemId != model.ScoringSystemId)
+        {
+            return Unauthorized();
+        }
+
         ValidateScoreCodeGroupConflicts(model, scoringSystem, model.Id);
 
         if (!ModelState.IsValid)

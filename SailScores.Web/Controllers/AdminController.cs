@@ -83,7 +83,9 @@ public class AdminController : Controller
             }
 
             // The date format is set on the Results Display page; keep the saved one.
-            clubAdmin.DefaultDateFormat = (await _adminService.GetClubForEdit(clubInitials)).DefaultDateFormat;
+            var savedClub = await _adminService.GetClubForEdit(clubInitials);
+            clubAdmin.DefaultDateFormat = savedClub.DefaultDateFormat;
+            clubAdmin.Id = savedClub.Id;
 
             try
             {
@@ -210,7 +212,11 @@ public class AdminController : Controller
     {
         ViewData[ClubInitialsVarName] = clubInitials;
         
-        // Re-fetch race count to prevent manipulation
+        // The club and its race count come from the URL's club, never the form.
+        var club = await _adminService.GetClub(clubInitials);
+        model.ClubId = club.Id;
+        model.ClubName = club.Name;
+        model.ClubInitials = club.Initials;
         var raceCount = await _adminService.GetRaceCountAsync(model.ClubId);
         model.RaceCount = raceCount;
         

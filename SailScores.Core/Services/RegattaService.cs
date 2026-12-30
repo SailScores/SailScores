@@ -202,6 +202,8 @@ namespace SailScores.Core.Services
         }
 
         private async Task<Guid> SaveNewRegattaInternalAsync(Regatta regatta) { 
+            await _dbContext.EnsureScoringSystemUsableAsync(regatta.ScoringSystemId, regatta.ClubId)
+                .ConfigureAwait(false);
             Database.Entities.Regatta dbRegatta =
                 await _dbObjectBuilder.BuildDbRegattaAsync(regatta)
                 .ConfigureAwait(false);
@@ -268,6 +270,9 @@ namespace SailScores.Core.Services
                 .Include(r => r.RegattaSeries)
                 .AsSplitQuery()
                 .SingleAsync(c => c.Id == model.Id)
+                .ConfigureAwait(false);
+            OtherClubGuard.EnsureSameClub(existingRegatta.ClubId, model.ClubId, "regatta");
+            await _dbContext.EnsureScoringSystemUsableAsync(model.ScoringSystemId, model.ClubId)
                 .ConfigureAwait(false);
 
             if(!DoIdentifiersMatch(model, existingRegatta))
@@ -452,6 +457,7 @@ namespace SailScores.Core.Services
                 .Include(r => r.RegattaSeries)
                 .SingleAsync(c => c.Id == regattaId)
                 .ConfigureAwait(false);
+            OtherClubGuard.EnsureSameClub(dbRegatta.ClubId, race.ClubId, "regatta");
 
             Database.Entities.Series series = null;
             if (seriesId.HasValue && dbRegatta.RegattaSeries.Any(rs => rs.SeriesId == seriesId.Value))
@@ -637,6 +643,12 @@ namespace SailScores.Core.Services
                     .Include(r => r.RegattaFleet)
                     .SingleAsync(r => r.Id == regattaId)
                     .ConfigureAwait(false);
+                if (await _dbContext.Fleets
+                    .AnyAsync(f => f.Id == fleetId && f.ClubId != regatta.ClubId)
+                    .ConfigureAwait(false))
+                {
+                    throw new UnauthorizedAccessException("The fleet isn't the regatta's club's.");
+                }
                 regatta.RegattaFleet.Add(new dbObj.RegattaFleet
                 {
                     RegattaId = regattaId,

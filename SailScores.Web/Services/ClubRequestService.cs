@@ -104,6 +104,7 @@ public class ClubRequestService : IClubRequestService
             "ACCOUNT",
             "CLIENT",
             "API",
+            "OEMBED",
             "APIV2",
             "APIV3",
             "APIV4",

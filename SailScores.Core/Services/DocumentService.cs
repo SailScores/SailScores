@@ -58,12 +58,14 @@ public class DocumentService : IDocumentService
     {
         if (file.Id == default)
         {
+            await _dbContext.EnsureRegattaInClubAsync(file.RegattaId, file.ClubId);
             _dbContext.Documents.Add(file.ToDb());
         } else
         {
             var dbDoc = await _dbContext.Documents
                 .SingleOrDefaultAsync(
                 d => d.Id == file.Id);
+            OtherClubGuard.EnsureSameClub(dbDoc?.ClubId, file.ClubId, "document");
             dbDoc.CreatedDate = file.CreatedDate;
             dbDoc.CreatedLocalDate = file.CreatedLocalDate;
             dbDoc.CreatedBy = file.CreatedBy;

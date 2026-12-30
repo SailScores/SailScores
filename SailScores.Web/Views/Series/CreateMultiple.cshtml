@@ -152,7 +152,7 @@
                                         <label asp-for="SummaryRollupMode" class="control-label"></label>
                                         <select asp-for="SummaryRollupMode" class="form-select"
                                                 asp-items="Html.GetEnumSelectList<SummaryRollupMode>()"></select>
-                                        <partial name="_SummaryRollupModeHelp" />
+                                        <partial name="_SummaryRollupModeHelp" model="Model.ScoringSystemOptions" />
                                     </div>
                                     <div class="mb-3">
                                         <div class="form-check">

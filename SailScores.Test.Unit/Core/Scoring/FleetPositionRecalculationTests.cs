@@ -245,12 +245,12 @@ public class FleetPositionRecalculationTests
         var calculator = ScoringCalculatorRegistry.CreateCalculator(ScoringCalculatorType.AppendixA, _scoringSystem);
         var results = calculator.CalculateResults(series);
 
-        // Assert — original positions used for all competitors (no filtering)
+        // Assert — every competitor is scored (no filtering), each by the boats ahead of it
         Assert.NotNull(results);
         Assert.Equal(3, results.Results.Count);
 
         var comp1Result = results.Results.First(r => r.Key.Id == comp1.Id).Value;
-        Assert.Equal(4m, comp1Result.TotalScore); // Still scored at position 4
+        Assert.Equal(3m, comp1Result.TotalScore); // Two boats ahead, though place 4 was entered
     }
 
     [Fact]

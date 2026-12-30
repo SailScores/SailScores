@@ -3,17 +3,18 @@
 Linear High Point is a shared scoring calculator with configurable defaults. It is not tied to a
 club's published Sailing Instructions.
 
-VARC Linear High Point (CalculatorType 23) scores the same way and adds one setting, "Normalize
-division championships for BOTY", for a Boat of the Year summary over division championships. It
-is restricted to VARC. The general system has no BOTY mode.
+VARC Linear High Point (CalculatorType 23) scores the same way and adds two settings: "Reduce
+small-fleet scores", and "Normalize division championships for BOTY", for a Boat of the Year
+summary over division championships. It is restricted to VARC. The general system has neither, and
+ignores either setting if one is stored.
 
 ## Rules implemented
 
 - First scores 100; each lower place loses `LinearPointStep` points (default 1). Tied places
   provisionally average their occupied-place scores. Implemented by `RacePoints/LinearHighPointPoints`.
-- When enabled, subtract one point for each actual starter below five. The same reduction is
-  reflected in each score's `PerfectScoreValue`. Implemented by
-  `Adjustments/LinearHighPointAdjustments` and `RacePoints/LinearHighPointPoints`.
+- VARC only: when enabled, subtract one point for each actual starter below five. The same
+  reduction is reflected in each score's `PerfectScoreValue`. Implemented by
+  `LinearHighPoint.SmallFleetReduction`, `Adjustments/LinearHighPointAdjustments` and `RacePoints/LinearHighPointPoints`.
 - Scores other than DNC and DNS, including FIX values, are raised to `MinimumScore`. DNC/DNS use
   their code's fixed value (base defaults to 0); FIX values are not reduced for small fleets.
   Implemented by `Adjustments/LinearHighPointAdjustments`.
@@ -40,13 +41,13 @@ rank-based summary events.
 
 `Sql Utility Scripts/Create Linear High Point Scoring system.sql` creates the sitewide base system
 (CalculatorType 22), copying score codes from Top X High Point, with DNF changed to `CTS+ 1`. Defaults are three scores counted,
-two minimum starters, a 40-point minimum, one point per place, and small-fleet reduction enabled.
+two minimum starters, a 40-point minimum, and one point per place.
 Club child systems inherit these values; a championship child can, for example, set
 `ScoresToCount` to 7.
 
 `Sql Utility Scripts/Create VARC Linear High Point Scoring system.sql` creates VARC Linear High
 Point, restricted to the club named in the script, copying the Linear High Point base system's
-score codes and defaults. Run it after the Linear High Point script.
+score codes, with the same defaults and small-fleet reduction enabled. Run it after the Linear High Point script.
 
 ## VARC Linear High Point: Boat of the Year
 

@@ -107,7 +107,7 @@
 
             @if (tableModel.ShowRaceColumns)
             {
-                @await Html.PartialAsync("_CodeGlossary", Model)
+                @await Html.PartialAsync("_CodeGlossary", new[] { Model.FlatResults })
             }
             <br />
             <div class="row">

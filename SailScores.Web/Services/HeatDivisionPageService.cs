@@ -547,7 +547,11 @@ public class HeatDivisionPageService : IHeatDivisionPageService
             return null;
         }
         var raceSet = await _raceSetService.GetRaceSetAsync(raceSetId.Value);
-        var starts = (raceSet?.Races ?? []).OrderBy(r => r.StartRank ?? int.MaxValue).ToList();
+        if (raceSet == null)
+        {
+            return null;
+        }
+        var starts = (raceSet.Races ?? []).OrderBy(r => r.StartRank ?? int.MaxValue).ToList();
         if (starts.Count == 0)
         {
             return null;

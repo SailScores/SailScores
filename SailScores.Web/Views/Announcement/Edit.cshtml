@@ -38,8 +38,11 @@
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
     <script src="~/vendor/bootstrap-select/js/bootstrap-select.min.js"></script>
 
-    <link href="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-bs4.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.20/dist/summernote-bs4.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/summernote@0.9.1/dist/summernote-bs5.min.css" rel="stylesheet" integrity="sha256-6omjeo6xlxgxgunY2/gcd3O06HlEf0WGZYVv57B1Jho=" crossorigin="anonymous">
+    @* Pictures are added by address only: an uploaded file would be stored in the notice, and
+       the server removes it on save. *@
+    <style>.note-group-select-from-files { display: none; }</style>
+    <script src="https://cdn.jsdelivr.net/npm/summernote@0.9.1/dist/summernote-bs5.min.js" integrity="sha256-6HTZQ0cllgXIHGvJ3s6mUitHqohE1oshGQsEuXLO7Us=" crossorigin="anonymous"></script>
     <script>
         $(document).ready(function() {
             $('#summernote').summernote({
@@ -50,7 +53,13 @@
                     ['table', ['table']],
                     ['insert', ['link', 'picture']],
                     ['view', ['codeview', 'help']],
-                ]
+                ],
+                // No uploads: a picture chosen, pasted or dropped is ignored rather than
+                // inserted as a data URI, which the server would strip on save.
+                disableDragAndDrop: true,
+                callbacks: {
+                    onImageUpload: function () { }
+                }
             });
         });
     </script>

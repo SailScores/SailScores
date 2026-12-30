@@ -176,11 +176,19 @@ public static class HmsPromotion
                 g => (IReadOnlyList<(int? Place, decimal? Points)>)counted.Select(id =>
                 {
                     var score = g.First().Scores?.FirstOrDefault(s => s.RaceId == id);
-                    int? place = score == null ? null
-                        : String.IsNullOrWhiteSpace(score.Code) || IsTieCodeName(score.Code.Trim()) ? score.Place
-                        : HmsMostPlaces.PlaceOfPoints(score.ScoreValue);
-                    return (place, score?.ScoreValue);
+                    return (PlaceFor(score), score?.ScoreValue);
                 }).ToList());
+    }
+
+    private static int? PlaceFor(FlatCalculatedScore score)
+    {
+        if (score == null)
+        {
+            return null;
+        }
+        return String.IsNullOrWhiteSpace(score.Code) || IsTieCodeName(score.Code.Trim())
+            ? score.Place
+            : HmsMostPlaces.PlaceOfPoints(score.ScoreValue);
     }
 
     // Each boat's rank by the tie-break, 0 the best; boats it can't separate share a rank.

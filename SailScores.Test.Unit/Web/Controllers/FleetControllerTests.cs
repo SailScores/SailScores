@@ -141,7 +141,8 @@ public class FleetControllerTests
     // Create: a club admin creates any fleet; a series scorekeeper only a fleet for one of the
     // club's regattas.
     [Theory]
-    [InlineData(true, false, false, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, false, false)]
     [InlineData(false, true, true, true)]
     [InlineData(false, true, false, false)]
     [InlineData(false, false, true, false)]
@@ -172,6 +173,17 @@ public class FleetControllerTests
             Assert.IsType<UnauthorizedResult>(post);
             _fleetServiceMock.Verify(s => s.SaveNew(It.IsAny<FleetWithOptionsViewModel>()), Times.Never);
         }
+    }
+
+    [Fact]
+    public async Task Create_AdminWithoutARegatta_Saves()
+    {
+        _authServiceMock.Setup(a => a.IsUserClubAdministrator(It.IsAny<System.Security.Claims.ClaimsPrincipal>(), _clubId))
+            .ReturnsAsync(true);
+
+        await _controller.Create(ClubInitials, new FleetWithOptionsViewModel { Name = "Teams" });
+
+        _fleetServiceMock.Verify(s => s.SaveNew(It.IsAny<FleetWithOptionsViewModel>()), Times.Once);
     }
 
     [Fact]

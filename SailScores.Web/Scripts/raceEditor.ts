@@ -1390,8 +1390,7 @@ function shouldCompKeepScore(compListItem: HTMLLIElement): boolean {
     if (codeText === noCodeString) {
         return true;
     }
-    const fullCodeObj = scoreCodes.filter(s => s.name === codeText);
-    return !!(fullCodeObj[0]?.preserveResult);
+    return !!(scoreCodes.find(s => s.name === codeText)?.preserveResult);
 }
 
 function shouldHaveManualEntry(compListItem: HTMLLIElement): boolean {
@@ -1401,7 +1400,7 @@ function shouldHaveManualEntry(compListItem: HTMLLIElement): boolean {
     if (codeText === noCodeString) {
         return false;
     }
-    const formula = scoreCodes.filter(s => s.name === codeText)[0]?.formula?.toUpperCase();
+    const formula = scoreCodes.find(s => s.name === codeText)?.formula?.toUpperCase();
     return formula === "MAN" || formula === penaltyPointsFormula;
 }
 
@@ -1410,7 +1409,7 @@ const penaltyPointsFormula = "PLC+";
 
 function codePointsPlaceholder(compListItem: HTMLLIElement): string {
     const codeText = (compListItem.getElementsByClassName("select-code")[0] as HTMLSelectElement)?.value;
-    const formula = scoreCodes.filter(s => s.name === codeText)[0]?.formula?.toUpperCase();
+    const formula = scoreCodes.find(s => s.name === codeText)?.formula?.toUpperCase();
     return formula === penaltyPointsFormula ? "penalty" : "place";
 }
 

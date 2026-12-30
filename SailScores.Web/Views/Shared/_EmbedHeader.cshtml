@@ -1,0 +1,27 @@
+@using Microsoft.AspNetCore.Routing
+@using Microsoft.Extensions.Localization
+@using SailScores.Web.Resources
+@inject IStringLocalizer<SharedResource> localizer
+@using SailScores.Web.Framing
+@inject SailScores.Web.Services.Interfaces.IClubService ClubService
+@inject SailScores.Web.Services.AppSettingsService settingsService
+@* Replaces the navbar when a page is shown inside a club's website (Framing/EmbedMode). *@
+@{
+    var clubInitials = Context.GetRouteData().Values["clubInitials"]?.ToString()?.ToUpperInvariant();
+    var club = String.IsNullOrEmpty(clubInitials) ? null : await ClubService.GetMinimalClubAsync(clubInitials);
+}
+<header class="container-fluid d-flex flex-wrap justify-content-between gap-2 py-2 small">
+    @if (club != null)
+    {
+        <a asp-area="" asp-controller="Club" asp-action="Index" asp-route-clubInitials="@clubInitials">@club.Name</a>
+        @* This same page in full, which has more room than the club's page, mostly on phones. *@
+        <a href="@EmbedMode.RemoveFrom(settingsService.GetPreferredUri(Context.Request))"
+           target="_blank" rel="noopener" class="ms-auto">@localizer["View on SailScores"]<span
+            class="fas fa-external-link-alt ms-1" aria-hidden="true"></span></a>
+    }
+    else
+    {
+        @* The error page: there's no page to open in full. *@
+        <a href="~/" target="_blank" rel="noopener" class="ms-auto">SailScores</a>
+    }
+</header>

@@ -72,9 +72,12 @@ public sealed class HighPointPlacesBehindFormula : IScoreCodeFormula
     public string Describe(ScoreCode code)
     {
         var value = code.FormulaValue ?? 0m;
-        return value == 0m
-            ? $"Same as {_last}"
-            : $"{value:0.###} {(value == 1m ? "place" : "places")} behind {_last}";
+        if (value == 0m)
+        {
+            return $"Same as {_last}";
+        }
+        var places = value == 1m ? "place" : "places";
+        return $"{value:0.###} {places} behind {_last}";
     }
 
     // A finisher is a boat with a place whose code doesn't adjust other scores, as the race

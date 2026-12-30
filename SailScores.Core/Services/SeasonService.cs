@@ -40,6 +40,8 @@ namespace SailScores.Core.Services
 
         public async Task SaveNew(Season season)
         {
+            await _dbContext.EnsureScoringSystemUsableAsync(season.DefaultScoringSystemId, season.ClubId)
+                .ConfigureAwait(false);
             var dbSeason = season.ToDb();
 
             dbSeason.Id = Guid.NewGuid();
@@ -75,6 +77,9 @@ namespace SailScores.Core.Services
             }
             var existingSeason = await _dbContext.Seasons
                 .SingleAsync(c => c.Id == season.Id)
+                .ConfigureAwait(false);
+            OtherClubGuard.EnsureSameClub(existingSeason.ClubId, season.ClubId, "season");
+            await _dbContext.EnsureScoringSystemUsableAsync(season.DefaultScoringSystemId, season.ClubId)
                 .ConfigureAwait(false);
 
             if(String.IsNullOrWhiteSpace(existingSeason.UrlName))

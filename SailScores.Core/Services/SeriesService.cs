@@ -65,29 +65,10 @@ namespace SailScores.Core.Services
             bool includeRegatta,
             bool includeSummary)
         {
-
-            IQueryable<Guid> regattaSeriesIds = Enumerable.Empty<Guid>().AsQueryable();
-            
-            if (!includeRegatta)
-            {
-                regattaSeriesIds = _dbContext.Regattas
-                    .Where(r => r.ClubId == clubId)
-                    .SelectMany(r => r.RegattaSeries)
-                    .Select(rs => rs.SeriesId);
-            }
-
-            IQueryable<dbObj.Series> seriesQuery =  _dbContext
-                .Clubs
-                .Where(c => c.Id == clubId)
-                .SelectMany(c => c.Series)
+            var seriesQuery = SeriesWithRaces(clubId, includeRegatta)
                 .Where(s => date == null ||
-                    (s.Season.Start <= date && s.Season.End >= date))
-                .Include(s => s.Season)
-                .Include(s => s.RaceSeries)
-                    .ThenInclude(rs => rs.Race)
-                    .ThenInclude(r => r.Fleet)
-                 .Include(s => s.ChildLinks);
-            
+                    (s.Season.Start <= date && s.Season.End >= date));
+
             // Apply date restriction filtering
             if (date.HasValue)
             {
@@ -103,11 +84,6 @@ namespace SailScores.Core.Services
                      s.EnforcedEndDate >= dateOnly));
             }
 
-            if (!includeRegatta)
-            {
-                seriesQuery = seriesQuery.Where(s => !regattaSeriesIds.Contains(s.Id));
-
-            }
             if (!includeSummary) {
                 seriesQuery = seriesQuery.Where(s => s.Type != dbObj.SeriesType.Summary);
             }
@@ -119,6 +95,43 @@ namespace SailScores.Core.Services
 
             var returnObj = series.ToModelGraph();
             return returnObj;
+        }
+
+        public async Task<IList<Series>> GetSeriesInSeasonAsync(
+            Guid clubId,
+            Guid seasonId,
+            bool includeRegatta)
+        {
+            var series = await SeriesWithRaces(clubId, includeRegatta)
+                .Where(s => s.Season.Id == seasonId)
+                .OrderBy(s => s.Name)
+                .AsSplitQuery()
+                .ToListAsync().ConfigureAwait(false);
+
+            return series.ToModelGraph();
+        }
+
+        private IQueryable<dbObj.Series> SeriesWithRaces(Guid clubId, bool includeRegatta)
+        {
+            IQueryable<dbObj.Series> seriesQuery = _dbContext
+                .Clubs
+                .Where(c => c.Id == clubId)
+                .SelectMany(c => c.Series)
+                .Include(s => s.Season)
+                .Include(s => s.RaceSeries)
+                    .ThenInclude(rs => rs.Race)
+                    .ThenInclude(r => r.Fleet)
+                .Include(s => s.ChildLinks);
+
+            if (!includeRegatta)
+            {
+                var regattaSeriesIds = _dbContext.Regattas
+                    .Where(r => r.ClubId == clubId)
+                    .SelectMany(r => r.RegattaSeries)
+                    .Select(rs => rs.SeriesId);
+                seriesQuery = seriesQuery.Where(s => !regattaSeriesIds.Contains(s.Id));
+            }
+            return seriesQuery;
         }
 
         public async Task<Series> GetOneSeriesAsync(Guid seriesId)
@@ -1342,7 +1355,9 @@ namespace SailScores.Core.Services
                 dbCompetitors = await LoadCompetitorsAsync(compIds).ConfigureAwait(false);
                 if (series.FleetId.HasValue && fleet.TryGetValue(series.FleetId.Value, out var seriesFleet))
                 {
-                    dbCompetitors = ApplyFleetFilterToList(dbCompetitors, seriesFleet);
+                    var scoredForFleet = await GetCompetitorIdsInFleetRacesAsync(new[] { series })
+                        .ConfigureAwait(false);
+                    dbCompetitors = ApplyFleetFilterToList(dbCompetitors, seriesFleet, scoredForFleet[series]);
                 }
                 _cache.Set(cacheKey, new CachedSeriesCompetitors(compIds, dbCompetitors),
                     TimeSpan.FromSeconds(30));
@@ -1362,6 +1377,9 @@ namespace SailScores.Core.Services
                     .Distinct()
                     .ToList())
                 .ConfigureAwait(false);
+            var scoredForFleet = await GetCompetitorIdsInFleetRacesAsync(
+                    seriesList.Where(s => s.FleetId.HasValue).ToList())
+                .ConfigureAwait(false);
 
             foreach (var series in seriesList)
             {
@@ -1369,7 +1387,7 @@ namespace SailScores.Core.Services
                 var dbCompetitors = allCompetitors.Where(c => compIds.Contains(c.Id)).ToList();
                 if (series.FleetId.HasValue && fleets.TryGetValue(series.FleetId.Value, out var fleet))
                 {
-                    dbCompetitors = ApplyFleetFilterToList(dbCompetitors, fleet);
+                    dbCompetitors = ApplyFleetFilterToList(dbCompetitors, fleet, scoredForFleet[series]);
                 }
                 AssignCompetitors(series, dbCompetitors);
             }
@@ -1413,9 +1431,49 @@ namespace SailScores.Core.Services
                 .ConfigureAwait(false);
         }
 
+        // For each series, the competitors scored in its races for the series' own fleet (or, for
+        // a summary scoring child series as races, in child series limited to that fleet). A boat
+        // with only DNCs is included: she is an entrant, and DNC scores one more than the number
+        // of boats entered (RRS A5.2).
+        private async Task<Dictionary<Series, HashSet<Guid>>> GetCompetitorIdsInFleetRacesAsync(
+            ICollection<Series> seriesWithFleet)
+        {
+            var fleetIds = seriesWithFleet.Select(s => s.FleetId).Distinct().ToList();
+            var raceIds = seriesWithFleet
+                .SelectMany(s => s.Races)
+                .Where(r => r != null)
+                .Select(r => r.Id)
+                .Distinct()
+                .ToList();
+            var fleetByRaceId = new Dictionary<Guid, Guid?>();
+            if (raceIds.Count > 0)
+            {
+                var raceFleets = await _dbContext.Races
+                    .Where(r => raceIds.Contains(r.Id) && fleetIds.Contains(r.Fleet.Id))
+                    .Select(r => new { r.Id, FleetId = (Guid?)r.Fleet.Id })
+                    .ToListAsync()
+                    .ConfigureAwait(false);
+                // A child series scored as a race has the series' id.
+                var childFleets = await _dbContext.Series
+                    .Where(s => raceIds.Contains(s.Id) && fleetIds.Contains(s.FleetId))
+                    .Select(s => new { s.Id, s.FleetId })
+                    .ToListAsync()
+                    .ConfigureAwait(false);
+                fleetByRaceId = raceFleets.Concat(childFleets).ToDictionary(r => r.Id, r => r.FleetId);
+            }
+
+            return seriesWithFleet.ToDictionary(
+                s => s,
+                s => s.Races
+                    .Where(r => r != null && fleetByRaceId.GetValueOrDefault(r.Id) == s.FleetId)
+                    .SelectMany(r => r.Scores)
+                    .Select(score => score.CompetitorId)
+                    .ToHashSet());
+        }
+
         // Sets the series' competitors and each score's competitor. Scores for competitors
         // not in the list (e.g. outside the series' fleet) are left without one.
-        private void AssignCompetitors(Series series, List<dbObj.Competitor> dbCompetitors)
+        private static void AssignCompetitors(Series series, List<dbObj.Competitor> dbCompetitors)
         {
             series.Competitors = dbCompetitors.ToModelGraph();
             var dbById = dbCompetitors.ToDictionary(c => c.Id);
@@ -1439,7 +1497,12 @@ namespace SailScores.Core.Services
             }
         }
 
-        private List<dbObj.Competitor> ApplyFleetFilterToList(List<dbObj.Competitor> competitors, dbObj.Fleet fleet)
+        // The competitors in the fleet, and any in scoredForFleet: a boat scored in the fleet's
+        // own races stays in the results after it leaves the fleet or changes class.
+        private static List<dbObj.Competitor> ApplyFleetFilterToList(
+            List<dbObj.Competitor> competitors,
+            dbObj.Fleet fleet,
+            HashSet<Guid> scoredForFleet)
         {
             switch (fleet.FleetType)
             {
@@ -1449,17 +1512,18 @@ namespace SailScores.Core.Services
 
                 case Api.Enumerations.FleetType.SelectedClasses:
                     // Filter by boat classes associated with the fleet
-                    if (fleet.FleetBoatClasses != null && fleet.FleetBoatClasses.Any())
-                    {
-                        var boatClassIds = fleet.FleetBoatClasses.Select(fbc => fbc.BoatClassId).ToList();
-                        return competitors.Where(c => boatClassIds.Contains(c.BoatClassId)).ToList();
-                    }
-                    return new List<dbObj.Competitor>(); // No classes selected, so no competitors match
+                    var boatClassIds = fleet.FleetBoatClasses?.Select(fbc => fbc.BoatClassId).ToHashSet()
+                        ?? new HashSet<Guid>();
+                    return competitors
+                        .Where(c => boatClassIds.Contains(c.BoatClassId) || scoredForFleet.Contains(c.Id))
+                        .ToList();
 
                 case Api.Enumerations.FleetType.SelectedBoats:
                 default:
                     // Filter by explicit fleet membership (CompetitorFleets)
-                    return competitors.Where(c => c.CompetitorFleets.Any(cf => cf.FleetId == fleet.Id)).ToList();
+                    return competitors
+                        .Where(c => c.CompetitorFleets.Any(cf => cf.FleetId == fleet.Id) || scoredForFleet.Contains(c.Id))
+                        .ToList();
             }
         }
 
@@ -1473,6 +1537,7 @@ namespace SailScores.Core.Services
 
         public async Task<Guid> SaveNewSeries(Series series)
         {
+            await EnsureLinksInClubAsync(series).ConfigureAwait(false);
             Database.Entities.Series dbSeries = await
                 _dbObjectBuilder.BuildDbSeriesAsync(series)
                 .ConfigureAwait(false);
@@ -1581,6 +1646,7 @@ namespace SailScores.Core.Services
                 .SingleAsync(c => c.Id == model.Id && c.ClubId == model.ClubId)
                 .ConfigureAwait(false);
 
+            await EnsureLinksInClubAsync(model).ConfigureAwait(false);
             await EnsureUniqueSeriesName(model, existingSeries).ConfigureAwait(false);
             if (existingSeries.Type == dbObj.SeriesType.Summary)
             {
@@ -1676,6 +1742,41 @@ namespace SailScores.Core.Services
             foreach (var addRace in racesToAdd)
             {
                 existingSeries.RaceSeries.Add(addRace);
+            }
+        }
+
+        // Child series have their own check: ValidateChildSeriesLinksAsync.
+        private async Task EnsureLinksInClubAsync(Series series)
+        {
+            var clubId = series.ClubId;
+            var parentIds = series.ParentSeriesIds?.ToList() ?? [];
+            var raceIds = series.Races?.Select(r => r.Id).ToList() ?? [];
+
+            await _dbContext.EnsureScoringSystemUsableAsync(series.ScoringSystemId, clubId).ConfigureAwait(false);
+            await _dbContext.EnsureHandicapSystemUsableAsync(series.HandicapSystemId, clubId).ConfigureAwait(false);
+            if (series.FleetId.HasValue && await _dbContext.Fleets
+                .AnyAsync(f => f.Id == series.FleetId && f.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("The series' fleet isn't the club's.");
+            }
+            if (series.SeriesResultsTemplateId.HasValue && await _dbContext.SeriesResultsTemplates
+                .AnyAsync(t => t.Id == series.SeriesResultsTemplateId && t.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("The series' results template isn't the club's.");
+            }
+            if (parentIds.Count > 0 && await _dbContext.Series
+                .AnyAsync(s => parentIds.Contains(s.Id) && s.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("A summary series isn't the club's.");
+            }
+            if (raceIds.Count > 0 && await _dbContext.Races
+                .AnyAsync(r => raceIds.Contains(r.Id) && r.ClubId != clubId)
+                .ConfigureAwait(false))
+            {
+                throw new UnauthorizedAccessException("A race in the series isn't the club's.");
             }
         }
 

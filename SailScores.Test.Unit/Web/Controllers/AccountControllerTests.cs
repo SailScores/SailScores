@@ -481,6 +481,20 @@ public class AccountControllerTests
         f.UserManager.Verify(m => m.AddLoginAsync(user, f.Info), Times.Once);
     }
 
+    [Fact]
+    public async Task JwtToken_WrongPassword_CountsTowardLockout()
+    {
+        var f = new ExternalFixture();
+        f.SignInManager
+            .Setup(m => m.PasswordSignInAsync(ProviderEmail, "wrong", false, It.IsAny<bool>()))
+            .ReturnsAsync(SignInResult.Failed);
+
+        await Assert.ThrowsAsync<System.ApplicationException>(() => f.Controller.JwtToken(
+            new LoginViewModel { Email = ProviderEmail, Password = "wrong" }));
+
+        f.SignInManager.Verify(m => m.PasswordSignInAsync(ProviderEmail, "wrong", false, true), Times.Once);
+    }
+
     private static ExternalLoginViewModel NewAccount(string email) =>
         new() { Email = email, FirstName = "Pat", LastName = "Sailor" };
 

@@ -77,5 +77,5 @@ public static class ExternalLoginFailureHandler
     private static ILogger GetLogger(HttpContext httpContext) =>
         httpContext.RequestServices
             .GetRequiredService<ILoggerFactory>()
-            .CreateLogger(typeof(ExternalLoginFailureHandler).FullName!);
+            .CreateLogger(typeof(ExternalLoginFailureHandler).FullName);
 }

@@ -33,7 +33,7 @@ public class OcrController : ControllerBase
     /// Analyze an image to extract text using Azure Computer Vision OCR
     /// </summary>
     /// <param name="image">Image file (JPEG or PNG, max 4MB)</param>
-    /// <param name="clubId">Optional clubId to use with fleetId for context hints</param>
+    /// <param name="clubId">The club the user keeps scores for; with fleetId, also gives context hints</param>
     /// <param name="fleetId">Optional fleetId for building context hints of expected sail numbers</param>
     /// <param name="hints">Optional explicit hints to influence matching downstream</param>
     /// <returns>OCR results</returns>
@@ -45,6 +45,12 @@ public class OcrController : ControllerBase
         [FromForm] Guid? fleetId = null,
         [FromForm] string[]? hints = null)
     {
+        // As on the race page, which sends its club.
+        if (!clubId.HasValue || !await _authService.CanUserEditRaces(User, clubId.Value))
+        {
+            return Unauthorized();
+        }
+
         // Validate file
         var validationError = _ocrService.ValidateImage(image);
         if (validationError != null)

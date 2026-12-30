@@ -63,6 +63,13 @@ gulp.task("min:js", function () {
         .pipe(gulp.dest(paths.jsDir));
 });
 
+// The script club websites load beside embedded results has a short address that must not change.
+gulp.task("copy:embed", function () {
+    return gulp.src(paths.jsDir + "embedHost.min.js", { allowEmpty: true })
+        .pipe(rename("embed.js"))
+        .pipe(gulp.dest(paths.webroot));
+});
+
 gulp.task("min:css", function () {
     // Include all non-minified CSS, then emit `custom.css` last so its rules win the cascade.
     var cssDirectory = path.join(paths.webroot, "css");
@@ -96,6 +103,7 @@ gulp.task('prebuild',  gulp.series(
         "sass",
         "copy:scripts",
         "min:js",
+        "copy:embed",
         "min:css"));
 
 gulp.task('default', gulp.series('prebuild'));

@@ -1,19 +1,28 @@
-@using SailScores.Core.Model
-@using SailScores.Web.Services
+@using SailScores.Core.FlatModel
+@using SailScores.Core.Scoring
 @using SailScores.Web.Extensions
 
-@model Series
+@* The codes used in one or more series' results. Series scored with different systems need a
+   glossary each: the same code can score differently. *@
+@model IEnumerable<FlatResults>
 
 @{
-    var scoreCodesUsed = Model?.FlatResults?.ScoreCodesUsed;
-    var appliedGroups = Model?.FlatResults?.AppliedScoreCodeGroupSummaries;
+    var allResults = (Model ?? []).Where(r => r != null).ToList();
+    var scoringSystemNames = allResults.Select(r => r.ScoringSystemName)
+        .Where(n => !String.IsNullOrWhiteSpace(n)).Distinct();
+    var scoreCodesUsed = new Dictionary<string, ScoreCodeSummary>();
+    foreach (var (code, summary) in allResults.SelectMany(r => r.ScoreCodesUsed ?? []))
+    {
+        scoreCodesUsed.TryAdd(code, summary);
+    }
+    var appliedGroups = allResults.SelectMany(r => r.AppliedScoreCodeGroupSummaries ?? [])
+        .DistinctBy(g => g.Description).ToList();
 }
 
-@if (Model != null
-   && ((scoreCodesUsed?.Count ?? 0) > 0 || (appliedGroups?.Count ?? 0) > 0))
+@if (scoreCodesUsed.Count > 0 || appliedGroups.Count > 0)
 {
     <div class="container">
-        Scored using @Model.FlatResults?.ScoringSystemName
+        Scored using @String.Join(", ", scoringSystemNames)
         <table class="table">
             <thead>
                 <tr>
@@ -23,27 +32,20 @@
                 </tr>
             </thead>
             <tbody>
-
-                @if (scoreCodesUsed != null)
+                @foreach (var code in scoreCodesUsed.OrderBy(c => c.Key))
                 {
-                    @foreach (var code in scoreCodesUsed.OrderBy(c => c.Key))
-                    {
-                        <tr>
-                            <th scope="row">@code.Key</th>
-                            <td>@code.Value.DisplayDescription()</td>
-                            <td>@code.Value.Formula</td>
-                        </tr>
-                    }
+                    <tr>
+                        <th scope="row">@code.Key</th>
+                        <td>@code.Value.DisplayDescription()</td>
+                        <td>@code.Value.Formula</td>
+                    </tr>
                 }
-                @if (appliedGroups != null)
+                @foreach (var appliedGroup in appliedGroups.OrderBy(g => g.Description))
                 {
-                    foreach (var appliedGroup in appliedGroups.OrderBy(g => g.Description))
-                    {
-                        <tr>
-                            <th scope="row">Limit</th>
-                            <td colspan="2">@appliedGroup.Description</td>
-                        </tr>
-                    }
+                    <tr>
+                        <th scope="row">Limit</th>
+                        <td colspan="2">@appliedGroup.Description</td>
+                    </tr>
                 }
             </tbody>
         </table>

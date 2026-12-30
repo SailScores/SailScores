@@ -1,6 +1,6 @@
 // The Share menu below series results. Markup comes from Views/Shared/_SeriesShareButton.
 // Where the browser can share files, Share… sends the results image with the caption and
-// link. Everywhere else the menu offers Download summary image, Copy link and Copy caption.
+// link. Everywhere else the menu offers Download summary image and Copy link.
 
 function canShareImageFiles(): boolean {
     if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") {
@@ -120,8 +120,7 @@ function initSeriesShare(container: HTMLElement): void {
                 await shareNative();
                 return;
             }
-            const text = action === "caption" ? captionWithLink : url;
-            if (await copyText(text)) {
+            if (await copyText(url)) {
                 showDone(item.dataset.shareDone ?? "");
             }
         });

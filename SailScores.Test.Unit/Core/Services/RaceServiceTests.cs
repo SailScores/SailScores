@@ -47,6 +47,64 @@ namespace SailScores.Test.Unit.Core.Services
         }
 
         [Fact]
+        public async Task GetMostRecentRacedSeasonAsync_NextSeasonOnlyScheduled_ReturnsLastSeasonRaced()
+        {
+            var next = AddNextSeasonWithRace(RaceState.Scheduled, DateTime.UtcNow.AddMonths(3));
+
+            var result = await _service.GetMostRecentRacedSeasonAsync(_clubId);
+
+            Assert.Equal("TestSeason", result.UrlName);
+            // The race list, by contrast, goes to the season with scheduled races.
+            Assert.Equal(next.Id, (await _service.GetMostRecentRaceSeasonAsync(_clubId)).Id);
+        }
+
+        [Fact]
+        public async Task GetMostRecentRacedSeasonAsync_FirstRaceOfNewSeasonSailed_ReturnsNewSeason()
+        {
+            var next = AddNextSeasonWithRace(RaceState.Raced, DateTime.UtcNow);
+
+            Assert.Equal(next.Id, (await _service.GetMostRecentRacedSeasonAsync(_clubId)).Id);
+        }
+
+        [Fact]
+        public async Task GetMostRecentRacedSeasonAsync_ClubNeverRaced_ReturnsASeason()
+        {
+            _context.Races.RemoveRange(_context.Races);
+            await _context.SaveChangesAsync();
+
+            Assert.Equal("TestSeason", (await _service.GetMostRecentRacedSeasonAsync(_clubId)).UrlName);
+        }
+
+        [Fact]
+        public async Task GetMostRecentRacedSeasonAsync_ClubWithoutSeasons_ReturnsNull()
+        {
+            Assert.Null(await _service.GetMostRecentRacedSeasonAsync(Guid.NewGuid()));
+        }
+
+        private Database.Entities.Season AddNextSeasonWithRace(RaceState state, DateTime date)
+        {
+            var next = new Database.Entities.Season
+            {
+                Id = Guid.NewGuid(),
+                ClubId = _clubId,
+                Name = "Next",
+                UrlName = "Next",
+                Start = date.AddDays(-1),
+                End = date.AddYears(1)
+            };
+            _context.Seasons.Add(next);
+            _context.Races.Add(new Database.Entities.Race
+            {
+                Id = Guid.NewGuid(),
+                ClubId = _clubId,
+                Date = date,
+                State = state
+            });
+            _context.SaveChangesAsync().GetAwaiter().GetResult();
+            return next;
+        }
+
+        [Fact]
         public async Task GetRaceSummariesAsync_RaceInRange_ReturnsScoresAndSeries()
         {
             var result = await GetSummariesAsync();

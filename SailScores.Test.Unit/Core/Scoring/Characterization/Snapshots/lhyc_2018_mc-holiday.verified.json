@@ -58,6 +58,17 @@
     },
     {
       "Rank": 4,
+      "Name": "CompGC",
+      "SailNumber": "2539",
+      "Total": "31",
+      "TotalIncludingDiscards": "87",
+      "Columns": {
+        "preDiscardTotal": "87"
+      },
+      "Scores": "7 | 8:7 | 9 | 4 | 2 | 2 | (DNC 18) | (DNC 15) | (DNC 23)"
+    },
+    {
+      "Rank": 5,
       "Name": "CompCB",
       "SailNumber": "2644",
       "Total": "31.6",
@@ -68,26 +79,15 @@
       "Scores": "RC 5.3 | RC 5.3 | 1 | (DNC 18) | (DNC 15) | DNC 13 | 6 | (DNC 15) | 1"
     },
     {
-      "Rank": 5,
+      "Rank": 6,
       "Name": "CompFJ3",
       "SailNumber": "2144",
       "Total": "31.9",
-      "TotalIncludingDiscards": "68.9",
+      "TotalIncludingDiscards": "67.9",
       "Columns": {
-        "preDiscardTotal": "68.9"
+        "preDiscardTotal": "67.9"
       },
-      "Scores": "2 | (14) | 8 | SB 5.3 | SB 5.3 | SB 5.3 | (13) | 6 | (10)"
-    },
-    {
-      "Rank": 6,
-      "Name": "CompGC",
-      "SailNumber": "2539",
-      "Total": "32",
-      "TotalIncludingDiscards": "88",
-      "Columns": {
-        "preDiscardTotal": "88"
-      },
-      "Scores": "7 | 8 | 9 | 4 | 2 | 2 | (DNC 18) | (DNC 15) | (DNC 23)"
+      "Scores": "2 | (14:13) | 8 | SB 5.3 | SB 5.3 | SB 5.3 | (13) | 6 | (10)"
     },
     {
       "Rank": 7,
@@ -104,34 +104,34 @@
       "Rank": 8,
       "Name": "CompFJ",
       "SailNumber": "2511",
-      "Total": "36",
-      "TotalIncludingDiscards": "92",
+      "Total": "35",
+      "TotalIncludingDiscards": "91",
       "Columns": {
-        "preDiscardTotal": "92"
+        "preDiscardTotal": "91"
       },
-      "Scores": "4 | 10 | DNC 13 | 3 | 3 | 3 | (DNC 18) | (DNC 15) | (DNC 23)"
+      "Scores": "4 | 10:9 | DNC 13 | 3 | 3 | 3 | (DNC 18) | (DNC 15) | (DNC 23)"
     },
     {
       "Rank": 9,
       "Name": "CompMJ",
       "SailNumber": "2161",
-      "Total": "36",
-      "TotalIncludingDiscards": "74",
+      "Total": "35",
+      "TotalIncludingDiscards": "73",
       "Columns": {
-        "preDiscardTotal": "74"
+        "preDiscardTotal": "73"
       },
-      "Scores": "6 | 7 | (DNC 13) | 6 | 7 | (DNC 13) | 3 | 7 | (12)"
+      "Scores": "6 | 7:6 | (DNC 13) | 6 | 7 | (DNC 13) | 3 | 7 | (12)"
     },
     {
       "Rank": 10,
       "Name": "CompAM",
       "SailNumber": "1935",
       "Total": "43",
-      "TotalIncludingDiscards": "85",
+      "TotalIncludingDiscards": "83",
       "Columns": {
-        "preDiscardTotal": "85"
+        "preDiscardTotal": "83"
       },
-      "Scores": "(13) | (15) | 5 | 9 | 4 | 6 | 11 | 8 | (14)"
+      "Scores": "(13:12) | (15:14) | 5 | 9 | 4 | 6 | 11 | 8 | (14)"
     },
     {
       "Rank": 11,
@@ -148,23 +148,23 @@
       "Rank": 12,
       "Name": "CompWE",
       "SailNumber": "2652",
-      "Total": "53",
-      "TotalIncludingDiscards": "101",
+      "Total": "52",
+      "TotalIncludingDiscards": "99",
       "Columns": {
-        "preDiscardTotal": "101"
+        "preDiscardTotal": "99"
       },
-      "Scores": "(15) | 9 | DNC 13 | (DNC 18) | (DNC 15) | DNC 13 | 2 | 5 | 11"
+      "Scores": "(15:14) | 9:8 | DNC 13 | (DNC 18) | (DNC 15) | DNC 13 | 2 | 5 | 11"
     },
     {
       "Rank": 13,
       "Name": "CompOC",
       "SailNumber": "2322",
-      "Total": "55",
-      "TotalIncludingDiscards": "96",
+      "Total": "53",
+      "TotalIncludingDiscards": "94",
       "Columns": {
-        "preDiscardTotal": "96"
+        "preDiscardTotal": "94"
       },
-      "Scores": "12 | (13) | (DNC 13) | 10 | 6 | 7 | 7 | (DNC 15) | 13"
+      "Scores": "12:11 | 13:12 | (DNC 13) | 10 | 6 | 7 | 7 | (DNC 15) | (13)"
     },
     {
       "Rank": 14,
@@ -225,12 +225,12 @@
       "Rank": 19,
       "Name": "CompBP",
       "SailNumber": "1474",
-      "Total": "70.6",
-      "TotalIncludingDiscards": "119.6",
+      "Total": "69.4",
+      "TotalIncludingDiscards": "118.4",
       "Columns": {
-        "preDiscardTotal": "119.6"
+        "preDiscardTotal": "118.4"
       },
-      "Scores": "10 | 12 | (DNC 13) | (DNC 18) | 10 | DNC 13 | (DNC 18) | DNE 14 | RC 11.6"
+      "Scores": "10 | 12:11 | (DNC 13) | (DNC 18) | 10 | DNC 13 | (DNC 18) | DNE 14 | RC 11.4"
     },
     {
       "Rank": 20,
@@ -256,6 +256,17 @@
     },
     {
       "Rank": 22,
+      "Name": "CompNB",
+      "SailNumber": "2599",
+      "Total": "79",
+      "TotalIncludingDiscards": "138",
+      "Columns": {
+        "preDiscardTotal": "138"
+      },
+      "Scores": "14:13 | 11:10 | DNC 13 | (DNC 18) | DNC 15 | DNC 13 | (DNC 18) | DNC 15 | (DNC 23)"
+    },
+    {
+      "Rank": 23,
       "Name": "CompBK",
       "SailNumber": "TC36",
       "Total": "80",
@@ -266,7 +277,18 @@
       "Scores": "(DNC 17) | DNC 17 | DNC 13 | 11 | DNC 15 | 9 | (DNC 18) | DNC 15 | (DNC 23)"
     },
     {
-      "Rank": 23,
+      "Rank": 24,
+      "Name": "CompJP",
+      "SailNumber": "TC49",
+      "Total": "80",
+      "TotalIncludingDiscards": "132",
+      "Columns": {
+        "preDiscardTotal": "132"
+      },
+      "Scores": "(16:15) | 16:15 | DNC 13 | (DNC 18) | DNC 15 | 11 | 15 | 11 | (19)"
+    },
+    {
+      "Rank": 25,
       "Name": "CompBJ",
       "SailNumber": "TC08",
       "Total": "80",
@@ -277,7 +299,7 @@
       "Scores": "(DNC 17) | (DNC 17) | 11 | 12 | (DNC 15) | DNC 13 | 14 | DNC 15 | 15"
     },
     {
-      "Rank": 24,
+      "Rank": 26,
       "Name": "CompSJ2",
       "SailNumber": "TC37",
       "Total": "81",
@@ -286,28 +308,6 @@
         "preDiscardTotal": "139"
       },
       "Scores": "(DNC 17) | DNC 17 | DNC 13 | 8 | DNC 15 | DNC 13 | (DNC 18) | DNC 15 | (DNC 23)"
-    },
-    {
-      "Rank": 25,
-      "Name": "CompJP",
-      "SailNumber": "TC49",
-      "Total": "81",
-      "TotalIncludingDiscards": "134",
-      "Columns": {
-        "preDiscardTotal": "134"
-      },
-      "Scores": "(16) | 16 | DNC 13 | (DNC 18) | DNC 15 | 11 | 15 | 11 | (19)"
-    },
-    {
-      "Rank": 26,
-      "Name": "CompNB",
-      "SailNumber": "2599",
-      "Total": "81",
-      "TotalIncludingDiscards": "140",
-      "Columns": {
-        "preDiscardTotal": "140"
-      },
-      "Scores": "14 | 11 | DNC 13 | (DNC 18) | DNC 15 | DNC 13 | (DNC 18) | DNC 15 | (DNC 23)"
     },
     {
       "Rank": 27,

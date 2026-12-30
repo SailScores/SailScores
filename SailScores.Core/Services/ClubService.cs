@@ -503,6 +503,8 @@ namespace SailScores.Core.Services
 
         public async Task SaveNewSeason(Season season)
         {
+            await _dbContext.EnsureScoringSystemUsableAsync(season.DefaultScoringSystemId, season.ClubId)
+                .ConfigureAwait(false);
             var dbSeason = season.ToDb();
             if(String.IsNullOrWhiteSpace(dbSeason.UrlName))
             {
@@ -521,6 +523,11 @@ namespace SailScores.Core.Services
             {
                 throw new InvalidOperationException("Cannot update club. A club with these initials already exists.");
             }
+
+            await _dbContext.EnsureScoringSystemUsableAsync(club.DefaultScoringSystemId, club.Id)
+                .ConfigureAwait(false);
+            await _dbContext.EnsureHandicapSystemUsableAsync(club.DefaultHandicapSystemId, club.Id)
+                .ConfigureAwait(false);
 
             // don't update initials or id!
             var dbClub = _dbContext.Clubs

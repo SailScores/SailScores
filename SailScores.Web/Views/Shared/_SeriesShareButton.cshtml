@@ -48,12 +48,12 @@
                 <span class="fas fa-link fa-fw me-2" aria-hidden="true"></span>@localizer["Copy link"]
             </button>
         </li>
-        @if (!String.IsNullOrEmpty(Model.ImageUrl))
+        @if (!String.IsNullOrEmpty(Model.EmbedDialogTarget))
         {
             <li>
-                <button type="button" class="dropdown-item" data-share-action="caption"
-                        data-share-done="@localizer["Caption copied"]">
-                    <span class="fas fa-copy fa-fw me-2" aria-hidden="true"></span>@localizer["Copy caption"]
+                <button type="button" class="dropdown-item"
+                        data-bs-toggle="modal" data-bs-target="@Model.EmbedDialogTarget">
+                    <span class="fas fa-code fa-fw me-2" aria-hidden="true"></span>@localizer["Embed on a website…"]
                 </button>
             </li>
         }

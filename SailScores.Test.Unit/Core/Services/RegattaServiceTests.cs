@@ -161,6 +161,7 @@ public class RegattaServiceTests
         var race = new Race
         {
             Id = Guid.NewGuid(),
+            ClubId = _clubId,
             Fleet = await _context.Fleets.FirstAsync(TestContext.Current.CancellationToken)
         };
     
@@ -229,10 +230,10 @@ public class RegattaServiceTests
         var otherRace = Guid.NewGuid();
 
         await _service.AddRaceToRegattaAsync(
-            new Race { Id = finalRace, Fleet = fleet }.ToModelGraph(), _regatta.Id, final.Id);
+            new Race { Id = finalRace, ClubId = _clubId, Fleet = fleet }.ToModelGraph(), _regatta.Id, final.Id);
         // Without a stage, a fleet with several series still takes the race (in one of them).
         await _service.AddRaceToRegattaAsync(
-            new Race { Id = otherRace, Fleet = fleet }.ToModelGraph(), _regatta.Id);
+            new Race { Id = otherRace, ClubId = _clubId, Fleet = fleet }.ToModelGraph(), _regatta.Id);
 
         var finalRaces = await _context.SeriesRaces.Where(sr => sr.SeriesId == final.Id).Select(sr => sr.RaceId)
             .ToListAsync(cancellationToken);
@@ -243,7 +244,7 @@ public class RegattaServiceTests
 
     private async Task AddRaceToRegatta(Guid raceId, Fleet fleet, Guid regattaId)
     {
-        var race = new Race { Id = raceId, Fleet = fleet };
+        var race = new Race { Id = raceId, ClubId = _clubId, Fleet = fleet };
         await _service.AddRaceToRegattaAsync(
             race.ToModelGraph(),
             regattaId);
