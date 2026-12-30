@@ -90,7 +90,6 @@ namespace SailScores.Core.Services
                 
             var series = await seriesQuery
                 .OrderBy(s => s.Name)
-                .AsSplitQuery()
                 .ToListAsync().ConfigureAwait(false);
 
             var returnObj = series.ToModelGraph();
@@ -105,7 +104,6 @@ namespace SailScores.Core.Services
             var series = await SeriesWithRaces(clubId, includeRegatta)
                 .Where(s => s.Season.Id == seasonId)
                 .OrderBy(s => s.Name)
-                .AsSplitQuery()
                 .ToListAsync().ConfigureAwait(false);
 
             return series.ToModelGraph();
@@ -121,7 +119,8 @@ namespace SailScores.Core.Services
                 .Include(s => s.RaceSeries)
                     .ThenInclude(rs => rs.Race)
                     .ThenInclude(r => r.Fleet)
-                .Include(s => s.ChildLinks);
+                .Include(s => s.ChildLinks)
+                .AsSplitQuery();
 
             if (!includeRegatta)
             {

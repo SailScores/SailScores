@@ -128,7 +128,7 @@ public static class OEmbed
             html,
             width,
             height
-        });
+        }, context.RequestAborted);
     }
 
     private static bool IsClubPage(HttpContext context) =>

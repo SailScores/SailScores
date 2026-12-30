@@ -64,8 +64,9 @@ public class DocumentService : IDocumentService
         {
             var dbDoc = await _dbContext.Documents
                 .SingleOrDefaultAsync(
-                d => d.Id == file.Id);
-            OtherClubGuard.EnsureSameClub(dbDoc?.ClubId, file.ClubId, "document");
+                d => d.Id == file.Id)
+                ?? throw new UnauthorizedAccessException("The document isn't the club's.");
+            OtherClubGuard.EnsureSameClub(dbDoc.ClubId, file.ClubId, "document");
             dbDoc.CreatedDate = file.CreatedDate;
             dbDoc.CreatedLocalDate = file.CreatedLocalDate;
             dbDoc.CreatedBy = file.CreatedBy;

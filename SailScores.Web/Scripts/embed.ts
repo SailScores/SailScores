@@ -9,7 +9,7 @@
     // Links resolve against the page's <base>, which can be a different host than location.
     const base = new URL(document.baseURI);
     // Same-site addresses that can't be shown in a frame, or are downloads.
-    const opensOutside = /^\/(account|identity)(\/|$)|\/export[a-z]*(\/|$)/i;
+    const opensOutside = /(^\/(account|identity)(\/|$))|(\/export[a-z]*(\/|$))/i;
 
     // Kept in the frame's name, which lasts as visitors follow links.
     const secretName = "sailscores-wp-";
